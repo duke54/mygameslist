@@ -1,0 +1,126 @@
+import type { Game, Price, WishlistItem } from "../shared/types";
+
+const API = "https://api.steampowered.com";
+const ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets";
+
+export class SteamError extends Error {}
+
+async function call<T>(path: string, params: Record<string, string>): Promise<T> {
+  const url = `${API}/${path}/v1/?${new URLSearchParams(params)}`;
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch((cause) => {
+    throw new SteamError(`${path} could not be reached`, { cause });
+  });
+  if (!res.ok) throw new SteamError(`${path} answered ${res.status}`);
+  const body = (await res.json()) as { response?: T };
+  return body.response ?? ({} as T);
+}
+
+/** Steam answers a private wishlist and an empty wishlist in the same way: with nothing. */
+export async function fetchWishlist(steamId: string): Promise<WishlistItem[]> {
+  const data = await call<{ items?: { appid: number; priority?: number; date_added?: number }[] }>(
+    "IWishlistService/GetWishlist",
+    { steamid: steamId },
+  );
+  return (data.items ?? []).map((i) => ({
+    appid: i.appid,
+    priority: i.priority ?? 0,
+    added: i.date_added ?? 0,
+  }));
+}
+
+export async function fetchTags(): Promise<Record<number, string>> {
+  const data = await call<{ tags?: { tagid: number; name: string }[] }>("IStoreService/GetTagList", {
+    input_json: JSON.stringify({ language: "english" }),
+  });
+  return Object.fromEntries((data.tags ?? []).map((t) => [t.tagid, t.name]));
+}
+
+interface StoreItem {
+  appid?: number;
+  id: number;
+  success?: number;
+  name?: string;
+  type?: number;
+  is_free?: boolean;
+  tagids?: number[];
+  reviews?: {
+    summary_filtered?: { review_count: number; percent_positive: number; review_score_label: string };
+  };
+  assets?: { asset_url_format?: string; header?: string; library_hero?: string };
+  release?: {
+    steam_release_date?: number;
+    is_coming_soon?: boolean;
+    custom_release_date_message?: string;
+  };
+  best_purchase_option?: {
+    final_price_in_cents?: string;
+    original_price_in_cents?: string;
+    formatted_final_price?: string;
+    formatted_original_price?: string;
+    discount_pct?: number;
+    active_discounts?: { discount_end_date?: number }[];
+  };
+}
+
+const TYPE_DLC = 4;
+
+export async function fetchGames(appids: number[], country: string): Promise<Game[]> {
+  if (appids.length === 0) return [];
+  const data = await call<{ store_items?: StoreItem[] }>("IStoreBrowseService/GetItems", {
+    input_json: JSON.stringify({
+      ids: appids.map((appid) => ({ appid })),
+      context: { language: "english", country_code: country },
+      data_request: {
+        include_assets: true,
+        include_release: true,
+        include_reviews: true,
+        include_tag_count: 8,
+      },
+    }),
+  });
+  return (data.store_items ?? []).filter((i) => i.name).map(toGame);
+}
+
+export function toGame(item: StoreItem): Game {
+  const summary = item.reviews?.summary_filtered;
+  const release = item.release ?? {};
+  return {
+    appid: item.appid ?? item.id,
+    name: item.name ?? "",
+    isDlc: item.type === TYPE_DLC,
+    isFree: item.is_free === true,
+    comingSoon: release.is_coming_soon === true,
+    released: release.is_coming_soon ? null : (release.steam_release_date ?? null),
+    releaseNote: release.custom_release_date_message ?? null,
+    header: assetUrl(item, item.assets?.header),
+    hero: assetUrl(item, item.assets?.library_hero),
+    tags: item.tagids ?? [],
+    reviews: summary?.review_count
+      ? {
+          percent: summary.percent_positive,
+          count: summary.review_count,
+          label: summary.review_score_label,
+        }
+      : null,
+    price: toPrice(item),
+  };
+}
+
+function toPrice(item: StoreItem): Price | null {
+  const option = item.best_purchase_option;
+  if (!option?.final_price_in_cents || !option.formatted_final_price) return null;
+  const final = Number(option.final_price_in_cents);
+  return {
+    final,
+    regular: Number(option.original_price_in_cents ?? final),
+    discount: option.discount_pct ?? 0,
+    text: option.formatted_final_price,
+    regularText: option.formatted_original_price ?? option.formatted_final_price,
+    discountEnds: option.active_discounts?.[0]?.discount_end_date ?? null,
+  };
+}
+
+function assetUrl(item: StoreItem, file: string | undefined): string | null {
+  const format = item.assets?.asset_url_format;
+  return format && file ? `${ASSETS}/${format.replace("${FILENAME}", file)}` : null;
+}

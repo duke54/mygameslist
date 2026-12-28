@@ -1,0 +1,46 @@
+export function Privacy() {
+  return (
+    <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
+      <h1 className="text-4xl">Privacy</h1>
+      <p className="mt-4 text-soft">Last updated 28 December 2026</p>
+
+      <h2>Information from Steam</h2>
+      <ul>
+        <li>Signing in gives this site a public Steam ID. The password is entered on Steam and never reaches this site.</li>
+        <li>The public wishlist is requested from Steam while the site is in use. It is shown, not stored.</li>
+      </ul>
+
+      <h2>Information that is stored</h2>
+      <ul>
+        <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
+        <li>Groups, their names and games, and custom tags.</li>
+        <li>
+          A list of games with their prices over time. It is kept by country and has no link to any person.
+        </li>
+      </ul>
+
+      <h2>Cookies</h2>
+      <p>
+        One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
+        minutes. There are no advertising or tracking cookies.
+      </p>
+
+      <h2>Sharing</h2>
+      <p>
+        A group is private until its owner turns on a shared link. Anyone with that link can see the group's name and
+        games, but not the owner's Steam ID. Turning sharing off stops the link from working.
+      </p>
+      <p className="mt-3">
+        Steam receives the IDs of the games being viewed so that it can return prices and artwork. Artwork loads directly
+        from Steam's servers. If price history import is enabled, IsThereAnyDeal receives game IDs and a country, and
+        nothing about the visitor.
+      </p>
+
+      <h2>Deleting information</h2>
+      <p>
+        The Account window has an option to delete stored data. It removes the Steam ID, groups, shared links and custom
+        tags immediately and permanently.
+      </p>
+    </article>
+  );
+}

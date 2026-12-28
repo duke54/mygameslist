@@ -1,0 +1,85 @@
+@import "tailwindcss";
+@import "./theme.css";
+
+@layer base {
+  html {
+    background: var(--color-page);
+    color-scheme: dark;
+    scroll-padding-top: 80px;
+  }
+  body {
+    margin: 0;
+    font: 500 16px/1.5 var(--font-body);
+    color: var(--color-ink);
+    font-variant-numeric: tabular-nums;
+    overflow-x: clip;
+  }
+  h1,
+  h2,
+  h3 {
+    font-family: var(--font-display);
+    font-weight: 400;
+    line-height: 1.1;
+    text-wrap: balance;
+  }
+  :focus-visible {
+    outline: 2px solid var(--color-link);
+    outline-offset: 2px;
+  }
+  button,
+  select,
+  summary,
+  input[type="checkbox"] {
+    cursor: pointer;
+  }
+  dialog {
+    margin: auto;
+  }
+  dialog::backdrop {
+    background: rgb(5 5 15 / 0.75);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    * {
+      transition: none !important;
+      animation: none !important;
+    }
+  }
+}
+
+@layer components {
+  .btn {
+    @apply inline-flex min-h-11 items-center justify-center gap-2 whitespace-nowrap rounded-control border border-line bg-raised px-4 font-semibold text-ink transition-colors duration-150 hover:border-link disabled:cursor-not-allowed disabled:opacity-50;
+  }
+  .btn-primary {
+    @apply border-primary bg-primary text-on-primary hover:border-primary-hover hover:bg-primary-hover;
+  }
+  .btn-quiet {
+    @apply border-transparent bg-transparent text-soft hover:border-line hover:text-ink;
+  }
+  .btn-icon {
+    @apply min-w-11 px-0;
+  }
+  .field {
+    @apply min-h-11 w-full min-w-0 rounded-control border border-line bg-page px-3 text-ink placeholder:text-soft;
+  }
+  .label {
+    @apply mb-1 block text-sm text-soft;
+  }
+  .chip {
+    @apply inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-0.5 text-sm text-soft;
+  }
+  .panel {
+    @apply rounded-card border border-line bg-panel;
+  }
+  .discount {
+    @apply rounded-control bg-deal px-1.5 font-bold text-on-deal;
+  }
+  .page {
+    @apply mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-8;
+  }
+  /* Rows outside the screen are not drawn, which keeps lists of thousands of games quick. */
+  .row {
+    content-visibility: auto;
+    contain-intrinsic-size: auto 118px;
+  }
+}

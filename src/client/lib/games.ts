@@ -1,0 +1,269 @@
+import type { Game, Labels, PriceSince, WishlistItem } from "../../shared/types";
+
+/** A game together with everything the list can sort, filter or group by. */
+export interface Entry extends Game {
+  /** Null when the game is in a group but no longer on the wishlist. */
+  wishlist: WishlistItem | null;
+  labels: string[];
+  since: PriceSince | null;
+}
+
+export function toEntries(
+  games: Map<number, Game>,
+  wishlist: WishlistItem[],
+  labels: Labels,
+  since: Record<number, PriceSince>,
+): Map<number, Entry> {
+  const items = new Map(wishlist.map((i) => [i.appid, i]));
+  const labelsOf = new Map<number, string[]>();
+  for (const [label, appids] of Object.entries(labels)) {
+    for (const id of appids) labelsOf.set(id, [...(labelsOf.get(id) ?? []), label]);
+  }
+  return new Map(
+    [...games].map(([id, game]) => [
+      id,
+      {
+        ...game,
+        wishlist: items.get(id) ?? null,
+        labels: labelsOf.get(id) ?? [],
+        since: since[id] ?? null,
+      },
+    ]),
+  );
+}
+
+// Sorting ---------------------------------------------------------------------------------------
+
+type Direction = "asc" | "desc";
+
+interface SortOption {
+  label: string;
+  /** The direction people normally want first. */
+  first: Direction;
+  /** Null values always go last, in either direction. */
+  value: (e: Entry) => number | string | null;
+  needsDate?: true;
+}
+
+const price = (e: Entry) => (e.isFree ? 0 : (e.price?.final ?? null));
+
+export const SORTS = {
+  rank: { label: "Steam rank", first: "asc", value: (e) => e.wishlist?.priority || null },
+  added: { label: "Date added", first: "desc", value: (e) => e.wishlist?.added || null },
+  discount: { label: "Discount", first: "desc", value: (e) => e.price?.discount ?? null },
+  price: { label: "Current price", first: "asc", value: price },
+  low: {
+    label: "Past low price",
+    first: "asc",
+    value: (e) => e.since?.low ?? null,
+    needsDate: true,
+  },
+  aboveLow: {
+    label: "Closest to that low",
+    first: "asc",
+    value: (e) => (e.since && e.price ? (e.price.final - e.since.low) / (e.since.low || 1) : null),
+    needsDate: true,
+  },
+  ending: { label: "Sale ending soonest", first: "asc", value: (e) => e.price?.discountEnds ?? null },
+  reviews: { label: "Review score", first: "desc", value: (e) => e.reviews?.percent ?? null },
+  released: { label: "Release date", first: "desc", value: (e) => e.released },
+  name: { label: "Name", first: "asc", value: (e) => e.name.toLocaleLowerCase() },
+} satisfies Record<string, SortOption>;
+
+export type SortKey = keyof typeof SORTS;
+
+export function sortEntries(entries: Entry[], key: SortKey, reversed: boolean): Entry[] {
+  const option: SortOption = SORTS[key];
+  const sign = (option.first === "asc") === reversed ? -1 : 1;
+  return entries
+    .map((entry) => ({ entry, value: option.value(entry) }))
+    .sort((a, b) => {
+      if (a.value === null || b.value === null) {
+        return Number(a.value === null) - Number(b.value === null) || byName(a.entry, b.entry);
+      }
+      const order =
+        typeof a.value === "string"
+          ? a.value.localeCompare(String(b.value))
+          : a.value - Number(b.value);
+      return order * sign || byName(a.entry, b.entry);
+    })
+    .map((x) => x.entry);
+}
+
+const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
+
+// Filtering -------------------------------------------------------------------------------------
+
+export interface Filters {
+  text: string;
+  onSale: boolean;
+  /** Highest price, in whole currency units. */
+  maxPrice: number | null;
+  minDiscount: number | null;
+  minReviews: number | null;
+  tag: number | null;
+  label: string | null;
+  status: "all" | "released" | "upcoming";
+  ungrouped: boolean;
+}
+
+export const NO_FILTERS: Filters = {
+  text: "",
+  onSale: false,
+  maxPrice: null,
+  minDiscount: null,
+  minReviews: null,
+  tag: null,
+  label: null,
+  status: "all",
+  ungrouped: false,
+};
+
+export function filterEntries(entries: Entry[], f: Filters, grouped: Set<number>): Entry[] {
+  const words = f.text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
+  return entries.filter((e) => {
+    const cost = price(e);
+    const name = e.name.toLocaleLowerCase();
+    return (
+      words.every((w) => name.includes(w)) &&
+      (!f.onSale || (e.price?.discount ?? 0) > 0) &&
+      (f.maxPrice === null || (cost !== null && cost <= f.maxPrice * 100)) &&
+      (f.minDiscount === null || (e.price?.discount ?? 0) >= f.minDiscount) &&
+      (f.minReviews === null || (e.reviews?.percent ?? 0) >= f.minReviews) &&
+      (f.tag === null || e.tags.includes(f.tag)) &&
+      (f.label === null || e.labels.includes(f.label)) &&
+      (f.status === "all" || e.comingSoon === (f.status === "upcoming")) &&
+      (!f.ungrouped || !grouped.has(e.appid))
+    );
+  });
+}
+
+export function countFilters(f: Filters): number {
+  return (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter(
+    (key) => key !== "text" && f[key] !== NO_FILTERS[key],
+  ).length;
+}
+
+// Grouping --------------------------------------------------------------------------------------
+
+export const ARRANGEMENTS = {
+  none: "No sections",
+  genre: "Main Steam tag",
+  discount: "Discount",
+  price: "Price range",
+  reviews: "Review score",
+  year: "Release year",
+  label: "Custom tag",
+} as const;
+
+export type Arrangement = keyof typeof ARRANGEMENTS;
+
+export interface Section {
+  title: string;
+  entries: Entry[];
+}
+
+interface Band {
+  from: number;
+  title: string;
+}
+const DISCOUNTS: Band[] = [
+  { from: 75, title: "75% off or more" },
+  { from: 50, title: "50% to 74% off" },
+  { from: 25, title: "25% to 49% off" },
+  { from: 1, title: "Up to 24% off" },
+  { from: 0, title: "Not on sale" },
+];
+const REVIEWS: Band[] = [
+  { from: 95, title: "95% positive or more" },
+  { from: 85, title: "85% to 94% positive" },
+  { from: 70, title: "70% to 84% positive" },
+  { from: 0, title: "Below 70% positive" },
+];
+const PRICES = [5, 10, 20, 40];
+
+const band = (bands: Band[], value: number) => {
+  const index = bands.findIndex((b) => value >= b.from);
+  return { order: index, title: bands[index]!.title };
+};
+
+/** Splits a sorted list into sections. The order inside each section is kept. */
+export function arrange(
+  entries: Entry[],
+  by: Arrangement,
+  tagNames: Record<number, string>,
+  money: (amount: number) => string,
+): Section[] {
+  if (by === "none") return [{ title: "", entries }];
+  const last = (title: string) => ({ order: Infinity, title });
+
+  const keysOf = (e: Entry): { order: number; title: string }[] => {
+    switch (by) {
+      case "genre": {
+        const name = e.tags.map((t) => tagNames[t]).find(Boolean);
+        return [name ? { order: 0, title: name } : last("No Steam tags")];
+      }
+      case "discount":
+        return [e.price ? band(DISCOUNTS, e.price.discount) : last("No price yet")];
+      case "reviews":
+        return [e.reviews ? band(REVIEWS, e.reviews.percent) : last("No reviews yet")];
+      case "price": {
+        const cost = price(e);
+        if (cost === null) return [last("No price yet")];
+        const i = PRICES.findIndex((limit) => cost <= limit * 100);
+        return i === -1
+          ? [{ order: PRICES.length, title: `Over ${money(PRICES.at(-1)! * 100)}` }]
+          : [{ order: i, title: `${money(PRICES[i]! * 100)} or less` }];
+      }
+      case "year": {
+        if (e.comingSoon) return [{ order: -Infinity, title: "Not released yet" }];
+        if (!e.released) return [last("Unknown release date")];
+        const year = new Date(e.released * 1000).getFullYear();
+        return [{ order: -year, title: String(year) }];
+      }
+      case "label":
+        return e.labels.length ? e.labels.map((title) => ({ order: 0, title })) : [last("No custom tag")];
+    }
+  };
+
+  const sections = new Map<string, Section & { order: number }>();
+  for (const entry of entries) {
+    for (const { order, title } of keysOf(entry)) {
+      const section = sections.get(title) ?? { order, title, entries: [] };
+      section.entries.push(entry);
+      sections.set(title, section);
+    }
+  }
+  // Named sections (order 0) go from largest to smallest; bands and years keep their own order.
+  return [...sections.values()].sort((a, b) =>
+    a.order === b.order
+      ? b.entries.length - a.entries.length || a.title.localeCompare(b.title)
+      : a.order < b.order
+        ? -1
+        : 1,
+  );
+}
+
+// Totals ----------------------------------------------------------------------------------------
+
+export interface Total {
+  games: number;
+  final: number;
+  regular: number;
+  /** Games without a price, such as unreleased ones. They are not part of the total. */
+  unpriced: number;
+}
+
+export function total(games: Iterable<Game>): Total {
+  const sum: Total = { games: 0, final: 0, regular: 0, unpriced: 0 };
+  for (const game of games) {
+    sum.games += 1;
+    if (game.price) {
+      sum.final += game.price.final;
+      sum.regular += game.price.regular;
+    } else if (!game.isFree) {
+      sum.unpriced += 1;
+    }
+  }
+  return sum;
+}

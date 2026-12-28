@@ -1,0 +1,85 @@
+import { useCallback, useEffect, useState, type ReactNode } from "react";
+import type { Me } from "../shared/types";
+import { Footer, Header } from "./components/Header";
+import { Notice } from "./components/ui";
+import { api, ApiError, explain } from "./lib/api";
+import { usePath } from "./lib/router";
+import { Library } from "./pages/Library";
+import { Privacy } from "./pages/Privacy";
+import { SharedGroup } from "./pages/SharedGroup";
+import { SignIn } from "./pages/SignIn";
+
+export function App() {
+  const path = usePath();
+  const [message, setMessage] = useState({ text: "", id: 0 });
+  const say = useCallback((text: string) => setMessage((m) => ({ text, id: m.id + 1 })), []);
+
+  useEffect(() => {
+    if (!message.text) return;
+    const timer = setTimeout(() => setMessage((m) => ({ ...m, text: "" })), 6000);
+    return () => clearTimeout(timer);
+  }, [message]);
+
+  const shared = /^\/shared\/(\w+)$/.exec(path)?.[1];
+  return (
+    <>
+      {path === "/privacy" ? (
+        <Frame>
+          <Privacy />
+        </Frame>
+      ) : shared ? (
+        <Frame>
+          <SharedGroup key={shared} slug={shared} say={say} />
+        </Frame>
+      ) : (
+        <Member path={path} say={say} />
+      )}
+      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
+        {message.text && (
+          <p className="rounded-control border border-link bg-raised px-4 py-3 font-semibold shadow-lg">{message.text}</p>
+        )}
+      </div>
+    </>
+  );
+}
+
+function Frame({ children }: { children: ReactNode }) {
+  return (
+    <>
+      <Header me={null} say={() => {}} />
+      <main>{children}</main>
+      <Footer />
+    </>
+  );
+}
+
+function Member({ path, say }: { path: string; say: (message: string) => void }) {
+  const [me, setMe] = useState<Me | null | "loading" | Error>("loading");
+  useEffect(() => {
+    api.me().then(setMe, (e) => setMe(e instanceof ApiError && e.status === 401 ? null : (e as Error)));
+  }, []);
+
+  if (me === "loading") return <div className="min-h-dvh" aria-busy="true" />;
+  if (me === null) return <SignIn />;
+  if (me instanceof Error) {
+    return (
+      <Notice
+        title="The site could not load"
+        action={
+          <button className="btn btn-primary" onClick={() => location.reload()}>
+            Try again
+          </button>
+        }
+      >
+        {explain(me)}
+      </Notice>
+    );
+  }
+  return (
+    <>
+      <Header me={me} say={say} />
+      <Library me={me} path={path} say={say} />
+      <Footer />
+    </>
+  );
+}

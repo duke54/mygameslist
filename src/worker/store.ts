@@ -1,0 +1,148 @@
+import { LIMITS, type Group, type Labels } from "../shared/types";
+
+export async function saveUser(db: D1Database, steamId: string, country: string, now: number) {
+  await db
+    .prepare(
+      `INSERT INTO users (steam_id, country, created_at) VALUES (?1, ?2, ?3)
+       ON CONFLICT (steam_id) DO UPDATE SET country = excluded.country`,
+    )
+    .bind(steamId, country, now)
+    .run();
+}
+
+export async function userCountry(db: D1Database, steamId: string): Promise<string | null> {
+  const row = await db
+    .prepare("SELECT country FROM users WHERE steam_id = ?1")
+    .bind(steamId)
+    .first<{ country: string }>();
+  return row?.country ?? null;
+}
+
+/** Removes the user along with their groups, shared links and tags. */
+export async function deleteUser(db: D1Database, steamId: string) {
+  await db.batch([
+    db
+      .prepare("DELETE FROM group_games WHERE group_id IN (SELECT id FROM groups WHERE steam_id = ?1)")
+      .bind(steamId),
+    db.prepare("DELETE FROM groups WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM labels WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM users WHERE steam_id = ?1").bind(steamId),
+  ]);
+}
+
+interface GroupRow {
+  id: string;
+  name: string;
+  share_slug: string | null;
+  appids: string;
+}
+
+const GROUP_COLUMNS = `g.id, g.name, g.share_slug,
+  (SELECT json_group_array(appid) FROM
+    (SELECT appid FROM group_games WHERE group_id = g.id ORDER BY added_at, appid)) AS appids`;
+
+function toGroup(row: GroupRow): Group {
+  return { id: row.id, name: row.name, shareSlug: row.share_slug, appids: JSON.parse(row.appids) };
+}
+
+export async function listGroups(db: D1Database, steamId: string): Promise<Group[]> {
+  const { results } = await db
+    .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 ORDER BY g.created_at, g.id`)
+    .bind(steamId)
+    .all<GroupRow>();
+  return results.map(toGroup);
+}
+
+export async function getGroup(db: D1Database, steamId: string, id: string): Promise<Group | null> {
+  const row = await db
+    .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 AND g.id = ?2`)
+    .bind(steamId, id)
+    .first<GroupRow>();
+  return row ? toGroup(row) : null;
+}
+
+export async function getSharedGroup(db: D1Database, slug: string) {
+  const row = await db
+    .prepare(
+      `SELECT ${GROUP_COLUMNS}, u.country FROM groups g
+       JOIN users u ON u.steam_id = g.steam_id WHERE g.share_slug = ?1`,
+    )
+    .bind(slug)
+    .first<GroupRow & { country: string }>();
+  return row ? { ...toGroup(row), country: row.country } : null;
+}
+
+export async function createGroup(db: D1Database, steamId: string, name: string, now: number) {
+  const id = crypto.randomUUID();
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO groups (id, steam_id, name, created_at)
+       SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM groups WHERE steam_id = ?2) < ?5`,
+    )
+    .bind(id, steamId, name, now, LIMITS.groups)
+    .run();
+  return meta.changes ? id : null;
+}
+
+export async function renameGroup(db: D1Database, id: string, name: string) {
+  await db.prepare("UPDATE groups SET name = ?2 WHERE id = ?1").bind(id, name).run();
+}
+
+export async function setShareSlug(db: D1Database, id: string, slug: string | null) {
+  await db.prepare("UPDATE groups SET share_slug = ?2 WHERE id = ?1").bind(id, slug).run();
+}
+
+export async function deleteGroup(db: D1Database, id: string) {
+  await db.batch([
+    db.prepare("DELETE FROM group_games WHERE group_id = ?1").bind(id),
+    db.prepare("DELETE FROM groups WHERE id = ?1").bind(id),
+  ]);
+}
+
+export async function addToGroup(db: D1Database, id: string, appids: number[], now: number) {
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO group_games (group_id, appid, added_at)
+       SELECT ?1, value, ?3 FROM json_each(?2)`,
+    )
+    .bind(id, JSON.stringify(appids), now)
+    .run();
+}
+
+export async function removeFromGroup(db: D1Database, id: string, appids: number[]) {
+  await db
+    .prepare("DELETE FROM group_games WHERE group_id = ?1 AND appid IN (SELECT value FROM json_each(?2))")
+    .bind(id, JSON.stringify(appids))
+    .run();
+}
+
+export async function listLabels(db: D1Database, steamId: string): Promise<Labels> {
+  const { results } = await db
+    .prepare(
+      "SELECT label, json_group_array(appid) AS appids FROM labels WHERE steam_id = ?1 GROUP BY label ORDER BY label",
+    )
+    .bind(steamId)
+    .all<{ label: string; appids: string }>();
+  return Object.fromEntries(results.map((r) => [r.label, JSON.parse(r.appids) as number[]]));
+}
+
+export async function addLabel(db: D1Database, steamId: string, label: string, appids: number[]) {
+  await db
+    .prepare(
+      `INSERT OR IGNORE INTO labels (steam_id, label, appid)
+       SELECT ?1, COALESCE((SELECT label FROM labels WHERE steam_id = ?1 AND label = ?2 LIMIT 1), ?2), value
+       FROM json_each(?3)`,
+    )
+    .bind(steamId, label, JSON.stringify(appids))
+    .run();
+}
+
+export async function removeLabel(db: D1Database, steamId: string, label: string, appids: number[]) {
+  await db
+    .prepare(
+      `DELETE FROM labels WHERE steam_id = ?1 AND label = ?2
+       AND appid IN (SELECT value FROM json_each(?3))`,
+    )
+    .bind(steamId, label, JSON.stringify(appids))
+    .run();
+}

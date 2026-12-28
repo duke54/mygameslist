@@ -1,0 +1,31 @@
+/*
+ * The whole look of the site is set here: colours, fonts, corners and artwork shades.
+ * Changing these values restyles every page. Components use only these names.
+ */
+@theme {
+  --color-page: #0f0f23;
+  --color-panel: #1a1930;
+  --color-raised: #27273f;
+  --color-line: #3b3761;
+
+  --color-ink: #eceaf6;
+  --color-soft: #a9a7c4;
+
+  --color-primary: #7c3aed;
+  --color-primary-hover: #8b4ff5;
+  --color-on-primary: #ffffff;
+  --color-link: #c4b0ff;
+
+  --color-deal: #f43f5e;
+  --color-on-deal: #14060a;
+  --color-good: #4ade80;
+
+  --font-display: "Russo One", "Arial Black", sans-serif;
+  --font-body: "Chakra Petch", "Segoe UI", sans-serif;
+
+  /* Width at which the advertisement column beside the list appears. */
+  --breakpoint-3xl: 94rem;
+
+  --radius-control: 6px;
+  --radius-card: 10px;
+}
