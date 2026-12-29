@@ -1,7 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { startOfDay } from "../../src/client/lib/dates";
+import { LAYOUTS, readDisplay, writeDisplay, type Layout } from "../../src/client/lib/display";
 import { arrange, countFilters, filterEntries, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
 import { formatLike } from "../../src/client/lib/money";
+import { hours, reviewParts } from "../../src/client/lib/reviews";
 
 function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: number } = {}): Entry {
   const { cents, off = 0, ...rest } = over;
@@ -15,6 +17,7 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
     releaseNote: null,
     header: null,
     hero: null,
+    capsule: null,
     tags: [],
     reviews: null,
     price:
@@ -59,6 +62,26 @@ describe("sortEntries", () => {
     const since = (low: number) => ({ low, at: 0, knownFrom: 0 });
     const list = [entry(1, { cents: 1000, since: since(500) }), entry(2, { cents: 550, since: since(500) }), entry(3, { cents: 5000, since: since(5000) })];
     expect(ids(sortEntries(list, "aboveLow", false))).toEqual([3, 2, 1]);
+  });
+});
+
+describe("user reviews", () => {
+  it("ranks a proven score above a perfect score from few reviews", () => {
+    const reviewed = (id: number, percent: number, count: number) => entry(id, { reviews: { percent, count, label: "" } });
+    const list = [reviewed(1, 100, 10), entry(2), reviewed(3, 98, 394_119), reviewed(4, 40, 5_000), reviewed(5, 97, 80_000)];
+    expect(ids(sortEntries(list, "reviews", false))).toEqual([3, 5, 1, 4, 2]);
+    expect(ids(sortEntries(list, "reviewCount", false))).toEqual([3, 5, 4, 1, 2]);
+  });
+  it("turns Steam's formatting into plain text and keeps other brackets", () => {
+    const parts = reviewParts("[h1]Good[/h1]\r\n[list]\n[*]Fast[/*]\n[*] [b]Fun[/b]\n[/list][url=https://a.test]link[/url] [10/10] [spoiler]The [i]end[/i][/spoiler] [ ] Bad [x] Great");
+    expect(parts).toEqual([
+      { text: "Good\n\n\u2022 Fast\n\n\u2022 Fun\nlink [10/10] ", spoiler: false },
+      { text: "The end", spoiler: true },
+      { text: " [ ] Bad [x] Great", spoiler: false },
+    ]);
+  });
+  it("words play time as Steam does", () => {
+    expect([0, 60, 753, 90_000].map(hours)).toEqual(["0 hours", "1 hour", "12.6 hours", "1,500 hours"]);
   });
 });
 
@@ -120,4 +143,15 @@ it("reads a date field as local time and refuses unfinished dates", () => {
   expect(startOfDay("2026-06-25")).toBe(new Date(2026, 5, 25).getTime() / 1000);
   expect(startOfDay("")).toBeNull();
   expect(startOfDay("0002-06-25")).toBeNull();
+});
+
+describe("display choice", () => {
+  it("remembers every layout in both sizes", () => {
+    for (const layout of Object.keys(LAYOUTS) as Layout[]) {
+      for (const compact of [true, false]) expect(readDisplay(writeDisplay({ layout, compact }))).toEqual({ layout, compact });
+    }
+  });
+  it("falls back to full rows when nothing usable is saved", () => {
+    for (const saved of [null, "", "toString compact".slice(0, 8), "mosaic full"]) expect(readDisplay(saved)).toEqual({ layout: "rows", compact: false });
+  });
 });

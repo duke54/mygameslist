@@ -1,6 +1,9 @@
 @import "tailwindcss";
 @import "./theme.css";
 
+/* Phones and tablets: a finger is the only pointer. */
+@custom-variant touch (@media (hover: none) and (pointer: coarse));
+
 @layer base {
   html {
     background: var(--color-page);
@@ -32,6 +35,10 @@
   input[type="checkbox"] {
     cursor: pointer;
   }
+  /* Without this, iPhones draw date boxes wider than their column. */
+  input[type="date"] {
+    appearance: none;
+  }
   dialog {
     margin: auto;
   }
@@ -59,6 +66,9 @@
   .btn-icon {
     @apply min-w-11 px-0;
   }
+  .btn-small {
+    @apply min-h-9 min-w-9 touch:min-h-11 touch:min-w-11;
+  }
   .field {
     @apply min-h-11 w-full min-w-0 rounded-control border border-line bg-page px-3 text-ink placeholder:text-soft;
   }
@@ -77,9 +87,9 @@
   .page {
     @apply mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-8;
   }
-  /* Rows outside the screen are not drawn, which keeps lists of thousands of games quick. */
-  .row {
+  /* Games outside the screen are not drawn, which keeps lists of thousands quick. --item is a typical height. */
+  .item {
     content-visibility: auto;
-    contain-intrinsic-size: auto 118px;
+    contain-intrinsic-size: auto var(--item);
   }
 }

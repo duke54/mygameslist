@@ -1,0 +1,207 @@
+import { memo } from "react";
+import { Actions, Facts, Low, releaseText, Score, SelectBox, StoreName, TagChips, type ItemProps } from "./GameParts";
+import { PriceTag, ShortPrice } from "./PriceTag";
+import { Art } from "./ui";
+
+const chosen = (selected: boolean) => (selected ? "border-link bg-raised" : "hover:border-link/60");
+const HEADER = "aspect-[460/215]";
+
+/** A name that opens the details window, for layouts too small to hold every button. */
+function DetailsName({ entry, onDetails, className = "" }: Pick<ItemProps, "entry" | "onDetails"> & { className?: string }) {
+  return (
+    <h3 className="min-w-0 font-body">
+      <button className={`block w-full truncate text-left font-semibold hover:text-link hover:underline touch:py-2 ${className}`} title={entry.name} onClick={() => onDetails(entry.appid)}>
+        {entry.name}
+      </button>
+    </h3>
+  );
+}
+
+/** Artwork that opens the details window. The name beside it does the same, so screen readers skip this one. */
+function DetailsArt({ entry, onDetails, src, className }: Pick<ItemProps, "entry" | "onDetails"> & { src: string | null; className: string }) {
+  return (
+    <button className="block w-full" tabIndex={-1} aria-hidden onClick={() => onDetails(entry.appid)}>
+      <Art src={src} name={entry.name} className={`w-full ${className}`} />
+    </button>
+  );
+}
+
+const CORNER = "absolute left-0 top-0 rounded-br-card bg-page/80";
+
+export const RowItem = memo(function RowItem(props: ItemProps) {
+  const { entry, compact, selected, onSelect } = props;
+  if (compact) {
+    return (
+      <li className={`item panel flex items-center gap-3 py-1 pr-2 transition-colors [--item:54px] ${onSelect ? "" : "pl-2"} ${chosen(selected)}`}>
+        <div className="flex shrink-0 items-center">
+          <SelectBox {...props} />
+          <Art src={entry.header} name={entry.name} className={`${HEADER} w-[76px] rounded-control sm:w-[92px]`} />
+        </div>
+        <div className="flex min-w-0 flex-1 gap-x-4 max-sm:flex-col sm:items-center sm:justify-between">
+          <DetailsName {...props} />
+          <div className="flex items-center gap-4 text-sm">
+            <span className="text-soft max-sm:hidden">
+              <Score entry={entry} short />
+            </span>
+            <span className="sm:hidden">
+              <ShortPrice game={entry} />
+            </span>
+            <span className="min-w-[164px] max-sm:hidden">
+              <PriceTag game={entry} line />
+            </span>
+          </div>
+        </div>
+        <Actions {...props} small />
+      </li>
+    );
+  }
+  return (
+    <li className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] sm:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
+      <div className="flex items-center gap-3 self-start sm:self-center">
+        <SelectBox {...props} className="-m-2" />
+        <Art src={entry.header} name={entry.name} className={`${HEADER} w-[116px] rounded-control sm:w-[196px] lg:max-xl:w-[140px]`} />
+      </div>
+      <div className="min-w-0">
+        <StoreName entry={entry} className="text-lg" />
+        <Facts entry={entry} />
+        <TagChips {...props} className="mt-1.5" />
+      </div>
+      <div className="col-span-2 flex items-center justify-between gap-4 sm:col-span-1 sm:justify-end">
+        <div className="text-right max-sm:text-left">
+          <PriceTag game={entry} />
+          <Low {...props} />
+        </div>
+        <Actions {...props} />
+      </div>
+    </li>
+  );
+});
+
+export const CardItem = memo(function CardItem(props: ItemProps) {
+  const { entry, compact, selected } = props;
+  return (
+    <li className={`item panel relative flex flex-col overflow-hidden transition-colors ${compact ? "[--item:150px]" : "[--item:300px]"} ${chosen(selected)}`}>
+      <DetailsArt {...props} src={entry.header} className={HEADER} />
+      <SelectBox {...props} className={CORNER} />
+      {compact ? (
+        <div className="grid gap-1 p-2.5">
+          <DetailsName {...props} />
+          <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+            <ShortPrice game={entry} />
+            <span className="text-soft">
+              <Score entry={entry} short />
+            </span>
+          </div>
+        </div>
+      ) : (
+        <div className="flex flex-1 flex-col gap-2 p-3">
+          <StoreName entry={entry} className="text-lg" />
+          <Facts entry={entry} />
+          <TagChips {...props} />
+          <div className="mt-auto pt-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <PriceTag game={entry} />
+              <Actions {...props} />
+            </div>
+            <Low {...props} />
+          </div>
+        </div>
+      )}
+    </li>
+  );
+});
+
+export const TileItem = memo(function TileItem(props: ItemProps) {
+  const { entry, compact, selected } = props;
+  return (
+    <li className={`item panel relative overflow-hidden transition-colors ${compact ? "[--item:180px]" : "[--item:330px]"} ${chosen(selected)}`}>
+      <DetailsArt {...props} src={entry.capsule} className="aspect-[2/3]" />
+      <SelectBox {...props} className={CORNER} />
+      {compact ? (
+        <>
+          <h3 className="sr-only">
+            <button onClick={() => props.onDetails(entry.appid)}>{entry.name}</button>
+          </h3>
+          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-page/85 px-1.5 py-1 text-center text-sm">
+            <ShortPrice game={entry} />
+          </div>
+        </>
+      ) : (
+        <div className="grid gap-1 p-2.5">
+          <DetailsName {...props} />
+          <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
+            <ShortPrice game={entry} />
+            <span className="text-soft">
+              <Score entry={entry} short />
+            </span>
+          </div>
+        </div>
+      )}
+    </li>
+  );
+});
+
+export const ChipItem = memo(function ChipItem(props: ItemProps) {
+  const { entry, compact, selected, onSelect } = props;
+  return (
+    <li className={`flex max-w-full items-center rounded-full border border-line bg-panel pr-3 text-sm transition-colors ${onSelect ? "" : "pl-3"} ${chosen(selected)}`}>
+      <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />
+      {!compact && <Art src={entry.header} name="" className={`mr-2.5 ${HEADER} w-16 shrink-0 rounded-control`} />}
+      <DetailsName {...props} className={compact ? "min-h-9 touch:min-h-11" : "min-h-11"} />
+      <span className="ml-2.5 shrink-0">
+        <ShortPrice game={entry} />
+      </span>
+    </li>
+  );
+});
+
+/** One line of the grid. Its columns match those named in GameList. */
+export const GridItem = memo(function GridItem(props: ItemProps) {
+  const { entry, compact, selected, onSelect, since } = props;
+  const cell = compact ? "px-2 py-0.5" : "px-2 py-2";
+  return (
+    <tr className={`border-t border-line ${selected ? "bg-raised" : "hover:bg-raised/50"}`}>
+      {onSelect && (
+        <td className="w-11">
+          <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />
+        </td>
+      )}
+      <td className={`${cell} w-full max-w-0`}>
+        <div className="flex items-center gap-3">
+          {!compact && <Art src={entry.header} name="" className={`${HEADER} w-[92px] shrink-0 rounded-control max-md:hidden`} />}
+          <div className="min-w-0 flex-1">
+            <DetailsName {...props} />
+            {!compact && (
+              <>
+                <TagChips {...props} limit={2} className="mt-1 max-sm:hidden" />
+                <span className="text-soft md:hidden">
+                  <Score entry={entry} />
+                </span>
+              </>
+            )}
+          </div>
+        </div>
+      </td>
+      <td className={`${cell} whitespace-nowrap text-right max-md:hidden`}>
+        <Score entry={entry} short={compact} />
+      </td>
+      <td className={`${cell} whitespace-nowrap text-right text-soft max-xl:hidden`}>{releaseText(entry)}</td>
+      <td className={`${cell} text-right max-sm:hidden`}>{entry.price && entry.price.discount > 0 && <span className="discount">-{entry.price.discount}%</span>}</td>
+      <td className={`${cell} whitespace-nowrap text-right font-bold`}>
+        {/* Phones have no discount column, so the full size shows the discount here. */}
+        {!compact && (
+          <span className="sm:hidden">
+            <ShortPrice game={entry} />
+          </span>
+        )}
+        <span className={compact ? "" : "max-sm:hidden"}>
+          {entry.price?.text ?? <span className="font-medium text-soft">{entry.isFree ? "Free" : "None"}</span>}
+        </span>
+      </td>
+      {since !== null && <td className={`${cell} whitespace-nowrap text-right text-soft max-lg:hidden`}>{entry.since && props.money(entry.since.low)}</td>}
+      <td className={`${cell} max-sm:hidden`}>
+        <Actions {...props} small={compact} />
+      </td>
+    </tr>
+  );
+});

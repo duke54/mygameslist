@@ -45,6 +45,16 @@ interface SortOption {
   needsDate?: true;
 }
 
+/**
+ * How well a game is reviewed, from 0 to 1. A score from few reviews is pulled towards one half,
+ * so that ten perfect reviews do not outrank a hundred thousand very good ones.
+ */
+export function rating(e: Entry): number | null {
+  if (!e.reviews) return null;
+  const share = e.reviews.percent / 100;
+  return share - (share - 0.5) * 2 ** -Math.log10(e.reviews.count + 1);
+}
+
 const price = (e: Entry) => (e.isFree ? 0 : (e.price?.final ?? null));
 
 export const SORTS = {
@@ -65,7 +75,8 @@ export const SORTS = {
     needsDate: true,
   },
   ending: { label: "Sale ending soonest", first: "asc", value: (e) => e.price?.discountEnds ?? null },
-  reviews: { label: "Review score", first: "desc", value: (e) => e.reviews?.percent ?? null },
+  reviews: { label: "User reviews", first: "desc", value: rating },
+  reviewCount: { label: "Number of reviews", first: "desc", value: (e) => e.reviews?.count ?? null },
   released: { label: "Release date", first: "desc", value: (e) => e.released },
   name: { label: "Name", first: "asc", value: (e) => e.name.toLocaleLowerCase() },
 } satisfies Record<string, SortOption>;

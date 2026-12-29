@@ -6,7 +6,7 @@ import { Dialog, Link } from "./ui";
 
 export function Logo() {
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-2.5 font-display text-lg text-ink">
+    <Link to="/" className="flex min-h-11 items-center gap-2.5 whitespace-nowrap font-display text-lg max-[359px]:text-base text-ink">
       <img src="/favicon.svg" alt="" width={30} height={30} />
       My Games List
     </Link>

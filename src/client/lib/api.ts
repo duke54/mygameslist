@@ -1,4 +1,4 @@
-import { LIMITS, type Game, type Group, type Labels, type Me, type PriceSince, type WishlistItem } from "../../shared/types";
+import { LIMITS, type Game, type Group, type Labels, type Me, type PriceSince, type ReviewKind, type ReviewOrder, type ReviewPage, type WishlistItem } from "../../shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -34,6 +34,8 @@ export const api = {
   deleteAccount: () => send<void>("DELETE", "/api/account"),
   wishlist: () => send<WishlistItem[]>("GET", "/api/wishlist"),
   tags: () => send<Record<number, string>>("GET", "/api/tags"),
+  reviews: (appid: number, order: ReviewOrder, kind: ReviewKind, cursor: string) =>
+    send<ReviewPage>("GET", `/api/reviews/${appid}?${new URLSearchParams({ order, kind, cursor })}`),
   shared: (slug: string) =>
     send<{ name: string; country: string; games: Game[] }>("GET", `/api/shared/${encodeURIComponent(slug)}`),
 

@@ -11,10 +11,10 @@ export function GroupRail({ library, current, onNew }: { library: Library; curre
     active ? "border-primary bg-primary/25" : "border-line bg-panel hover:border-link/60 lg:border-transparent lg:bg-transparent";
   return (
     <nav aria-label="Groups" className="min-w-0">
-      <div className="mb-2 flex items-center justify-between">
+      <div className="mb-2 flex items-center justify-between max-lg:sr-only">
         <h2 className="text-lg">Groups</h2>
         {onNew && (
-          <button className="btn btn-quiet btn-icon" onClick={onNew} aria-label="Create a group" title="Create a group">
+          <button className="btn btn-quiet btn-icon max-lg:hidden" onClick={onNew} aria-label="Create a group" title="Create a group">
             <Plus size={20} aria-hidden />
           </button>
         )}
@@ -44,6 +44,12 @@ export function GroupRail({ library, current, onNew }: { library: Library; curre
             </Link>
           );
         })}
+        {onNew && (
+          <button className={`${item} ${state(false)} text-soft lg:hidden`} onClick={onNew}>
+            <Plus size={18} className="shrink-0" aria-hidden />
+            New group
+          </button>
+        )}
       </div>
       {library.groups.length === 0 && (
         <p className="mt-2 text-sm text-soft">Select games in the list, then choose "Add to group" to create the first group.</p>

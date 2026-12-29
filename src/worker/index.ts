@@ -1,10 +1,10 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
-import { LIMITS, type Me } from "../shared/types";
+import { LIMITS, REVIEW_KINDS, REVIEW_ORDERS, type Me, type ReviewKind, type ReviewOrder } from "../shared/types";
 import { itadKey, type Env } from "./env";
 import { signInUrl, verifySignIn } from "./openid";
 import { importHistory, lowestSince, notImported, recordPrices, refreshTracked } from "./prices";
-import { fetchGames, fetchTags, fetchWishlist, SteamError } from "./steam";
+import { fetchGames, fetchReviews, fetchTags, fetchWishlist, SteamError } from "./steam";
 import * as store from "./store";
 
 type App = { Bindings: Env; Variables: { steamId: string; country: string } };
@@ -120,6 +120,17 @@ app.get("/api/games", async (c) => {
   const games = await fetchGames(appids, c.var.country);
   await recordPrices(c.env.DB, games, c.var.country, now());
   return c.json(games);
+});
+
+app.get("/api/reviews/:appid", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const { order = "helpful", kind = "all", cursor = "*" } = c.req.query();
+  if (!ids || !Object.hasOwn(REVIEW_ORDERS, order) || !Object.hasOwn(REVIEW_KINDS, kind) || cursor.length > 200) {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  const page = await fetchReviews(ids[0]!, order as ReviewOrder, kind as ReviewKind, cursor);
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(page);
 });
 
 app.post("/api/prices/since", async (c) => {

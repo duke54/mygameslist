@@ -5,8 +5,10 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 ## What it does
 
 - Signs in through Steam and loads the public wishlist with prices, discounts, reviews and tags.
-- Sorts by discount, price, Steam rank, review score, release date, sale end, and lowest price since a chosen date.
+- Sorts by discount, price, Steam rank, user reviews, release date, sale end, and lowest price since a chosen date.
+- Shows written user reviews from Steam for each game, by most helpful, newest or funniest, and positive or negative only.
 - Filters by name, price, discount, review score, Steam tag, custom tag and release status.
+- Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
 - Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
@@ -27,6 +29,18 @@ The Steam wishlist must be visible: in the Steam privacy settings, "Game details
 ### Import past prices (optional)
 
 Without a key, price history starts on the day a game is first loaded. To import older prices, register an app with [IsThereAnyDeal](https://docs.isthereanydeal.com/), then put its API key in `.dev.vars` as `ITAD_API_KEY` and restart.
+
+## View it on a phone
+
+With the phone on the same home network as the computer:
+
+1. Stop the site if it is running (Ctrl+C), then run `npm run phone`.
+2. On the phone, open the "Network" address that is printed, such as `http://192.168.1.20:5173`. If several are printed, the one that starts with the same numbers as the phone's own address is correct.
+3. Optional: add the page to the phone's home screen from the browser menu.
+
+The computer can use the site at the same time at <http://localhost:5173>, with the same groups and tags. Any device on the home network can open the page while this runs, so use it on trusted networks only. If the phone cannot connect, check that the firewall allows Node.js on private networks and that a VPN is not blocking local devices.
+
+This command shows a finished copy of the site. After changing the code, run it again.
 
 ## Change the look
 

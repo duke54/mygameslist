@@ -28,19 +28,19 @@ export function Toolbar({ library, state, since, onSince }: Props) {
     <section aria-label="Sort and filter" className="panel p-3 sm:p-4">
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-[minmax(0,1.3fr)_minmax(0,1.3fr)_minmax(0,1fr)_minmax(0,1fr)_auto] xl:items-end">
         <div>
-          <label className="label" htmlFor="search">
+          <label className="label max-sm:sr-only" htmlFor="search">
             Find by name
           </label>
           <div className="relative">
             <Search size={18} className="pointer-events-none absolute left-3 top-3.5 text-soft" aria-hidden />
-            <input id="search" type="search" className="field pl-10" value={view.filters.text} onChange={(e) => filter({ text: e.target.value })} />
+            <input id="search" type="search" placeholder="Game name" className="field pl-10" value={view.filters.text} onChange={(e) => filter({ text: e.target.value })} />
           </div>
         </div>
-        <div>
-          <label className="label" htmlFor="sort">
+        <div className="max-sm:flex max-sm:items-center max-sm:gap-3">
+          <label className="label max-sm:mb-0 max-sm:shrink-0" htmlFor="sort">
             Sort by
           </label>
-          <div className="flex gap-2">
+          <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1">
             <select id="sort" className="field" value={view.sort} onChange={(e) => chooseSort(e.target.value as SortKey)}>
               {Object.entries(SORTS).map(([key, { label }]) => (
                 <option key={key} value={key}>
@@ -58,7 +58,7 @@ export function Toolbar({ library, state, since, onSince }: Props) {
             </button>
           </div>
         </div>
-        <div>
+        <div className={open ? "" : "max-sm:hidden"}>
           <label className="label" htmlFor="arrange">
             Split into sections
           </label>
@@ -70,15 +70,17 @@ export function Toolbar({ library, state, since, onSince }: Props) {
             ))}
           </select>
         </div>
-        <div>
+        <div className={open ? "" : "max-sm:hidden"}>
           <label className="label" htmlFor="since">
             {library.importing ? "Importing past prices…" : "Lowest price since"}
           </label>
           <input id="since" type="date" className="field" max={dateValue(new Date())} value={since} onChange={(e) => onSince(e.target.value)} />
         </div>
-        <button className="btn max-xl:sm:col-span-2" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>
+        <button className="btn max-sm:order-last max-xl:sm:col-span-2" aria-expanded={open} aria-controls="filters" onClick={() => setOpen(!open)}>
           <SlidersHorizontal size={18} aria-hidden />
-          Filters{active > 0 && ` (${active})`}
+          <span className="sm:hidden">Sections and filters</span>
+          <span className="max-sm:hidden">Filters</span>
+          {active > 0 && `(${active})`}
         </button>
       </div>
       {open && <FilterPanel library={library} state={state} />}

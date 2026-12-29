@@ -1,19 +1,18 @@
-import { Fragment, useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState } from "react";
 import { FolderPlus, Tag, X } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { DealBanner } from "../components/DealBanner";
-import { GameRow } from "../components/GameRow";
+import { DisplaySwitch } from "../components/DisplaySwitch";
+import { GameList } from "../components/GameList";
 import { GroupRail } from "../components/GroupRail";
 import { PickDialog } from "../components/PickDialog";
 import { Toolbar } from "../components/Toolbar";
 import { AdSpace, plural } from "../components/ui";
-import { startOfDay } from "../lib/dates";
-import { arrange, filterEntries, sortEntries, total, type Entry } from "../lib/games";
+import { oneYearAgo, startOfDay } from "../lib/dates";
+import { useDisplay } from "../lib/display";
+import { arrange, filterEntries, sortEntries, SORTS, total, type Entry, type SortKey } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { useView } from "../lib/view";
-
-/** Rows shown before the advertisement space inside the list. */
-const ROWS_BEFORE_AD = 8;
 
 interface Props {
   library: Library;
@@ -28,6 +27,8 @@ export function WishlistPage({ library, since, onSince, say }: Props) {
   const { view } = state;
   const [selected, setSelected] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<{ kind: "group" | "tag"; appids: number[]; name?: string } | null>(null);
+
+  const [display, setDisplay] = useDisplay();
 
   const wished = useMemo(() => [...entries.values()].filter((e) => e.wishlist), [entries]);
   const shown = useMemo(
@@ -50,18 +51,11 @@ export function WishlistPage({ library, since, onSince, say }: Props) {
   const shownIds = shown.map((e) => e.appid);
   const allShown = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
   const sinceSeconds = startOfDay(since);
-  const row = (entry: Entry) => (
-    <GameRow
-      key={entry.appid}
-      entry={entry}
-      tagNames={tagNames}
-      money={money}
-      since={sinceSeconds}
-      selected={selected.has(entry.appid)}
-      onSelect={select}
-      onRemoveLabel={removeLabel}
-    />
-  );
+  /** Sorts by a column of the grid, or turns the order around when it is already the one in use. */
+  const sortBy = (sort: SortKey) => {
+    if ("needsDate" in SORTS[sort] && !since) onSince(oneYearAgo());
+    state.change(sort === view.sort ? { reversed: !view.reversed } : { sort, reversed: false });
+  };
   const finish = (message: string) => {
     say(message);
     setSelected(new Set());
@@ -70,17 +64,21 @@ export function WishlistPage({ library, since, onSince, say }: Props) {
   return (
     <main>
       <DealBanner entries={wished} money={money} />
-      <div className="py-6">
+      {/* On phones the space inside the list is used instead, so that games appear sooner. */}
+      <div className="py-6 max-md:hidden">
         <AdSpace place="banner" />
       </div>
-      <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)] 3xl:grid-cols-[230px_minmax(0,1fr)_300px]">
+      <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-4 max-md:pt-4 md:gap-6 lg:grid-cols-[230px_minmax(0,1fr)] 3xl:grid-cols-[230px_minmax(0,1fr)_300px]">
         <div className="lg:sticky lg:top-24 lg:max-h-[calc(100dvh-120px)] lg:overflow-y-auto">
           <GroupRail library={library} current={null} onNew={() => setDialog({ kind: "group", appids: [] })} />
         </div>
 
         <div className="min-w-0">
           <Toolbar library={library} state={state} since={since} onSince={onSince} />
-          <div className="mt-4 flex min-h-11 flex-wrap items-center justify-between gap-3">
+          <div className="mt-4">
+            <DisplaySwitch display={display} onChange={setDisplay} />
+          </div>
+          <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-3">
             <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-3">
               <input
                 type="checkbox"
@@ -107,18 +105,24 @@ export function WishlistPage({ library, since, onSince, say }: Props) {
             </div>
           )}
           {sections.map((section, s) => (
-            <Fragment key={section.title}>
+            <div key={section.title}>
               {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "group", appids, name: section.title })} />}
-              <ul className="mt-3 grid gap-2.5">{section.entries.slice(0, s === 0 ? ROWS_BEFORE_AD : undefined).map(row)}</ul>
-              {s === 0 && section.entries.length > 0 && (
-                <>
-                  <div className="py-4">
-                    <AdSpace place="inline" />
-                  </div>
-                  <ul className="grid gap-2.5">{section.entries.slice(ROWS_BEFORE_AD).map(row)}</ul>
-                </>
-              )}
-            </Fragment>
+              <div className="mt-3">
+                <GameList
+                  entries={section.entries}
+                  display={display}
+                  tagNames={tagNames}
+                  money={money}
+                  since={sinceSeconds}
+                  selected={selected}
+                  onSelect={select}
+                  onRemoveLabel={removeLabel}
+                  sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
+                  ad={s === 0}
+                  reviews
+                />
+              </div>
+            </div>
           ))}
         </div>
         <AdSpace place="side" />

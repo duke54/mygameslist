@@ -1,4 +1,14 @@
-import type { Game, Price, WishlistItem } from "../shared/types";
+import {
+  LIMITS,
+  REVIEW_KINDS,
+  REVIEW_ORDERS,
+  type Game,
+  type Price,
+  type ReviewKind,
+  type ReviewOrder,
+  type ReviewPage,
+  type WishlistItem,
+} from "../shared/types";
 
 const API = "https://api.steampowered.com";
 const ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets";
@@ -35,6 +45,50 @@ export async function fetchTags(): Promise<Record<number, string>> {
   return Object.fromEntries((data.tags ?? []).map((t) => [t.tagid, t.name]));
 }
 
+interface SteamReview {
+  recommendationid: string;
+  author?: { playtime_at_review?: number; playtime_forever?: number };
+  review?: string;
+  timestamp_created?: number;
+  voted_up?: boolean;
+  votes_up?: number;
+  votes_funny?: number;
+  received_for_free?: boolean;
+  written_during_early_access?: boolean;
+}
+
+/** One page of written reviews in English. The reviewers' Steam IDs are left out. */
+export async function fetchReviews(appid: number, order: ReviewOrder, kind: ReviewKind, cursor: string): Promise<ReviewPage> {
+  const data = await call<{ reviews?: SteamReview[]; cursor?: string }>("IUserReviewsService/GetAppReviews", {
+    input_json: JSON.stringify({
+      appid,
+      cursor,
+      filter: REVIEW_ORDERS[order],
+      review_type: REVIEW_KINDS[kind],
+      languages: ["english"],
+      purchase_type: 1, // Every review, not only those from people who bought the game on Steam.
+      day_range: 0, // No limit. Applies to the "helpful" order only.
+      num_per_page: LIMITS.reviewsPerPage,
+    }),
+  });
+  const reviews = (data.reviews ?? []).map((r) => ({
+    id: r.recommendationid,
+    positive: r.voted_up === true,
+    text: r.review ?? "",
+    created: r.timestamp_created ?? 0,
+    minutes: r.author?.playtime_at_review ?? r.author?.playtime_forever ?? 0,
+    helpful: votes(r.votes_up),
+    funny: votes(r.votes_funny),
+    receivedFree: r.received_for_free === true,
+    earlyAccess: r.written_during_early_access === true,
+  }));
+  const more = reviews.length > 0 && data.cursor && data.cursor !== cursor;
+  return { reviews, next: more ? data.cursor! : null };
+}
+
+/** Steam sometimes reports a negative count as a number near 4.29 billion. */
+const votes = (count = 0) => (count > 0 && count < 1e9 ? count : 0);
+
 interface StoreItem {
   appid?: number;
   id: number;
@@ -46,7 +100,7 @@ interface StoreItem {
   reviews?: {
     summary_filtered?: { review_count: number; percent_positive: number; review_score_label: string };
   };
-  assets?: { asset_url_format?: string; header?: string; library_hero?: string };
+  assets?: { asset_url_format?: string; header?: string; library_hero?: string; library_capsule?: string };
   release?: {
     steam_release_date?: number;
     is_coming_soon?: boolean;
@@ -94,6 +148,7 @@ export function toGame(item: StoreItem): Game {
     releaseNote: release.custom_release_date_message ?? null,
     header: assetUrl(item, item.assets?.header),
     hero: assetUrl(item, item.assets?.library_hero),
+    capsule: assetUrl(item, item.assets?.library_capsule),
     tags: item.tagids ?? [],
     reviews: summary?.review_count
       ? {

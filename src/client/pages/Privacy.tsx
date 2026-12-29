@@ -22,7 +22,8 @@ export function Privacy() {
       <h2>Cookies</h2>
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
-        minutes. There are no advertising or tracking cookies.
+        minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
+        layout and price date on the device.
       </p>
 
       <h2>Sharing</h2>
@@ -31,7 +32,8 @@ export function Privacy() {
         games, but not the owner's Steam ID. Turning sharing off stops the link from working.
       </p>
       <p className="mt-3">
-        Steam receives the IDs of the games being viewed so that it can return prices and artwork. Artwork loads directly
+        Steam receives the IDs of the games being viewed so that it can return prices, artwork and
+        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork loads directly
         from Steam's servers. If price history import is enabled, IsThereAnyDeal receives game IDs and a country, and
         nothing about the visitor.
       </p>

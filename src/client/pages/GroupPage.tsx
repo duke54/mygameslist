@@ -1,11 +1,13 @@
-import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
 import { Copy, Link2, Pencil, Trash2 } from "lucide-react";
 import { LIMITS, type Group } from "../../shared/types";
-import { GameRow } from "../components/GameRow";
+import { DisplaySwitch } from "../components/DisplaySwitch";
+import { GameList } from "../components/GameList";
 import { GroupRail } from "../components/GroupRail";
 import { GroupSummary } from "../components/GroupSummary";
 import { AdSpace, Dialog, Link } from "../components/ui";
 import { startOfDay } from "../lib/dates";
+import { useDisplay } from "../lib/display";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
@@ -19,6 +21,7 @@ interface Props {
 export function GroupPage({ library, group, since, say }: Props) {
   const { entries, tagNames, money, actions } = library;
   const [dialog, setDialog] = useState<"rename" | "share" | "delete" | null>(null);
+  const [display, setDisplay] = useDisplay();
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
   const remove = useCallback((appid: number) => void actions.removeFromGroup(group.id, [appid]), [actions, group.id]);
   const removeLabel = useCallback((label: string, appid: number) => void actions.removeLabel(label, [appid]), [actions]);
@@ -48,11 +51,12 @@ export function GroupPage({ library, group, since, say }: Props) {
       <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)] 3xl:grid-cols-[230px_minmax(0,1fr)_300px]">
         <GroupRail library={library} current={group.id} />
         {games.length > 0 ? (
-          <ul className="grid min-w-0 gap-2.5">
-            {games.map((entry) => (
-              <GameRow key={entry.appid} entry={entry} tagNames={tagNames} money={money} since={startOfDay(since)} onRemove={remove} onRemoveLabel={removeLabel} />
-            ))}
-          </ul>
+          <div className="min-w-0">
+            <div className="mb-3">
+              <DisplaySwitch display={display} onChange={setDisplay} />
+            </div>
+            <GameList entries={games} display={display} tagNames={tagNames} money={money} since={startOfDay(since)} onRemove={remove} onRemoveLabel={removeLabel} reviews />
+          </div>
         ) : (
           <div className="panel p-8 text-center">
             {library.loading ? (
@@ -118,7 +122,17 @@ function Rename({ group, library, onClose }: { group: Group; library: Library; o
 function Share({ group, library, say, onClose }: { group: Group; library: Library; say: (message: string) => void; onClose: () => void }) {
   const link = group.shareSlug ? `${location.origin}/shared/${group.shareSlug}` : "";
   const turn = (shared: boolean) => library.actions.updateGroup(group.id, { shared });
-  const copy = () => navigator.clipboard.writeText(link).then(() => say("Link copied."), () => say("The link could not be copied. Please select and copy it."));
+  const field = useRef<HTMLInputElement>(null);
+  // Browsers offer the clipboard on secure addresses only, which excludes a home network address.
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(link);
+      say("Link copied.");
+    } catch {
+      field.current?.select();
+      say("The link is selected and ready to copy.");
+    }
+  };
   return (
     <Dialog title="Share this group" onClose={onClose}>
       {link ? (
@@ -127,7 +141,7 @@ function Share({ group, library, say, onClose }: { group: Group; library: Librar
             Anyone with this link can view the group
           </label>
           <div className="flex gap-2">
-            <input id="share-link" className="field" readOnly value={link} onFocus={(e) => e.target.select()} />
+            <input ref={field} id="share-link" className="field" readOnly value={link} onFocus={(e) => e.target.select()} />
             <button className="btn btn-primary" onClick={copy}>
               <Copy size={18} aria-hidden />
               Copy

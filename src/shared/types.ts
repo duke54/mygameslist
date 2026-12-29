@@ -29,6 +29,8 @@ export interface Game {
   releaseNote: string | null;
   header: string | null;
   hero: string | null;
+  /** Portrait artwork, as in the Steam library. */
+  capsule: string | null;
   tags: number[];
   reviews: { percent: number; count: number; label: string } | null;
   price: Price | null;
@@ -56,12 +58,40 @@ export interface PriceSince {
   knownFrom: number;
 }
 
+export interface Review {
+  id: string;
+  positive: boolean;
+  /** As written on Steam, with Steam's formatting marks such as [b]. */
+  text: string;
+  /** Unix seconds. */
+  created: number;
+  /** Play time when the review was written, in minutes. */
+  minutes: number;
+  helpful: number;
+  funny: number;
+  receivedFree: boolean;
+  earlyAccess: boolean;
+}
+
+export interface ReviewPage {
+  reviews: Review[];
+  /** Asks for the next page. Null when there are no more reviews. */
+  next: string | null;
+}
+
+/** The numbers are Steam's own. */
+export const REVIEW_ORDERS = { helpful: 0, newest: 1, funny: 3 } as const;
+export const REVIEW_KINDS = { all: 0, positive: 1, negative: 2 } as const;
+export type ReviewOrder = keyof typeof REVIEW_ORDERS;
+export type ReviewKind = keyof typeof REVIEW_KINDS;
+
 /** Label to the games that carry it. */
 export type Labels = Record<string, number[]>;
 
 export const LIMITS = {
   gamesPerRequest: 100,
   pricesPerRequest: 500,
+  reviewsPerPage: 10,
   importsPerRequest: 20,
   groups: 200,
   gamesPerGroup: 500,

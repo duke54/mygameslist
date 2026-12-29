@@ -16,6 +16,7 @@ export function bestDeal(entries: Entry[]): Entry | null {
 
 export function DealBanner({ entries, money }: { entries: Entry[]; money: (amount: number) => string }) {
   const deal = bestDeal(entries);
+  const ends = deal?.price?.discountEnds ? formatDate(deal.price.discountEnds) : null;
   const sum = total(entries);
   const onSale = entries.filter((e) => (e.price?.discount ?? 0) > 0).length;
   return (
@@ -27,31 +28,31 @@ export function DealBanner({ entries, money }: { entries: Entry[]; money: (amoun
           <div className="absolute inset-x-0 bottom-0 -z-10 h-24 bg-linear-to-t from-page/90 to-transparent" />
         </>
       )}
-      <div className="page flex min-h-[300px] flex-wrap items-end justify-between gap-x-12 gap-y-8 py-8 lg:min-h-[360px]">
+      <div className="page flex flex-wrap items-end justify-between gap-x-12 gap-y-4 py-5 sm:min-h-[300px] sm:gap-y-8 sm:py-8 lg:min-h-[360px]">
         <div className="max-w-[640px]">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">
             {onSale ? `${plural(onSale, "wishlist game")} on sale` : "No wishlist games on sale today"}
           </h1>
-          <p className="mt-3 text-lg text-ink/90">
+          <p className="mt-2 text-ink/90 sm:mt-3 sm:text-lg">
             {plural(entries.length, "game")} for {money(sum.final)} in total
             {sum.regular > sum.final && <>, which is {money(sum.regular - sum.final)} below the regular price</>}.
             {sum.unpriced > 0 && <span className="text-soft"> {plural(sum.unpriced, "game")} without a price not counted.</span>}
           </p>
         </div>
         {deal && (
-          <div className="rounded-card border border-line bg-page/85 p-4 max-sm:w-full">
-            <p className="text-sm text-soft">Best deal today</p>
+          <div className="rounded-card border border-line bg-page/85 p-3 max-sm:w-full sm:p-4">
+            <p className="text-sm text-soft">
+              Best deal today{ends && <span className="sm:hidden">, until {ends}</span>}
+            </p>
             <p className="mt-0.5 max-w-[300px] text-xl font-bold leading-snug">{deal.name}</p>
-            <div className="mt-3 flex items-center justify-between gap-5">
+            <div className="mt-2 flex items-center justify-between gap-3 sm:mt-3 sm:gap-5">
               <PriceTag game={deal} />
-              <a href={storeUrl(deal.appid)} target="_blank" rel="noopener" className="btn btn-primary">
+              <a href={storeUrl(deal.appid)} target="_blank" rel="noopener" className="btn btn-primary max-sm:px-3">
                 <ShoppingCart size={18} aria-hidden />
                 Store page
               </a>
             </div>
-            {deal.price?.discountEnds && (
-              <p className="mt-2 text-sm text-soft">Sale ends {formatDate(deal.price.discountEnds)}</p>
-            )}
+            {ends && <p className="mt-2 text-sm text-soft max-sm:hidden">Sale ends {ends}</p>}
           </div>
         )}
       </div>

@@ -29,7 +29,7 @@ export function AdSpace({ place }: { place: keyof typeof AD_SPACES }) {
   );
 }
 
-export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
+export function Dialog({ title, onClose, wide = false, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -40,10 +40,10 @@ export function Dialog({ title, onClose, children }: { title: string; onClose: (
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby="dialog-title"
-      className="panel w-[min(460px,calc(100vw-32px))] text-ink"
+      className={`panel overscroll-contain text-ink ${wide ? "w-[min(760px,calc(100vw-16px))] max-w-none" : "w-[min(460px,calc(100vw-32px))]"}`}
     >
       <div className="p-5">
-        <div className="mb-4 flex items-start justify-between gap-3">
+        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-panel px-5 pt-5 pb-2">
           <h2 id="dialog-title" className="pt-2 text-xl">
             {title}
           </h2>

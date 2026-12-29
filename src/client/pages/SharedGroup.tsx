@@ -1,9 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Game } from "../../shared/types";
-import { GameRow } from "../components/GameRow";
+import { DisplaySwitch } from "../components/DisplaySwitch";
+import { GameList } from "../components/GameList";
 import { GroupSummary } from "../components/GroupSummary";
 import { AdSpace, Link, Notice } from "../components/ui";
 import { api, ApiError, explain } from "../lib/api";
+import { useDisplay } from "../lib/display";
 import { toEntries } from "../lib/games";
 import { moneyFormatter } from "../lib/useLibrary";
 
@@ -12,6 +14,7 @@ const NO_TAGS = {};
 /** What a visitor sees when they open a shared link. No sign-in is needed. */
 export function SharedGroup({ slug, say }: { slug: string; say: (message: string) => void }) {
   const [data, setData] = useState<{ name: string; games: Game[] } | null>(null);
+  const [display, setDisplay] = useDisplay();
   const [error, setError] = useState<unknown>(null);
   useEffect(() => {
     api.shared(slug).then(setData, setError);
@@ -52,11 +55,12 @@ export function SharedGroup({ slug, say }: { slug: string; say: (message: string
       <div className="py-6">
         <AdSpace place="banner" />
       </div>
-      <ul className="page grid max-w-[1100px]! gap-2.5">
-        {entries.map((entry) => (
-          <GameRow key={entry.appid} entry={entry} tagNames={NO_TAGS} money={money} since={null} />
-        ))}
-      </ul>
+      <div className="page max-w-[1100px]!">
+        <div className="mb-3">
+          <DisplaySwitch display={display} onChange={setDisplay} />
+        </div>
+        <GameList entries={entries} display={display} tagNames={NO_TAGS} money={money} since={null} />
+      </div>
     </>
   );
 }

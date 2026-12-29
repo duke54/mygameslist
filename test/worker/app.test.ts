@@ -199,18 +199,57 @@ describe("Steam data", () => {
     }
   });
 
+  it("returns written reviews without the reviewers' Steam IDs", async () => {
+    const { cookie } = await signIn();
+    const mock = stubFetch(() => ({
+      response: {
+        cursor: "page2==",
+        reviews: [
+          { recommendationid: "9", author: { steamid: OTHER_ID, playtime_at_review: 90 }, review: "Good", timestamp_created: 5, voted_up: true, votes_up: 3, votes_funny: 4294967295 },
+        ],
+      },
+    }));
+    const get = (path: string) => request(path, { headers: { Cookie: cookie } });
+    const res = await get("/api/reviews/620?order=newest&kind=negative&cursor=a%2Bb%3D");
+    const text = await res.text();
+    expect(text).not.toContain(OTHER_ID);
+    expect(JSON.parse(text)).toEqual({
+      next: "page2==",
+      reviews: [{ id: "9", positive: true, text: "Good", created: 5, minutes: 90, helpful: 3, funny: 0, receivedFree: false, earlyAccess: false }],
+    });
+    const asked = JSON.parse(new URL(String(mock.mock.calls[0]![0])).searchParams.get("input_json")!);
+    expect(asked).toMatchObject({ appid: 620, filter: 1, review_type: 2, cursor: "a+b=" });
+
+    for (const path of ["abc", "0", "620?order=toString", "620?kind=bad", `620?cursor=${"x".repeat(201)}`]) {
+      expect((await get(`/api/reviews/${path}`)).status, path).toBe(400);
+    }
+    expect((await request("/api/reviews/620")).status).toBe(401);
+  });
+
+  it("ends the reviews when Steam has no more, and reports when Steam refuses", async () => {
+    const { cookie } = await signIn();
+    const get = () => request("/api/reviews/620?cursor=same", { headers: { Cookie: cookie } });
+    stubFetch(() => ({ response: { reviews: [], cursor: "same" } }));
+    expect(await (await get()).json()).toEqual({ reviews: [], next: null });
+    stubFetch(() => new Response("", { status: 429 }));
+    const refused = await get();
+    expect(refused.status).toBe(502);
+    expect(refused.headers.get("Cache-Control")).toBe("no-store");
+  });
+
   it("reads artwork, reviews and unreleased games", () => {
     const game = toGame({
       id: 7,
       name: "Seven",
       type: 4,
-      assets: { asset_url_format: "steam/apps/7/${FILENAME}?t=1", header: "abc/header.jpg" },
+      assets: { asset_url_format: "steam/apps/7/${FILENAME}?t=1", header: "abc/header.jpg", library_capsule: "abc/library.jpg" },
       reviews: { summary_filtered: { review_count: 10, percent_positive: 90, review_score_label: "Positive" } },
       release: { is_coming_soon: true, custom_release_date_message: "To be announced" },
     });
     expect(game).toMatchObject({
       header: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7/abc/header.jpg?t=1",
       hero: null,
+      capsule: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7/abc/library.jpg?t=1",
       isDlc: true,
       comingSoon: true,
       released: null,
