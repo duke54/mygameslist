@@ -10,6 +10,9 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Filters by name, price, discount, review score, Steam tag, custom tag and release status.
 - Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
+- Gives each person a profile with a picture, colour, short text and favourite games.
+- Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
+- Sorts, filters and splits recommended games by the friend who recommended them.
 - Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
@@ -30,6 +33,12 @@ The Steam wishlist must be visible: in the Steam privacy settings, "Game details
 
 Without a key, price history starts on the day a game is first loaded. To import older prices, register an app with [IsThereAnyDeal](https://docs.isthereanydeal.com/), then put its API key in `.dev.vars` as `ITAD_API_KEY` and restart.
 
+### Try the friend features alone
+
+`npm run sample-friends` adds three imaginary friends, with recommendations, to the local copy. Sign in to the site once before running it. `npm run sample-friends -- --remove` takes them away again.
+
+Real friends need an address that they can reach: the home network address described below, or the published site.
+
 ## View it on a phone
 
 With the phone on the same home network as the computer:
@@ -47,6 +56,7 @@ This command shows a finished copy of the site. After changing the code, run it 
 | To change | Edit |
 | --- | --- |
 | Colours, fonts, corners | `src/client/theme.css` |
+| Profile pictures and colours to choose from | `src/client/components/Person.tsx`, `src/shared/types.ts` |
 | Advertisement spaces: sizes, or turning them off | `src/client/ads.ts` |
 
 ## Project layout
@@ -54,7 +64,7 @@ This command shows a finished copy of the site. After changing the code, run it 
 | Folder | Contents |
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
-| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, price history |
+| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history |
 | `src/shared` | Types and limits used by both |
 | `migrations` | Database structure (Cloudflare D1) |
 | `test` | Tests, run with `npm test` |

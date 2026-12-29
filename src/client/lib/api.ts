@@ -1,4 +1,22 @@
-import { LIMITS, type Game, type Group, type Labels, type Me, type PriceSince, type ReviewKind, type ReviewOrder, type ReviewPage, type WishlistItem } from "../../shared/types";
+import {
+  LIMITS,
+  type FoundGame,
+  type Friend,
+  type Game,
+  type Group,
+  type Labels,
+  type Me,
+  type MyProfile,
+  type PriceSince,
+  type Profile,
+  type Received,
+  type Reply,
+  type ReviewKind,
+  type ReviewOrder,
+  type ReviewPage,
+  type Sent,
+  type WishlistItem,
+} from "../../shared/types";
 
 export class ApiError extends Error {
   constructor(
@@ -27,6 +45,9 @@ function batches<T>(list: T[], size: number): T[][] {
     list.slice(i * size, (i + 1) * size),
   );
 }
+
+export type Inviter = Pick<Profile, "name" | "picture" | "image" | "color">;
+export type ProfileChange = Pick<Profile, "name" | "about" | "picture" | "color" | "favorites">;
 
 export const api = {
   me: () => send<Me>("GET", "/api/me"),
@@ -82,6 +103,23 @@ export const api = {
   labels: () => send<Labels>("GET", "/api/labels"),
   addLabel: (label: string, appids: number[]) => send<Labels>("POST", "/api/labels", { label, appids }),
   removeLabel: (label: string, appids: number[]) => send<Labels>("DELETE", "/api/labels", { label, appids }),
+
+  saveProfile: (change: ProfileChange) => send<MyProfile>("PUT", "/api/profile", change),
+  search: (text: string) => send<FoundGame[]>("GET", `/api/search?${new URLSearchParams({ text })}`),
+
+  invite: () => send<{ code: string }>("GET", "/api/invite"),
+  newInvite: () => send<{ code: string }>("POST", "/api/invite"),
+  inviter: (code: string) => send<Inviter>("GET", `/api/invites/${encodeURIComponent(code)}`),
+  acceptInvite: (code: string) => send<Friend[]>("POST", `/api/invites/${encodeURIComponent(code)}/accept`),
+  friends: () => send<Friend[]>("GET", "/api/friends"),
+  removeFriend: (id: string) => send<void>("DELETE", `/api/friends/${id}`),
+
+  recommendations: () => send<{ received: Received[]; sent: Sent[] }>("GET", "/api/recommendations"),
+  recommend: (appids: number[], friends: string[], note: string) =>
+    send<Sent[]>("POST", "/api/recommendations", { appids, friends, note }),
+  withdraw: (appid: number, friend: string) => send<void>("DELETE", "/api/recommendations", { appid, friend }),
+  reply: (appid: number, reply: Reply | null) => send<void>("PUT", "/api/recommendations/reply", { appid, reply }),
+  markSeen: () => send<void>("POST", "/api/recommendations/seen"),
 };
 
 export function explain(error: unknown): string {
@@ -92,6 +130,8 @@ export function explain(error: unknown): string {
       signed_out: "The session has ended. Please sign in again.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
       group_full: `A group can hold up to ${LIMITS.gamesPerGroup} games.`,
+      own_invite: "This is the invitation link of the account that is signed in. It works for other people.",
+      too_many_friends: `One of the two accounts already has ${LIMITS.friends} friends, which is the limit.`,
       offline: "The connection failed. Please check the network and try again.",
     }[code] ?? "Something went wrong. Please try again."
   );

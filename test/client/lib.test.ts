@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { startOfDay } from "../../src/client/lib/dates";
 import { LAYOUTS, readDisplay, writeDisplay, type Layout } from "../../src/client/lib/display";
-import { arrange, countFilters, filterEntries, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
+import type { Friend, Received } from "../../src/shared/types";
+import { arrange, byGame, countFilters, filterEntries, filterReplies, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
 import { formatLike } from "../../src/client/lib/money";
+import { readView, writeView } from "../../src/client/lib/view";
 import { hours, reviewParts } from "../../src/client/lib/reviews";
 
 function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: number } = {}): Entry {
@@ -27,6 +29,7 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
     wishlist: { appid, priority: 0, added: 0 },
     labels: [],
     since: null,
+    recs: [],
     ...rest,
   };
 }
@@ -105,6 +108,56 @@ describe("filterEntries", () => {
   });
   it("counts active filters without the name search", () => {
     expect(countFilters({ ...NO_FILTERS, text: "a", onSale: true, maxPrice: 0 })).toBe(2);
+  });
+});
+
+describe("recommendations", () => {
+  const friend = (id: string, name: string): Friend => ({ id, name, about: "", picture: "cat", image: null, color: "teal", favorites: [], since: 0 });
+  const friends = [friend("a", "Alex"), friend("k", "Kim"), friend("s", "Sam")];
+  const rec = (appid: number, from: string, at: number, reply: Received["reply"] = null): Received => ({ appid, from, at, reply, note: "", isNew: false });
+  const received = [rec(1, "s", 30), rec(1, "a", 10), rec(2, "k", 40), rec(3, "s", 20, "declined"), rec(4, "gone", 5)];
+  const recs = byGame(received, friends);
+  const list = [1, 2, 3, 4].map((id) => entry(id, { recs: recs.get(id) ?? [] }));
+  const run = (from: string[], fromAll = false) => ids(filterEntries(list, { ...NO_FILTERS, from, fromAll }, new Set()));
+
+  it("lists friends by name and leaves out people who are no longer friends", () => {
+    expect(list.map((e) => e.recs.map((r) => r.friend.name))).toEqual([["Alex", "Sam"], ["Kim"], ["Sam"], []]);
+  });
+  it("filters by one friend, any of several, or all of several", () => {
+    expect(run([])).toEqual([1, 2, 3, 4]);
+    expect(run(["s"])).toEqual([1, 3]);
+    expect(run(["a", "k"])).toEqual([1, 2]);
+    expect(run(["a", "s"], true)).toEqual([1]);
+  });
+  it("sorts by friend, number of friends and date", () => {
+    expect(ids(sortEntries(list, "friend", false))).toEqual([1, 2, 3, 4]);
+    expect(ids(sortEntries(list, "friend", true))).toEqual([3, 2, 1, 4]);
+    expect(ids(sortEntries(list, "friendCount", false))).toEqual([1, 2, 3, 4]);
+    expect(ids(sortEntries(list, "friendDate", false))).toEqual([2, 1, 3, 4]);
+  });
+  it("sets answered games aside", () => {
+    expect(ids(filterReplies(list, "open"))).toEqual([1, 2, 4]);
+    expect(ids(filterReplies(list, "declined"))).toEqual([3]);
+    expect(ids(filterReplies(list, "all"))).toEqual([1, 2, 3, 4]);
+  });
+  it("splits by friend, limited to the chosen ones", () => {
+    const titles = (from: string[]) => arrange(list.slice(0, 3), "friend", {}, String, from).map((s) => [s.title, ids(s.entries)]);
+    expect(titles([])).toEqual([["From Sam", [1, 3]], ["From Alex", [1]], ["From Kim", [2]]]);
+    expect(titles(["a"])).toEqual([["From Alex", [1]], ["Not recommended by a friend", [2, 3]]]);
+  });
+  it("keeps friends with the same name in separate sections", () => {
+    const twins = [friend("1", "Alex"), friend("2", "Alex")];
+    const both = byGame([rec(1, "1", 0), rec(1, "2", 0)], twins);
+    expect(arrange([entry(1, { recs: both.get(1)! })], "friend", {}, String).map((s) => s.key)).toEqual(["1", "2"]);
+  });
+  it("keeps the choice of friends in the address", () => {
+    const query = "sort=friend&by=friend&from=a%2Cs&everyone=1&answer=all";
+    const view = readView(query, "friendDate");
+    expect(view).toMatchObject({ sort: "friend", arrange: "friend", filters: { from: ["a", "s"], fromAll: true, reply: "all" } });
+    expect(writeView(view, "friendDate")).toBe(query);
+    expect(countFilters(view.filters)).toBe(2);
+    expect(countFilters(readView("").filters)).toBe(0);
+    expect(readView("answer=toString").filters.reply).toBe("open");
   });
 });
 

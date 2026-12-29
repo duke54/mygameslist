@@ -8,7 +8,7 @@ import type { ItemProps } from "./GameParts";
 import { ReviewsDialog } from "./ReviewsDialog";
 import { AdSpace } from "./ui";
 
-interface Props extends Pick<ItemProps, "tagNames" | "money" | "since" | "onSelect" | "onRemoveLabel" | "onRemove"> {
+interface Props extends Pick<ItemProps, "tagNames" | "money" | "since" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
   entries: Entry[];
   display: Display;
   selected?: ReadonlySet<number>;
@@ -79,6 +79,11 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
 
   const game = open && entries.find((e) => e.appid === open.appid);
   const close = () => setOpen(null);
+  // One window at a time: the details make way for the recommendation.
+  const recommend = (appid: number) => {
+    close();
+    shared.onRecommend?.(appid);
+  };
   return (
     <>
       {layout === "grid" ? (
@@ -92,7 +97,7 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
         <ul className={BOXES[layout][size]}>{items}</ul>
       )}
       {game && open.reviews && <ReviewsDialog game={game} onClose={close} />}
-      {game && !open.reviews && <GameDialog {...shared} entry={game} onReviews={onReviews} onClose={close} />}
+      {game && !open.reviews && <GameDialog {...shared} onRecommend={shared.onRecommend && recommend} entry={game} onReviews={onReviews} onClose={close} />}
     </>
   );
 }

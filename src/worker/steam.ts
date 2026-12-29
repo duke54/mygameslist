@@ -2,6 +2,7 @@ import {
   LIMITS,
   REVIEW_KINDS,
   REVIEW_ORDERS,
+  type FoundGame,
   type Game,
   type Price,
   type ReviewKind,
@@ -114,6 +115,47 @@ interface StoreItem {
     discount_pct?: number;
     active_discounts?: { discount_end_date?: number }[];
   };
+}
+
+/** Finds games by name, for recommending a game that is not on the wishlist. */
+export async function searchGames(text: string, country: string): Promise<FoundGame[]> {
+  const data = await call<{ store_items?: StoreItem[] }>("IStoreQueryService/SearchSuggestions", {
+    input_json: JSON.stringify({
+      query_name: "site",
+      search_term: text,
+      max_results: 8,
+      use_spellcheck: true,
+      context: { language: "english", country_code: country },
+      filters: { type_filters: { include_games: true } },
+      data_request: { include_assets: true },
+    }),
+  });
+  return (data.store_items ?? [])
+    .filter((i) => i.name)
+    .map((i) => ({ appid: i.appid ?? i.id, name: i.name!, header: assetUrl(i, i.assets?.header) }));
+}
+
+export interface SteamPerson {
+  name: string;
+  image: string | null;
+}
+
+/** The first Steam ID given to a person. Subtracting it leaves the short account number. */
+const FIRST_ID = 76561197960265728n;
+const AVATAR = /^https:\/\/avatars\.[\w.-]+\.steamstatic\.com\/[\w/.-]+$/;
+
+/** The public name and picture. Only a starting point for a profile, so a failure gives null. */
+export async function fetchPerson(steamId: string): Promise<SteamPerson | null> {
+  try {
+    const res = await fetch(`https://steamcommunity.com/miniprofile/${BigInt(steamId) - FIRST_ID}/json/`, {
+      signal: AbortSignal.timeout(5_000),
+    });
+    const body = (await res.json()) as { persona_name?: string; avatar_url?: string };
+    const image = body.avatar_url && AVATAR.test(body.avatar_url) ? body.avatar_url : null;
+    return res.ok && body.persona_name ? { name: body.persona_name, image } : null;
+  } catch {
+    return null;
+  }
 }
 
 const TYPE_DLC = 4;

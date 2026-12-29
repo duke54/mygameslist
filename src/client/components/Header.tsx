@@ -1,8 +1,9 @@
 import { useState } from "react";
-import { LogOut, Trash2, UserRound } from "lucide-react";
+import { LogOut, Pencil, Trash2, Users } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
-import { Dialog, Link } from "./ui";
+import { Picture } from "./Person";
+import { Dialog, Link, plural } from "./ui";
 
 export function Logo() {
   return (
@@ -20,10 +21,22 @@ export function Header({ me, say }: { me: Me | null; say: (message: string) => v
       <div className="page flex h-16 items-center justify-between gap-4">
         <Logo />
         {me && (
-          <button className="btn btn-quiet" onClick={() => setOpen(true)}>
-            <UserRound size={18} aria-hidden />
-            Account
-          </button>
+          <div className="flex items-center gap-1">
+            <Link to={me.newRecommendations ? "/recommended" : "/friends"} className="btn btn-quiet max-sm:min-w-11 max-sm:px-2">
+              <Users size={20} aria-hidden />
+              <span className="max-sm:sr-only">Friends</span>
+              {me.newRecommendations > 0 && (
+                <span className="rounded-full bg-deal px-2 text-sm font-bold text-on-deal">
+                  {me.newRecommendations}
+                  <span className="sr-only"> new {plural(me.newRecommendations, "recommendation").replace(/^\S+ /, "")}</span>
+                </span>
+              )}
+            </Link>
+            <button className="btn btn-quiet max-sm:min-w-11 max-sm:px-1" onClick={() => setOpen(true)}>
+              <Picture person={me.profile} size={30} />
+              <span className="max-sm:sr-only">Account</span>
+            </button>
+          </div>
         )}
       </div>
       {me && open && <AccountDialog me={me} say={say} onClose={() => setOpen(false)} />}
@@ -36,6 +49,14 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
   const leave = (request: Promise<void>) => request.then(() => location.assign("/"), (e) => say(explain(e)));
   return (
     <Dialog title="Account" onClose={onClose}>
+      <div className="mb-4 flex flex-wrap items-center gap-3">
+        <Picture person={me.profile} size={52} />
+        <strong className="min-w-0 flex-1 truncate text-lg">{me.profile.name}</strong>
+        <Link to="/profile" className="btn max-[400px]:w-full" onGo={onClose}>
+          <Pencil size={18} aria-hidden />
+          Edit profile
+        </Link>
+      </div>
       <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1">
         <dt className="text-soft">Steam ID</dt>
         <dd>{me.steamId}</dd>
@@ -49,7 +70,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         </button>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
-            <p>All groups, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
+            <p>The profile, friends, recommendations, groups, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
             <button className="btn mt-3 w-full border-deal" onClick={() => leave(api.deleteAccount())}>
               Permanently delete stored data
             </button>

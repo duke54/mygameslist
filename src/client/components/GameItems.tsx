@@ -1,6 +1,7 @@
 import { memo } from "react";
 import { Actions, Facts, Low, releaseText, Score, SelectBox, StoreName, TagChips, type ItemProps } from "./GameParts";
 import { PriceTag, ShortPrice } from "./PriceTag";
+import { RecommendedLine, RecommendedMark } from "./Recommended";
 import { Art } from "./ui";
 
 const chosen = (selected: boolean) => (selected ? "border-link bg-raised" : "hover:border-link/60");
@@ -35,13 +36,22 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
       <li className={`item panel flex items-center gap-3 py-1 pr-2 transition-colors [--item:54px] ${onSelect ? "" : "pl-2"} ${chosen(selected)}`}>
         <div className="flex shrink-0 items-center">
           <SelectBox {...props} />
-          <Art src={entry.header} name={entry.name} className={`${HEADER} w-[76px] rounded-control sm:w-[92px]`} />
+          <div className="relative">
+            <Art src={entry.header} name={entry.name} className={`${HEADER} w-[76px] rounded-control sm:w-[92px]`} />
+            {/* Phones have no room for this beside the price. */}
+            <div className="absolute -bottom-1.5 -right-1 flex sm:hidden">
+              <RecommendedMark entry={entry} />
+            </div>
+          </div>
         </div>
         <div className="flex min-w-0 flex-1 gap-x-4 max-sm:flex-col sm:items-center sm:justify-between">
           <DetailsName {...props} />
           <div className="flex items-center gap-4 text-sm">
             <span className="text-soft max-sm:hidden">
               <Score entry={entry} short />
+            </span>
+            <span className="max-sm:hidden">
+              <RecommendedMark entry={entry} />
             </span>
             <span className="sm:hidden">
               <ShortPrice game={entry} />
@@ -65,7 +75,10 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
         <StoreName entry={entry} className="text-lg" />
         <Facts entry={entry} />
         <TagChips {...props} className="mt-1.5" />
+        <RecommendedLine {...props} className="mt-1.5 max-sm:hidden" />
       </div>
+      {/* On phones the note takes the whole width. */}
+      <RecommendedLine {...props} className="col-span-2 sm:hidden" />
       <div className="col-span-2 flex items-center justify-between gap-4 sm:col-span-1 sm:justify-end">
         <div className="text-right max-sm:text-left">
           <PriceTag game={entry} />
@@ -88,6 +101,7 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
           <DetailsName {...props} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
             <ShortPrice game={entry} />
+            <RecommendedMark entry={entry} />
             <span className="text-soft">
               <Score entry={entry} short />
             </span>
@@ -98,6 +112,7 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
           <StoreName entry={entry} className="text-lg" />
           <Facts entry={entry} />
           <TagChips {...props} />
+          <RecommendedLine {...props} />
           <div className="mt-auto pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <PriceTag game={entry} />
@@ -125,12 +140,18 @@ export const TileItem = memo(function TileItem(props: ItemProps) {
           <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-page/85 px-1.5 py-1 text-center text-sm">
             <ShortPrice game={entry} />
           </div>
+          {entry.recs.length > 0 && (
+            <div className="pointer-events-none absolute right-1.5 top-1.5">
+              <RecommendedMark entry={entry} />
+            </div>
+          )}
         </>
       ) : (
         <div className="grid gap-1 p-2.5">
           <DetailsName {...props} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
             <ShortPrice game={entry} />
+            <RecommendedMark entry={entry} />
             <span className="text-soft">
               <Score entry={entry} short />
             </span>
@@ -148,7 +169,8 @@ export const ChipItem = memo(function ChipItem(props: ItemProps) {
       <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />
       {!compact && <Art src={entry.header} name="" className={`mr-2.5 ${HEADER} w-16 shrink-0 rounded-control`} />}
       <DetailsName {...props} className={compact ? "min-h-9 touch:min-h-11" : "min-h-11"} />
-      <span className="ml-2.5 shrink-0">
+      <span className="ml-2.5 flex shrink-0 items-center gap-2.5">
+        <RecommendedMark entry={entry} />
         <ShortPrice game={entry} />
       </span>
     </li>
@@ -173,6 +195,7 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
             <DetailsName {...props} />
             {!compact && (
               <>
+                <RecommendedLine {...props} className="mt-1 max-sm:[&>.chip]:hidden" />
                 <TagChips {...props} limit={2} className="mt-1 max-sm:hidden" />
                 <span className="text-soft md:hidden">
                   <Score entry={entry} />
@@ -180,6 +203,7 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
               </>
             )}
           </div>
+          {compact && <RecommendedMark entry={entry} />}
         </div>
       </td>
       <td className={`${cell} whitespace-nowrap text-right max-md:hidden`}>

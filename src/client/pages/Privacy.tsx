@@ -6,13 +6,15 @@ export function Privacy() {
 
       <h2>Information from Steam</h2>
       <ul>
-        <li>Signing in gives this site a public Steam ID. The password is entered on Steam and never reaches this site.</li>
+        <li>Signing in gives this site a public Steam ID, and the public name and picture that belong to it. The password is entered on Steam and never reaches this site.</li>
         <li>The public wishlist is requested from Steam while the site is in use. It is shown, not stored.</li>
       </ul>
 
       <h2>Information that is stored</h2>
       <ul>
         <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
+        <li>The profile: name, text, picture, colour and favourite games.</li>
+        <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
         <li>Groups, their names and games, and custom tags.</li>
         <li>
           A list of games with their prices over time. It is kept by country and has no link to any person.
@@ -32,15 +34,20 @@ export function Privacy() {
         games, but not the owner's Steam ID. Turning sharing off stops the link from working.
       </p>
       <p className="mt-3">
+        Friends see each other's profile and the recommendations they exchange. The name and picture are also visible to
+        anyone who has the person's invitation link. Friends do not see the Steam ID, wishlist, groups or tags, and there
+        is no public list of people. Names typed into the game search are sent to Steam.
+      </p>
+      <p className="mt-3">
         Steam receives the IDs of the games being viewed so that it can return prices, artwork and
-        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork loads directly
+        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork and Steam profile pictures load directly
         from Steam's servers. If price history import is enabled, IsThereAnyDeal receives game IDs and a country, and
         nothing about the visitor.
       </p>
 
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, groups, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, shared links and custom
         tags immediately and permanently.
       </p>
     </article>

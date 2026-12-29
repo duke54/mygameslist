@@ -1,22 +1,28 @@
 import { useState } from "react";
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, Search, SlidersHorizontal, X } from "lucide-react";
 import { dateValue, oneYearAgo } from "../lib/dates";
-import { ARRANGEMENTS, countFilters, SORTS, type Arrangement, type SortKey } from "../lib/games";
+import { ARRANGEMENTS, countFilters, SORTS, type Arrangement, type Entry, type Filters, type SortKey } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import type { useView } from "../lib/view";
+import { FriendFilter, REPLY_TEXT } from "./Recommended";
 
 interface Props {
   library: Library;
+  /** The games that the filters apply to. */
+  entries: Entry[];
+  /** True on the page of recommended games, which has its own choice of friends. */
+  recommended: boolean;
   state: ReturnType<typeof useView>;
   since: string;
   onSince: (value: string) => void;
 }
 
-export function Toolbar({ library, state, since, onSince }: Props) {
+export function Toolbar({ library, entries, recommended, state, since, onSince }: Props) {
   const { view, change, filter, clear } = state;
   const active = countFilters(view.filters);
   const [open, setOpen] = useState(active > 0);
   const option = SORTS[view.sort];
+  const social = library.received.length > 0;
   const ascending = (option.first === "asc") !== view.reversed;
 
   const chooseSort = (sort: SortKey) => {
@@ -42,11 +48,13 @@ export function Toolbar({ library, state, since, onSince }: Props) {
           </label>
           <div className="flex gap-2 max-sm:min-w-0 max-sm:flex-1">
             <select id="sort" className="field" value={view.sort} onChange={(e) => chooseSort(e.target.value as SortKey)}>
-              {Object.entries(SORTS).map(([key, { label }]) => (
-                <option key={key} value={key}>
-                  {label}
-                </option>
-              ))}
+              {Object.entries(SORTS)
+                .filter(([key, option]) => social || key === view.sort || !("needsFriends" in option))
+                .map(([key, { label }]) => (
+                  <option key={key} value={key}>
+                    {label}
+                  </option>
+                ))}
             </select>
             <button
               className="btn btn-icon shrink-0"
@@ -63,11 +71,13 @@ export function Toolbar({ library, state, since, onSince }: Props) {
             Split into sections
           </label>
           <select id="arrange" className="field" value={view.arrange} onChange={(e) => change({ arrange: e.target.value as Arrangement })}>
-            {Object.entries(ARRANGEMENTS).map(([key, label]) => (
-              <option key={key} value={key}>
-                {label}
-              </option>
-            ))}
+            {Object.entries(ARRANGEMENTS)
+              .filter(([key]) => social || key === view.arrange || key !== "friend")
+              .map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
           </select>
         </div>
         <div className={open ? "" : "max-sm:hidden"}>
@@ -83,7 +93,7 @@ export function Toolbar({ library, state, since, onSince }: Props) {
           {active > 0 && `(${active})`}
         </button>
       </div>
-      {open && <FilterPanel library={library} state={state} />}
+      {open && <FilterPanel library={library} entries={entries} recommended={recommended} state={state} />}
       {active > 0 && (
         <button className="btn btn-quiet mt-2" onClick={clear}>
           <X size={18} aria-hidden />
@@ -97,11 +107,11 @@ export function Toolbar({ library, state, since, onSince }: Props) {
 const DISCOUNTS = [10, 25, 50, 75, 90];
 const REVIEWS = [70, 80, 90, 95];
 
-function FilterPanel({ library, state }: Pick<Props, "library" | "state">) {
+function FilterPanel({ library, entries, recommended, state }: Pick<Props, "library" | "entries" | "recommended" | "state">) {
   const { filter } = state;
   const f = state.view.filters;
   const counts = new Map<number, number>();
-  for (const entry of library.entries.values()) {
+  for (const entry of entries) {
     for (const tag of entry.tags) counts.set(tag, (counts.get(tag) ?? 0) + 1);
   }
   const tags = [...counts]
@@ -123,20 +133,35 @@ function FilterPanel({ library, state }: Pick<Props, "library" | "state">) {
       <Choice id="steam-tag" label="Steam tag" value={f.tag} options={tags.map((t) => [t.id, `${t.name} (${t.count})`])} onChange={(v) => filter({ tag: number(v) })} />
       <Choice id="custom-tag" label="Custom tag" value={f.label} options={labels.map((l) => [l, l])} onChange={(v) => filter({ label: v || null })} />
       <Choice id="status" label="Release" value={f.status === "all" ? null : f.status} options={[["released", "Released"], ["upcoming", "Not released yet"]]} onChange={(v) => filter({ status: (v || "all") as typeof f.status })} />
+      {recommended && (
+        <Choice
+          id="answer"
+          label="Answer"
+          any="Waiting or interested"
+          value={f.reply === "open" ? null : f.reply}
+          options={[["all", "All answers"], ...Object.entries(REPLY_TEXT)]}
+          onChange={(v) => filter({ reply: (v || "open") as Filters["reply"] })}
+        />
+      )}
       <Check label="On sale only" checked={f.onSale} onChange={(onSale) => filter({ onSale })} />
       <Check label="Not in any group" checked={f.ungrouped} onChange={(ungrouped) => filter({ ungrouped })} />
+      {!recommended && entries.some((e) => e.recs.length > 0) && (
+        <div className="min-w-0 sm:col-span-full">
+          <FriendFilter library={library} entries={entries} filters={f} onChange={filter} />
+        </div>
+      )}
     </div>
   );
 }
 
-function Choice(props: { id: string; label: string; value: string | number | null; options: (string | number)[][]; onChange: (value: string) => void }) {
+function Choice(props: { id: string; label: string; any?: string; value: string | number | null; options: (string | number)[][]; onChange: (value: string) => void }) {
   return (
     <div>
       <label className="label" htmlFor={props.id}>
         {props.label}
       </label>
       <select id={props.id} className="field" value={props.value ?? ""} onChange={(e) => props.onChange(e.target.value)}>
-        <option value="">Any</option>
+        <option value="">{props.any ?? "Any"}</option>
         {props.options.map(([value, text]) => (
           <option key={value} value={value}>
             {text}

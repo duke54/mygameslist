@@ -48,6 +48,66 @@ export interface Me {
   country: string;
   /** True when an IsThereAnyDeal key is set, so past prices can be imported. */
   canImportPrices: boolean;
+  profile: MyProfile;
+  /** Recommended games that have not been looked at yet. */
+  newRecommendations: number;
+}
+
+/** "steam" is the picture used on Steam. The others are drawn by this site. */
+export const PROFILE_PICTURES = ["steam", "gamepad", "sword", "rocket", "ghost", "castle", "cat", "crown", "skull"] as const;
+export const PROFILE_COLORS = ["violet", "blue", "teal", "green", "amber", "rose"] as const;
+export type ProfilePicture = (typeof PROFILE_PICTURES)[number];
+export type ProfileColor = (typeof PROFILE_COLORS)[number];
+
+/** What friends see about a person. Never includes the Steam ID. */
+export interface Profile {
+  id: string;
+  name: string;
+  about: string;
+  picture: ProfilePicture;
+  /** Address of the Steam picture, when that is the one in use. */
+  image: string | null;
+  color: ProfileColor;
+  /** Game IDs, in the order they are shown. */
+  favorites: number[];
+}
+
+export interface MyProfile extends Profile {
+  steamImage: string | null;
+}
+
+export interface Friend extends Profile {
+  /** Unix seconds when the friendship began. */
+  since: number;
+}
+
+export const REPLIES = ["interested", "owned", "declined"] as const;
+export type Reply = (typeof REPLIES)[number];
+
+export interface Received {
+  appid: number;
+  /** Profile ID of the friend who recommended it. */
+  from: string;
+  note: string;
+  /** Unix seconds. */
+  at: number;
+  isNew: boolean;
+  reply: Reply | null;
+}
+
+export interface Sent {
+  appid: number;
+  /** Profile ID of the friend it was recommended to. */
+  to: string;
+  note: string;
+  at: number;
+  reply: Reply | null;
+}
+
+export interface FoundGame {
+  appid: number;
+  name: string;
+  header: string | null;
 }
 
 export interface PriceSince {
@@ -97,4 +157,11 @@ export const LIMITS = {
   gamesPerGroup: 500,
   nameLength: 60,
   labelLength: 30,
+  playerName: 32,
+  aboutLength: 200,
+  favorites: 5,
+  friends: 100,
+  gamesPerRecommendation: 50,
+  recommendationsPerFriend: 500,
+  noteLength: 280,
 } as const;

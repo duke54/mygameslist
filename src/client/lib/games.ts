@@ -1,4 +1,9 @@
-import type { Game, Labels, PriceSince, WishlistItem } from "../../shared/types";
+import type { Friend, Game, Labels, PriceSince, Received, Reply, WishlistItem } from "../../shared/types";
+
+/** A friend's recommendation of one game. */
+export interface Recommendation extends Omit<Received, "appid" | "from"> {
+  friend: Friend;
+}
 
 /** A game together with everything the list can sort, filter or group by. */
 export interface Entry extends Game {
@@ -6,13 +11,33 @@ export interface Entry extends Game {
   wishlist: WishlistItem | null;
   labels: string[];
   since: PriceSince | null;
+  /** In the order of the friends' names. */
+  recs: Recommendation[];
 }
+
+const NO_RECS: Recommendation[] = [];
+
+/** Sorts recommendations by game. `friends` is in the order of their names. */
+export function byGame(received: Received[], friends: Friend[]): Map<number, Recommendation[]> {
+  const from = new Map(friends.map((f) => [f.id, received.filter((r) => r.from === f.id)]));
+  const games = new Map<number, Recommendation[]>();
+  for (const friend of friends) {
+    for (const { appid, note, at, isNew, reply } of from.get(friend.id)!) {
+      games.set(appid, [...(games.get(appid) ?? []), { friend, note, at, isNew, reply }]);
+    }
+  }
+  return games;
+}
+
+/** The user's own answer about a recommended game. It is the same for every friend who recommended it. */
+export const replyOf = (e: Entry): Reply | null => e.recs.find((r) => r.reply)?.reply ?? null;
 
 export function toEntries(
   games: Map<number, Game>,
   wishlist: WishlistItem[],
   labels: Labels,
   since: Record<number, PriceSince>,
+  recs: Map<number, Recommendation[]> = new Map(),
 ): Map<number, Entry> {
   const items = new Map(wishlist.map((i) => [i.appid, i]));
   const labelsOf = new Map<number, string[]>();
@@ -27,6 +52,7 @@ export function toEntries(
         wishlist: items.get(id) ?? null,
         labels: labelsOf.get(id) ?? [],
         since: since[id] ?? null,
+        recs: recs.get(id) ?? NO_RECS,
       },
     ]),
   );
@@ -43,6 +69,8 @@ interface SortOption {
   /** Null values always go last, in either direction. */
   value: (e: Entry) => number | string | null;
   needsDate?: true;
+  /** Offered only when friends have recommended something. */
+  needsFriends?: true;
 }
 
 /**
@@ -78,6 +106,19 @@ export const SORTS = {
   reviews: { label: "User reviews", first: "desc", value: rating },
   reviewCount: { label: "Number of reviews", first: "desc", value: (e) => e.reviews?.count ?? null },
   released: { label: "Release date", first: "desc", value: (e) => e.released },
+  friend: {
+    label: "Recommended by",
+    first: "asc",
+    value: (e) => e.recs[0]?.friend.name.toLocaleLowerCase() ?? null,
+    needsFriends: true,
+  },
+  friendCount: { label: "Most recommended", first: "desc", value: (e) => e.recs.length || null, needsFriends: true },
+  friendDate: {
+    label: "Date recommended",
+    first: "desc",
+    value: (e) => (e.recs.length ? Math.max(...e.recs.map((r) => r.at)) : null),
+    needsFriends: true,
+  },
   name: { label: "Name", first: "asc", value: (e) => e.name.toLocaleLowerCase() },
 } satisfies Record<string, SortOption>;
 
@@ -116,6 +157,12 @@ export interface Filters {
   label: string | null;
   status: "all" | "released" | "upcoming";
   ungrouped: boolean;
+  /** Profile IDs of the friends whose recommendations are wanted. Empty means no such condition. */
+  from: readonly string[];
+  /** True when every friend in `from` must have recommended the game, not just one of them. */
+  fromAll: boolean;
+  /** Used on the page of recommended games only. "open" leaves out games that were set aside. */
+  reply: "open" | "all" | Reply;
 }
 
 export const NO_FILTERS: Filters = {
@@ -128,6 +175,9 @@ export const NO_FILTERS: Filters = {
   label: null,
   status: "all",
   ungrouped: false,
+  from: [],
+  fromAll: false,
+  reply: "open",
 };
 
 export function filterEntries(entries: Entry[], f: Filters, grouped: Set<number>): Entry[] {
@@ -144,14 +194,25 @@ export function filterEntries(entries: Entry[], f: Filters, grouped: Set<number>
       (f.tag === null || e.tags.includes(f.tag)) &&
       (f.label === null || e.labels.includes(f.label)) &&
       (f.status === "all" || e.comingSoon === (f.status === "upcoming")) &&
-      (!f.ungrouped || !grouped.has(e.appid))
+      (!f.ungrouped || !grouped.has(e.appid)) &&
+      (f.from.length === 0 || (f.fromAll ? f.from.every(recommends(e)) : f.from.some(recommends(e))))
     );
   });
 }
 
+const recommends = (e: Entry) => (friend: string) => e.recs.some((r) => r.friend.id === friend);
+
+/** True when the game was answered with "Owned" or "Not for me", so it needs no more attention. */
+export const isSetAside = (e: Entry) => ["owned", "declined"].includes(replyOf(e) ?? "");
+
+export function filterReplies(entries: Entry[], reply: Filters["reply"]): Entry[] {
+  if (reply === "all") return entries;
+  return entries.filter((e) => (reply === "open" ? !isSetAside(e) : replyOf(e) === reply));
+}
+
 export function countFilters(f: Filters): number {
   return (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter(
-    (key) => key !== "text" && f[key] !== NO_FILTERS[key],
+    (key) => key !== "text" && key !== "fromAll" && String(f[key]) !== String(NO_FILTERS[key]),
   ).length;
 }
 
@@ -165,11 +226,14 @@ export const ARRANGEMENTS = {
   reviews: "Review score",
   year: "Release year",
   label: "Custom tag",
+  friend: "Recommended by",
 } as const;
 
 export type Arrangement = keyof typeof ARRANGEMENTS;
 
 export interface Section {
+  /** Tells apart sections with the same title, such as two friends with the same name. */
+  key: string;
   title: string;
   entries: Entry[];
 }
@@ -204,11 +268,13 @@ export function arrange(
   by: Arrangement,
   tagNames: Record<number, string>,
   money: (amount: number) => string,
+  /** Limits the sections by friend to these profile IDs, unless it is empty. */
+  from: readonly string[] = [],
 ): Section[] {
-  if (by === "none") return [{ title: "", entries }];
+  if (by === "none") return [{ key: "", title: "", entries }];
   const last = (title: string) => ({ order: Infinity, title });
 
-  const keysOf = (e: Entry): { order: number; title: string }[] => {
+  const keysOf = (e: Entry): { order: number; title: string; key?: string }[] => {
     switch (by) {
       case "genre": {
         const name = e.tags.map((t) => tagNames[t]).find(Boolean);
@@ -234,15 +300,21 @@ export function arrange(
       }
       case "label":
         return e.labels.length ? e.labels.map((title) => ({ order: 0, title })) : [last("No custom tag")];
+      case "friend": {
+        const recs = e.recs.filter((r) => from.length === 0 || from.includes(r.friend.id));
+        return recs.length
+          ? recs.map(({ friend }) => ({ order: 0, title: `From ${friend.name}`, key: friend.id }))
+          : [last("Not recommended by a friend")];
+      }
     }
   };
 
   const sections = new Map<string, Section & { order: number }>();
   for (const entry of entries) {
-    for (const { order, title } of keysOf(entry)) {
-      const section = sections.get(title) ?? { order, title, entries: [] };
+    for (const { order, title, key = title } of keysOf(entry)) {
+      const section = sections.get(key) ?? { order, key, title, entries: [] };
       section.entries.push(entry);
-      sections.set(title, section);
+      sections.set(key, section);
     }
   }
   // Named sections (order 0) go from largest to smallest; bands and years keep their own order.

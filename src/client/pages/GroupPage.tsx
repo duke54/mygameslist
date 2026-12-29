@@ -1,11 +1,12 @@
-import { useCallback, useMemo, useRef, useState, type FormEvent } from "react";
-import { Copy, Link2, Pencil, Trash2 } from "lucide-react";
-import { LIMITS, type Group } from "../../shared/types";
+import { useCallback, useMemo, useState, type FormEvent } from "react";
+import { Link2, Pencil, Send, Trash2 } from "lucide-react";
+import { LIMITS, type Group, type Reply } from "../../shared/types";
 import { DisplaySwitch } from "../components/DisplaySwitch";
 import { GameList } from "../components/GameList";
 import { GroupRail } from "../components/GroupRail";
 import { GroupSummary } from "../components/GroupSummary";
-import { AdSpace, Dialog, Link } from "../components/ui";
+import { RecommendDialog } from "../components/RecommendDialog";
+import { AdSpace, CopyField, Dialog, Link } from "../components/ui";
 import { startOfDay } from "../lib/dates";
 import { useDisplay } from "../lib/display";
 import { navigate } from "../lib/router";
@@ -20,11 +21,13 @@ interface Props {
 
 export function GroupPage({ library, group, since, say }: Props) {
   const { entries, tagNames, money, actions } = library;
-  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | null>(null);
   const [display, setDisplay] = useDisplay();
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
   const remove = useCallback((appid: number) => void actions.removeFromGroup(group.id, [appid]), [actions, group.id]);
   const removeLabel = useCallback((label: string, appid: number) => void actions.removeLabel(label, [appid]), [actions]);
+  const [recommending, setRecommending] = useState<number | null>(null);
+  const reply = useCallback((appid: number, answer: Reply | null) => void actions.reply(appid, answer), [actions]);
   const close = () => setDialog(null);
 
   return (
@@ -34,6 +37,10 @@ export function GroupPage({ library, group, since, say }: Props) {
           <button className="btn" onClick={() => setDialog("share")}>
             <Link2 size={18} aria-hidden />
             {group.shareSlug ? "Shared link" : "Share"}
+          </button>
+          <button className="btn" onClick={() => setDialog("recommend")} disabled={games.length === 0}>
+            <Send size={18} aria-hidden />
+            Recommend
           </button>
           <button className="btn" onClick={() => setDialog("rename")}>
             <Pencil size={18} aria-hidden />
@@ -55,7 +62,7 @@ export function GroupPage({ library, group, since, say }: Props) {
             <div className="mb-3">
               <DisplaySwitch display={display} onChange={setDisplay} />
             </div>
-            <GameList entries={games} display={display} tagNames={tagNames} money={money} since={startOfDay(since)} onRemove={remove} onRemoveLabel={removeLabel} reviews />
+            <GameList entries={games} display={display} tagNames={tagNames} money={money} since={startOfDay(since)} onRemove={remove} onRemoveLabel={removeLabel} onRecommend={setRecommending} onReply={reply} reviews />
           </div>
         ) : (
           <div className="panel p-8 text-center">
@@ -75,6 +82,8 @@ export function GroupPage({ library, group, since, say }: Props) {
         <AdSpace place="side" />
       </div>
 
+      {dialog === "recommend" && <RecommendDialog library={library} appids={group.appids} say={say} onClose={close} />}
+      {recommending !== null && <RecommendDialog library={library} appids={[recommending]} say={say} onClose={() => setRecommending(null)} />}
       {dialog === "rename" && <Rename group={group} library={library} onClose={close} />}
       {dialog === "share" && <Share group={group} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
@@ -122,31 +131,11 @@ function Rename({ group, library, onClose }: { group: Group; library: Library; o
 function Share({ group, library, say, onClose }: { group: Group; library: Library; say: (message: string) => void; onClose: () => void }) {
   const link = group.shareSlug ? `${location.origin}/shared/${group.shareSlug}` : "";
   const turn = (shared: boolean) => library.actions.updateGroup(group.id, { shared });
-  const field = useRef<HTMLInputElement>(null);
-  // Browsers offer the clipboard on secure addresses only, which excludes a home network address.
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(link);
-      say("Link copied.");
-    } catch {
-      field.current?.select();
-      say("The link is selected and ready to copy.");
-    }
-  };
   return (
     <Dialog title="Share this group" onClose={onClose}>
       {link ? (
         <>
-          <label className="label" htmlFor="share-link">
-            Anyone with this link can view the group
-          </label>
-          <div className="flex gap-2">
-            <input ref={field} id="share-link" className="field" readOnly value={link} onFocus={(e) => e.target.select()} />
-            <button className="btn btn-primary" onClick={copy}>
-              <Copy size={18} aria-hidden />
-              Copy
-            </button>
-          </div>
+          <CopyField id="share-link" label="Anyone with this link can view the group" value={link} say={say} />
           <button className="btn mt-4 w-full" onClick={() => turn(false)}>
             Turn off the link
           </button>

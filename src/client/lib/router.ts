@@ -10,6 +10,9 @@ export function navigate(path: string) {
   notify();
 }
 
+/** The address of an invitation from a friend. */
+export const INVITE = /^\/invite\/(\w+)$/;
+
 export function usePath(): string {
   return useSyncExternalStore(
     (listener) => {

@@ -1,4 +1,5 @@
 import { Actions, Facts, Low, TagChips, type ItemProps } from "./GameParts";
+import { RecommendationPanel } from "./Recommended";
 import { PriceTag } from "./PriceTag";
 import { Art, Dialog } from "./ui";
 
@@ -12,6 +13,7 @@ export function GameDialog({ onClose, ...props }: Props) {
       <Art src={entry.header} name={entry.name} className="aspect-[460/215] w-full rounded-control" />
       <div className="mt-3 grid gap-3">
         <Facts entry={entry} />
+        <RecommendationPanel entry={entry} onReply={props.onReply} />
         <TagChips {...props} limit={8} all />
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
           <PriceTag game={entry} />

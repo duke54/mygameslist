@@ -3,7 +3,7 @@ import type { Me } from "../shared/types";
 import { Footer, Header } from "./components/Header";
 import { Notice } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
-import { usePath } from "./lib/router";
+import { INVITE, usePath } from "./lib/router";
 import { Library } from "./pages/Library";
 import { Privacy } from "./pages/Privacy";
 import { SharedGroup } from "./pages/SharedGroup";
@@ -60,7 +60,7 @@ function Member({ path, say }: { path: string; say: (message: string) => void })
   }, []);
 
   if (me === "loading") return <div className="min-h-dvh" aria-busy="true" />;
-  if (me === null) return <SignIn />;
+  if (me === null) return <SignIn invite={INVITE.exec(path)?.[1]} />;
   if (me instanceof Error) {
     return (
       <Notice
@@ -78,7 +78,7 @@ function Member({ path, say }: { path: string; say: (message: string) => void })
   return (
     <>
       <Header me={me} say={say} />
-      <Library me={me} path={path} say={say} />
+      <Library me={me} path={path} say={say} onMe={(part) => setMe({ ...me, ...part })} />
       <Footer />
     </>
   );

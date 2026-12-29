@@ -1,10 +1,21 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
-import { LIMITS, REVIEW_KINDS, REVIEW_ORDERS, type Me, type ReviewKind, type ReviewOrder } from "../shared/types";
+import {
+  LIMITS,
+  PROFILE_COLORS,
+  PROFILE_PICTURES,
+  REPLIES,
+  REVIEW_KINDS,
+  REVIEW_ORDERS,
+  type Me,
+  type ReviewKind,
+  type ReviewOrder,
+} from "../shared/types";
 import { itadKey, type Env } from "./env";
+import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
 import { importHistory, lowestSince, notImported, recordPrices, refreshTracked } from "./prices";
-import { fetchGames, fetchReviews, fetchTags, fetchWishlist, SteamError } from "./steam";
+import { fetchGames, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
 import * as store from "./store";
 
 type App = { Bindings: Env; Variables: { steamId: string; country: string } };
@@ -13,6 +24,10 @@ const SESSION = "session";
 const STATE = "sign_in_state";
 const SESSION_SECONDS = 30 * 86_400;
 const SLUG = /^[a-f0-9]{32}$/;
+/** Pages that a visitor may be returned to after signing in. */
+const RETURN_TO = /^\/invite\/[a-f0-9]{32}$/;
+
+const UUID_LENGTH = 36;
 
 const app = new Hono<App>();
 const now = () => Math.floor(Date.now() / 1000);
@@ -44,22 +59,27 @@ const cookieOptions = (c: Context<App>) => ({
 
 app.get("/auth/steam", (c) => {
   const state = crypto.randomUUID();
-  setCookie(c, STATE, state, { ...cookieOptions(c), maxAge: 600 });
+  // The page to return to travels in the cookie, so nobody else can choose it.
+  const to = c.req.query("to") ?? "";
+  setCookie(c, STATE, state + (RETURN_TO.test(to) ? to : ""), { ...cookieOptions(c), maxAge: 600 });
   return c.redirect(signInUrl(new URL(c.req.url).origin, state));
 });
 
 app.get("/auth/steam/callback", async (c) => {
-  const state = getCookie(c, STATE);
+  const saved = getCookie(c, STATE) ?? "";
+  const [state, to] = [saved.slice(0, UUID_LENGTH), saved.slice(UUID_LENGTH)];
   deleteCookie(c, STATE, cookieOptions(c));
   const steamId = state ? await verifySignIn(new URL(c.req.url), state) : null;
   if (!steamId) return c.redirect("/?sign-in=failed");
 
   await store.saveUser(c.env.DB, steamId, visitorCountry(c), now());
+  const person = await fetchPerson(steamId);
+  if (person) await friends.updateSteamImage(c.env.DB, steamId, person.image);
   await setSignedCookie(c, SESSION, `${steamId}.${now() + SESSION_SECONDS}`, c.env.SESSION_SECRET, {
     ...cookieOptions(c),
     maxAge: SESSION_SECONDS,
   });
-  return c.redirect("/");
+  return c.redirect(RETURN_TO.test(to) ? to : "/");
 });
 
 app.post("/auth/sign-out", (c) => {
@@ -85,6 +105,15 @@ app.get("/api/shared/:slug", async (c) => {
   return c.json({ name: group.name, country: group.country, games });
 });
 
+/** Lets the invited person see who sent the link before signing in. */
+app.get("/api/invites/:code", async (c) => {
+  const code = c.req.param("code");
+  const invite = SLUG.test(code) ? await friends.findInvite(c.env.DB, code) : null;
+  if (!invite) return c.json({ error: "not_found" }, 404);
+  const { name, picture, image, color } = invite.profile;
+  return c.json({ name, picture, image, color });
+});
+
 // Everything below needs a signed-in user -----------------------------------------------------------
 
 app.use("/api/*", async (c, next) => {
@@ -98,9 +127,18 @@ app.use("/api/*", async (c, next) => {
   await next();
 });
 
-app.get("/api/me", (c) => {
+app.get("/api/me", async (c) => {
+  const { DB } = c.env;
+  const { steamId } = c.var;
+  let profile = await friends.myProfile(DB, steamId);
+  if (!profile) {
+    await friends.createProfile(DB, steamId, await fetchPerson(steamId));
+    profile = (await friends.myProfile(DB, steamId))!;
+  }
   const me: Me = {
-    steamId: c.var.steamId,
+    steamId,
+    profile,
+    newRecommendations: await friends.countNew(DB, steamId),
     country: c.var.country,
     canImportPrices: itadKey(c.env) !== null,
   };
@@ -216,6 +254,87 @@ app.on(["POST", "DELETE"], "/api/labels", async (c) => {
   return c.json(await store.listLabels(c.env.DB, c.var.steamId));
 });
 
+// Profiles and friends ------------------------------------------------------------------------------
+
+app.put("/api/profile", async (c) => {
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.playerName);
+  const about = body.about === "" ? "" : parseText(body.about, LIMITS.aboutLength);
+  const picture = PROFILE_PICTURES.find((p) => p === body.picture);
+  const color = PROFILE_COLORS.find((p) => p === body.color);
+  const favorites = parseIds(body.favorites, LIMITS.favorites);
+  if (!name || about === null || !picture || !color || !favorites) return c.json({ error: "bad_request" }, 400);
+  await friends.updateProfile(c.env.DB, c.var.steamId, { name, about, picture, color, favorites });
+  return c.json(await friends.myProfile(c.env.DB, c.var.steamId));
+});
+
+app.get("/api/search", async (c) => {
+  const text = parseText(c.req.query("text"), 100);
+  return text ? c.json(await searchGames(text, c.var.country)) : c.json({ error: "bad_request" }, 400);
+});
+
+app.get("/api/invite", async (c) => c.json({ code: await friends.inviteCode(c.env.DB, c.var.steamId) }));
+app.post("/api/invite", async (c) => c.json({ code: await friends.newInvite(c.env.DB, c.var.steamId) }));
+
+app.post("/api/invites/:code/accept", async (c) => {
+  const invite = await friends.findInvite(c.env.DB, c.req.param("code"));
+  if (!invite) return c.json({ error: "not_found" }, 404);
+  if (invite.steamId === c.var.steamId) return c.json({ error: "own_invite" }, 409);
+  const added = await friends.addFriend(c.env.DB, c.var.steamId, invite.steamId, now());
+  return added ? c.json(await friends.listFriends(c.env.DB, c.var.steamId)) : c.json({ error: "too_many_friends" }, 409);
+});
+
+app.get("/api/friends", async (c) => c.json(await friends.listFriends(c.env.DB, c.var.steamId)));
+
+app.delete("/api/friends/:id", async (c) => {
+  const removed = await friends.removeFriend(c.env.DB, c.var.steamId, c.req.param("id"));
+  return removed ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+// Recommendations -----------------------------------------------------------------------------------
+
+app.get("/api/recommendations", async (c) => {
+  const [received, sent] = await Promise.all([
+    friends.listReceived(c.env.DB, c.var.steamId),
+    friends.listSent(c.env.DB, c.var.steamId),
+  ]);
+  return c.json({ received, sent });
+});
+
+app.post("/api/recommendations", async (c) => {
+  const body = await readJson(c);
+  const appids = parseIds(body.appids, LIMITS.gamesPerRecommendation);
+  const to = Array.isArray(body.friends) && body.friends.length <= LIMITS.friends ? body.friends : [];
+  const note = body.note === "" ? "" : parseText(body.note, LIMITS.noteLength);
+  if (!appids?.length || !to.length || !to.every((id) => typeof id === "string") || note === null) {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  await friends.recommend(c.env.DB, c.var.steamId, to, appids, note, now());
+  return c.json(await friends.listSent(c.env.DB, c.var.steamId));
+});
+
+app.delete("/api/recommendations", async (c) => {
+  const body = await readJson(c);
+  const [appid] = parseIds([body.appid], 1) ?? [];
+  if (!appid || typeof body.friend !== "string") return c.json({ error: "bad_request" }, 400);
+  await friends.withdraw(c.env.DB, c.var.steamId, body.friend, appid);
+  return c.body(null, 204);
+});
+
+app.put("/api/recommendations/reply", async (c) => {
+  const body = await readJson(c);
+  const [appid] = parseIds([body.appid], 1) ?? [];
+  const reply = body.reply === null ? null : REPLIES.find((r) => r === body.reply);
+  if (!appid || reply === undefined) return c.json({ error: "bad_request" }, 400);
+  await friends.setReply(c.env.DB, c.var.steamId, appid, reply);
+  return c.body(null, 204);
+});
+
+app.post("/api/recommendations/seen", async (c) => {
+  await friends.markSeen(c.env.DB, c.var.steamId);
+  return c.body(null, 204);
+});
+
 app.delete("/api/account", async (c) => {
   await store.deleteUser(c.env.DB, c.var.steamId);
   deleteCookie(c, SESSION, cookieOptions(c));
@@ -237,8 +356,11 @@ function parseIds(value: unknown, max: number): number[] | null {
   return valid ? [...new Set(value as number[])] : null;
 }
 
+/** Marks that reverse the direction of text, which could disguise a name. */
+const HIDDEN = /[\u202a-\u202e\u2066-\u2069]/g;
+
 function parseText(value: unknown, max: number): string | null {
-  const text = typeof value === "string" ? value.replace(/\s+/g, " ").trim() : "";
+  const text = typeof value === "string" ? value.replace(HIDDEN, "").replace(/\s+/g, " ").trim() : "";
   return text && text.length <= max ? text : null;
 }
 

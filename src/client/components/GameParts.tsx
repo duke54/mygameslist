@@ -1,4 +1,5 @@
-import { MessageSquareText, MonitorDown, ShoppingCart, ThumbsUp, X } from "lucide-react";
+import { MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
+import type { Reply } from "../../shared/types";
 import { formatDate } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
@@ -18,6 +19,10 @@ export interface ItemProps {
   onRemove?: (appid: number) => void;
   /** Opens the written reviews. Without it, the reviews link to Steam. */
   onReviews?: (appid: number) => void;
+  /** Opens the window that recommends the game to friends. */
+  onRecommend?: (appid: number) => void;
+  /** Answers the friends who recommended the game. */
+  onReply?: (appid: number, reply: Reply | null) => void;
   /** Opens a window with everything known about the game. */
   onDetails: (appid: number) => void;
 }
@@ -72,7 +77,7 @@ export function Facts({ entry }: { entry: Entry }) {
       {entry.isDlc && <span>Downloadable content</span>}
       <Score entry={entry} />
       <span>{releaseText(entry)}</span>
-      {!entry.wishlist && <span className="text-good">No longer on the wishlist</span>}
+      {!entry.wishlist && (entry.recs.length ? <span>Not on the wishlist</span> : <span className="text-good">No longer on the wishlist</span>)}
     </p>
   );
 }
@@ -107,7 +112,7 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
 }
 
 /** Buttons for one game. `words` shows their names beside the icons. */
-export function Actions({ entry, onReviews, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onRemove"> & { small?: boolean; words?: boolean }) {
+export function Actions({ entry, onReviews, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
   const { appid, name } = entry;
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
   const text = (label: string) => words && <span>{label}</span>;
@@ -133,6 +138,13 @@ export function Actions({ entry, onReviews, onRemove, small = false, words = fal
         <MonitorDown size={18} aria-hidden />
         {text("Steam app")}
       </a>
+      {/* The smallest buttons leave no room for this one, which the details window has as well. */}
+      {onRecommend && !small && (
+        <button className={button} onClick={() => onRecommend(appid)} title="Recommend to friends" aria-label={`Recommend ${name} to friends`}>
+          <Send size={18} aria-hidden />
+          {text("Recommend")}
+        </button>
+      )}
       {onRemove && (
         <button className={`${button} ${words ? "" : "btn-quiet"}`} onClick={() => onRemove(appid)} title="Remove from group" aria-label={`Remove ${name} from the group`}>
           <X size={18} aria-hidden />

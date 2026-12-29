@@ -1,15 +1,20 @@
 import { useState } from "react";
 import type { Me } from "../../shared/types";
+import { INVITE } from "../lib/router";
 import { Link, Notice } from "../components/ui";
 import { PRIVACY_SETTINGS_URL } from "../lib/links";
 import { useLibrary } from "../lib/useLibrary";
+import { FriendPage } from "./FriendPage";
+import { FriendsPage } from "./FriendsPage";
 import { GroupPage } from "./GroupPage";
+import { InvitePage } from "./InvitePage";
+import { ProfilePage } from "./ProfilePage";
 import { WishlistPage } from "./WishlistPage";
 
 const SINCE_KEY = "since-date";
 
 /** Holds the loaded wishlist and groups, so moving between pages does not load them again. */
-export function Library({ me, path, say }: { me: Me; path: string; say: (message: string) => void }) {
+export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (message: string) => void; onMe: (part: Partial<Me>) => void }) {
   const [since, setSince] = useState(() => localStorage.getItem(SINCE_KEY) ?? "");
   const library = useLibrary(me, since, say);
   const changeSince = (value: string) => {
@@ -51,6 +56,16 @@ export function Library({ me, path, say }: { me: Me; path: string; say: (message
   const groupId = /^\/groups\/([\w-]+)$/.exec(path)?.[1];
   const group = library.groups.find((g) => g.id === groupId);
   if (group) return <GroupPage key={group.id} library={library} group={group} since={since} say={say} />;
+  const invite = INVITE.exec(path)?.[1];
+  if (invite) return <InvitePage key={invite} library={library} code={invite} say={say} />;
+  if (path === "/profile") return <ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />;
+  if (path === "/friends") return <FriendsPage library={library} me={me} say={say} />;
+  const friendId = /^\/friends\/(\w+)$/.exec(path)?.[1];
+  const friend = library.friends.find((f) => f.id === friendId);
+  if (friend) return <FriendPage key={friend.id} library={library} friend={friend} say={say} />;
+  if (path === "/recommended") {
+    return <WishlistPage key={path} recommended library={library} since={since} onSince={changeSince} say={say} onSeen={() => onMe({ newRecommendations: 0 })} />;
+  }
   if (path !== "/") {
     return (
       <main>
@@ -62,7 +77,7 @@ export function Library({ me, path, say }: { me: Me; path: string; say: (message
             </Link>
           }
         >
-          The group may have been deleted, or the address may be incomplete.
+          The group may have been deleted, the friend may have been removed, or the address may be incomplete.
         </Notice>
       </main>
     );
@@ -91,5 +106,5 @@ export function Library({ me, path, say }: { me: Me; path: string; say: (message
       </main>
     );
   }
-  return <WishlistPage library={library} since={since} onSince={changeSince} say={say} />;
+  return <WishlistPage key={path} library={library} since={since} onSince={changeSince} say={say} />;
 }

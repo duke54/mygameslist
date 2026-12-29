@@ -18,7 +18,7 @@ export async function userCountry(db: D1Database, steamId: string): Promise<stri
   return row?.country ?? null;
 }
 
-/** Removes the user along with their groups, shared links and tags. */
+/** Removes the user along with their groups, shared links, tags, friendships and recommendations. */
 export async function deleteUser(db: D1Database, steamId: string) {
   await db.batch([
     db
@@ -26,6 +26,8 @@ export async function deleteUser(db: D1Database, steamId: string) {
       .bind(steamId),
     db.prepare("DELETE FROM groups WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM labels WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM recommendations WHERE ?1 IN (from_id, to_id)").bind(steamId),
+    db.prepare("DELETE FROM friendships WHERE ?1 IN (steam_id, friend_id)").bind(steamId),
     db.prepare("DELETE FROM users WHERE steam_id = ?1").bind(steamId),
   ]);
 }

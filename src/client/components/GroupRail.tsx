@@ -1,14 +1,15 @@
-import { Folder, Heart, Link2, Plus } from "lucide-react";
+import { Folder, Gift, Heart, Link2, Plus } from "lucide-react";
 import { total } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { Link, plural } from "./ui";
 
-/** The list of groups: a column on wide screens, a sideways strip on small ones. */
-export function GroupRail({ library, current, onNew }: { library: Library; current: string | null; onNew?: () => void }) {
+/** The wishlist, recommended games and groups: a column on wide screens, a sideways strip on small ones. */
+export function GroupRail({ library, current, onNew }: { library: Library; /** A group, "recommended", or null for the wishlist. */ current: string | null; onNew?: () => void }) {
   const item =
     "flex min-h-14 shrink-0 items-center gap-3 rounded-control border px-3 py-2 max-lg:max-w-[240px] transition-colors";
   const state = (active: boolean) =>
     active ? "border-primary bg-primary/25" : "border-line bg-panel hover:border-link/60 lg:border-transparent lg:bg-transparent";
+  const recommended = new Set(library.received.map((r) => r.appid)).size;
   return (
     <nav aria-label="Groups" className="min-w-0">
       <div className="mb-2 flex items-center justify-between max-lg:sr-only">
@@ -25,6 +26,13 @@ export function GroupRail({ library, current, onNew }: { library: Library; curre
           <span className="min-w-0">
             <span className="block font-semibold">Wishlist</span>
             <span className="block text-sm text-soft">{plural(library.wishlist.length, "game")}</span>
+          </span>
+        </Link>
+        <Link to="/recommended" className={`${item} ${state(current === "recommended")}`} aria-current={current === "recommended" ? "page" : undefined}>
+          <Gift size={18} className="shrink-0 text-good" aria-hidden />
+          <span className="min-w-0">
+            <span className="block font-semibold">From friends</span>
+            <span className="block text-sm text-soft">{plural(recommended, "game")}</span>
           </span>
         </Link>
         {library.groups.map((g) => {

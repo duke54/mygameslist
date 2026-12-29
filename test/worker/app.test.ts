@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { Miniflare } from "miniflare";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/worker/env";
@@ -9,7 +9,8 @@ import { toGame } from "../../src/worker/steam";
 const ORIGIN = "https://games.test";
 const STEAM_ID = "76561198000000001";
 const OTHER_ID = "76561198000000002";
-const TABLES = ["group_games", "groups", "labels", "users", "price_points", "tracked_games"];
+const THIRD_ID = "76561198000000003";
+const TABLES = ["recommendations", "friendships", "group_games", "groups", "labels", "users", "price_points", "tracked_games"];
 
 let env: Env;
 const server = new Miniflare({
@@ -27,7 +28,8 @@ const server = new Miniflare({
 
 beforeAll(async () => {
   env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off" };
-  const sql = readFileSync("migrations/0001_initial.sql", "utf8").replace(/--.*$/gm, "");
+  const files = readdirSync("migrations").sort();
+  const sql = files.map((f) => readFileSync(`migrations/${f}`, "utf8")).join("\n").replace(/--.*$/gm, "");
   for (const statement of sql.split(";")) {
     if (statement.trim()) await env.DB.prepare(statement).run();
   }
@@ -64,8 +66,8 @@ const cookiesOf = (res: Response) =>
     .join("; ");
 
 /** Runs the sign-in as Steam would complete it. `change` alters Steam's answer before it arrives. */
-async function signIn(steamId = STEAM_ID, change: (q: URLSearchParams) => void = () => {}, valid = true) {
-  const start = await request("/auth/steam");
+async function signIn(steamId = STEAM_ID, change: (q: URLSearchParams) => void = () => {}, valid = true, to = "") {
+  const start = await request(`/auth/steam${to && `?to=${encodeURIComponent(to)}`}`);
   const steam = new URL(start.headers.get("Location")!);
   const back = new URL(steam.searchParams.get("openid.return_to")!);
   const id = `https://steamcommunity.com/openid/id/${steamId}`;
@@ -121,7 +123,7 @@ describe("sign-in", () => {
     expect(done.headers.get("Location")).toBe("/");
     expect(done.headers.getSetCookie().join()).toMatch(/session=.*HttpOnly; Secure; SameSite=Lax/);
     const me = await request("/api/me", { headers: { Cookie: cookie } });
-    expect(await me.json()).toEqual({ steamId: STEAM_ID, country: "US", canImportPrices: false });
+    expect(await me.json()).toMatchObject({ steamId: STEAM_ID, country: "US", canImportPrices: false, newRecommendations: 0 });
   });
 
   it.each<[string, (q: URLSearchParams) => void, boolean]>([
@@ -336,6 +338,186 @@ describe("groups and tags", () => {
       expect(row?.n, table).toBe(0);
     }
     expect((await call("GET", "/api/me")).status).toBe(401);
+  });
+});
+
+describe("profiles and friends", () => {
+  type Call = (method: string, path: string, json?: unknown) => Promise<{ status: number; body: any; text: string }>;
+
+  /** Signs a person in and gives them a name. */
+  async function person(steamId: string, name: string) {
+    const { cookie } = await signIn(steamId);
+    const call: Call = async (method, path, json) => {
+      const res = await request(path, { method, json, headers: { Cookie: cookie } });
+      const text = await res.text();
+      return { status: res.status, body: text ? JSON.parse(text) : null, text };
+    };
+    stubFetch(() => ({ persona_name: name, avatar_url: `https://avatars.fastly.steamstatic.com/${steamId}_full.jpg` }));
+    const { id } = (await call("GET", "/api/me")).body.profile;
+    vi.unstubAllGlobals();
+    return { call, id: id as string };
+  }
+  const invite = async (call: Call) => (await call("GET", "/api/invite")).body.code as string;
+
+  /** Alex, who is friends with both Sam and Kim. Sam and Kim do not know each other. */
+  async function threePeople() {
+    const alex = await person(STEAM_ID, "Alex");
+    const sam = await person(OTHER_ID, "Sam");
+    const kim = await person(THIRD_ID, "Kim");
+    const code = await invite(alex.call);
+    await sam.call("POST", `/api/invites/${code}/accept`);
+    await kim.call("POST", `/api/invites/${code}/accept`);
+    return { alex, sam, kim };
+  }
+  const received = async (p: { call: Call }) => (await p.call("GET", "/api/recommendations")).body.received;
+
+  it("starts a profile from Steam and saves changes to it", async () => {
+    const { call } = await person(STEAM_ID, "Alex");
+    const change = { name: " Alex  the\u202e Great ", about: "", picture: "cat", color: "teal", favorites: [620, 10] };
+    expect((await call("PUT", "/api/profile", change)).body).toMatchObject({
+      name: "Alex the Great",
+      picture: "cat",
+      image: null,
+      favorites: [620, 10],
+      steamImage: `https://avatars.fastly.steamstatic.com/${STEAM_ID}_full.jpg`,
+    });
+    const bad = [{ name: " " }, { name: "x".repeat(33) }, { about: "x".repeat(201) }, { picture: "toString" }, { color: "#fff" }, { favorites: [1, 2, 3, 4, 5, 6] }];
+    for (const part of bad) expect((await call("PUT", "/api/profile", { ...change, ...part })).status, JSON.stringify(part)).toBe(400);
+  });
+
+  it("still starts a profile when Steam does not supply a name, or supplies a strange picture", async () => {
+    const { cookie } = await signIn();
+    stubFetch(() => ({ persona_name: "Alex", avatar_url: "https://evil.test/a.jpg" }));
+    expect(await (await request("/api/me", { headers: { Cookie: cookie } })).json()).toMatchObject({ profile: { name: "Alex", image: null } });
+    const other = await signIn(OTHER_ID);
+    stubFetch(() => new Response("busy", { status: 503 }));
+    expect(await (await request("/api/me", { headers: { Cookie: other.cookie } })).json()).toMatchObject({ profile: { name: "New player", image: null } });
+  });
+
+  it("connects two people through an invitation link, without showing a Steam ID", async () => {
+    const alex = await person(STEAM_ID, "Alex");
+    const sam = await person(OTHER_ID, "Sam");
+    const code = await invite(alex.call);
+    await alex.call("PUT", "/api/profile", { name: "Alex", about: "", picture: "cat", color: "teal", favorites: [] });
+
+    const open = await request(`/api/invites/${code}`);
+    expect(await open.json()).toEqual({ name: "Alex", picture: "cat", image: null, color: "teal" });
+    expect((await request(`/api/invites/${code}/accept`, { method: "POST" })).status).toBe(401);
+    expect((await alex.call("POST", `/api/invites/${code}/accept`)).body.error).toBe("own_invite");
+
+    const accepted = await sam.call("POST", `/api/invites/${code}/accept`);
+    expect(accepted.body).toMatchObject([{ name: "Alex", id: alex.id }]);
+    expect(accepted.text).not.toContain(STEAM_ID);
+    await sam.call("POST", `/api/invites/${code}/accept`); // A second time changes nothing.
+    expect((await alex.call("GET", "/api/friends")).body).toMatchObject([{ name: "Sam", id: sam.id }]);
+  });
+
+  it("stops an earlier link once it is replaced or a friend is removed", async () => {
+    const { alex, sam } = await threePeople();
+    const first = await invite(alex.call);
+    const second = (await alex.call("POST", "/api/invite")).body.code;
+    expect((await sam.call("GET", `/api/invites/${first}`)).status).toBe(404);
+
+    await sam.call("POST", "/api/recommendations", { appids: [1], friends: [alex.id], note: "" });
+    await alex.call("POST", "/api/recommendations", { appids: [2], friends: [sam.id], note: "" });
+    expect((await alex.call("DELETE", `/api/friends/${sam.id}`)).status).toBe(204);
+    expect((await sam.call("GET", "/api/friends")).body).toEqual([]);
+    expect((await sam.call("GET", "/api/recommendations")).body).toEqual({ received: [], sent: [] });
+    expect((await sam.call("POST", `/api/invites/${second}/accept`)).status).toBe(404);
+    expect((await alex.call("GET", "/api/friends")).body).toMatchObject([{ name: "Kim" }]);
+    expect((await alex.call("DELETE", `/api/friends/${sam.id}`)).status).toBe(404);
+  });
+
+  it("returns to the invitation after signing in, and to nowhere else", async () => {
+    const path = `/invite/${"a".repeat(32)}`;
+    expect((await signIn(STEAM_ID, undefined, true, path)).done.headers.get("Location")).toBe(path);
+    for (const to of ["https://evil.test/", "//evil.test", `${path}/../../x`, "/privacy"]) {
+      expect((await signIn(STEAM_ID, undefined, true, to)).done.headers.get("Location"), to).toBe("/");
+    }
+  });
+
+  it("recommends several games to several friends at once", async () => {
+    const { alex, sam, kim } = await threePeople();
+    const sent = await alex.call("POST", "/api/recommendations", { appids: [10, 20], friends: [sam.id, kim.id], note: " Great  co-op " });
+    expect(sent.body).toHaveLength(4);
+    for (const friend of [sam, kim]) {
+      expect(await received(friend)).toMatchObject([
+        { appid: 10, from: alex.id, note: "Great co-op", isNew: true, reply: null },
+        { appid: 20, from: alex.id },
+      ]);
+    }
+    // Sending again keeps the earlier note unless a new one is written.
+    await alex.call("POST", "/api/recommendations", { appids: [10], friends: [sam.id], note: "" });
+    expect((await received(sam))[0].note).toBe("Great co-op");
+    await alex.call("POST", "/api/recommendations", { appids: [10], friends: [sam.id], note: "On sale" });
+    expect((await received(sam)).map((r: any) => r.note)).toEqual(["On sale", "Great co-op"]);
+    await alex.call("DELETE", "/api/recommendations", { appid: 10, friend: sam.id });
+    expect((await received(sam)).map((r: any) => r.appid)).toEqual([20]);
+    expect(await received(kim)).toHaveLength(2);
+  });
+
+  it("does not deliver to people who are not friends, and refuses unusable requests", async () => {
+    const { alex, sam, kim } = await threePeople();
+    await sam.call("POST", "/api/recommendations", { appids: [1], friends: [kim.id], note: "" });
+    expect(await received(kim)).toEqual([]);
+    const good = { appids: [1], friends: [sam.id], note: "" };
+    const bad = [{ appids: [] }, { appids: Array.from({ length: 51 }, (_, i) => i + 1) }, { friends: [] }, { friends: [5] }, { friends: "x" }, { note: "x".repeat(281) }, { note: 5 }];
+    for (const part of bad) expect((await alex.call("POST", "/api/recommendations", { ...good, ...part })).status, JSON.stringify(part)).toBe(400);
+    expect(await received(sam)).toEqual([]);
+  });
+
+  it("limits how much one person can send to another", async () => {
+    const { alex, sam } = await threePeople();
+    for (let i = 0; i < 11; i++) {
+      const appids = Array.from({ length: 50 }, (_, n) => i * 50 + n + 1);
+      await alex.call("POST", "/api/recommendations", { appids, friends: [sam.id], note: "" });
+    }
+    expect(await received(sam)).toHaveLength(500);
+  });
+
+  it("counts new games, and shows one answer to every friend who recommended the game", async () => {
+    const { alex, sam, kim } = await threePeople();
+    await kim.call("POST", `/api/invites/${await invite(sam.call)}/accept`);
+    for (const from of [alex, kim]) await from.call("POST", "/api/recommendations", { appids: [10], friends: [sam.id], note: "" });
+    const count = async () => (await sam.call("GET", "/api/me")).body.newRecommendations;
+    expect(await count()).toBe(1);
+    await sam.call("POST", "/api/recommendations/seen");
+    expect(await count()).toBe(0);
+
+    expect((await sam.call("PUT", "/api/recommendations/reply", { appid: 10, reply: "interested" })).status).toBe(204);
+    for (const from of [alex, kim]) {
+      expect((await from.call("GET", "/api/recommendations")).body.sent).toMatchObject([{ appid: 10, to: sam.id, reply: "interested" }]);
+    }
+    await sam.call("PUT", "/api/recommendations/reply", { appid: 10, reply: null });
+    expect((await received(sam)).every((r: any) => r.reply === null)).toBe(true);
+    for (const reply of ["maybe", undefined, 1]) expect((await sam.call("PUT", "/api/recommendations/reply", { appid: 10, reply })).status).toBe(400);
+  });
+
+  it("does not ask again about a game that was already answered", async () => {
+    const { alex, sam, kim } = await threePeople();
+    await kim.call("POST", `/api/invites/${await invite(sam.call)}/accept`);
+    await alex.call("POST", "/api/recommendations", { appids: [10], friends: [sam.id], note: "" });
+    await sam.call("PUT", "/api/recommendations/reply", { appid: 10, reply: "owned" });
+    await kim.call("POST", "/api/recommendations", { appids: [10], friends: [sam.id], note: "" });
+    expect((await received(sam)).map((r: any) => r.reply)).toEqual(["owned", "owned"]);
+  });
+
+  it("removes a deleted person from their friends' pages", async () => {
+    const { alex, sam } = await threePeople();
+    await alex.call("POST", "/api/recommendations", { appids: [10], friends: [sam.id], note: "" });
+    await sam.call("POST", "/api/recommendations", { appids: [10], friends: [alex.id], note: "" });
+    expect((await alex.call("DELETE", "/api/account")).status).toBe(204);
+    expect((await sam.call("GET", "/api/friends")).body).toEqual([]);
+    expect((await sam.call("GET", "/api/recommendations")).body).toEqual({ received: [], sent: [] });
+  });
+
+  it("finds games by name", async () => {
+    const { call } = await person(STEAM_ID, "Alex");
+    const mock = stubFetch(() => ({ response: { store_items: [storeItem(367520, 1499), { id: 5 }] } }));
+    expect((await call("GET", "/api/search?text=hollow%20kn")).body).toEqual([{ appid: 367520, name: "Game 367520", header: null }]);
+    const asked = JSON.parse(new URL(String(mock.mock.calls[0]![0])).searchParams.get("input_json")!);
+    expect(asked).toMatchObject({ search_term: "hollow kn", context: { country_code: "US" } });
+    expect((await call("GET", "/api/search?text=%20")).status).toBe(400);
   });
 });
 

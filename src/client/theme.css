@@ -21,6 +21,14 @@
   --color-good: #4ade80;
   --color-negative: #fb7f92;
 
+  /* Profile colours. Each must be dark enough for a white picture on top. */
+  --color-player-violet: #7c3aed;
+  --color-player-blue: #2563eb;
+  --color-player-teal: #0f766e;
+  --color-player-green: #15803d;
+  --color-player-amber: #b45309;
+  --color-player-rose: #be123c;
+
   --font-display: "Russo One", "Arial Black", sans-serif;
   --font-body: "Chakra Petch", "Segoe UI", sans-serif;
 

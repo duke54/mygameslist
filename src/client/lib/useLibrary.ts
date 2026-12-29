@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
-import type { Game, Group, Labels, Me, PriceSince, WishlistItem } from "../../shared/types";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import type { Friend, Game, Group, Labels, Me, PriceSince, Received, Reply, Sent, WishlistItem } from "../../shared/types";
 import { api, explain } from "./api";
 import { startOfDay } from "./dates";
-import { toEntries } from "./games";
+import { byGame, toEntries } from "./games";
 import { formatLike } from "./money";
 
 type Status = "loading" | "ready" | "failed";
@@ -18,6 +18,10 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
   const [tagNames, setTagNames] = useState<Record<number, string>>({});
   const [groups, setGroups] = useState<Group[]>([]);
   const [labels, setLabels] = useState<Labels>({});
+  const [friends, setFriends] = useState<Friend[]>([]);
+  const [received, setReceived] = useState<Received[]>([]);
+  const [sent, setSent] = useState<Sent[]>([]);
+  const requested = useRef(new Set<number>());
   const [since, setSince] = useState<Record<number, PriceSince>>({});
   const [importing, setImporting] = useState(false);
   const [attempt, setAttempt] = useState(0);
@@ -27,12 +31,23 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     setStatus("loading");
     setSettled(false);
     (async () => {
-      const [items, groupList, labelMap] = await Promise.all([api.wishlist(), api.groups(), api.labels()]);
+      const [items, groupList, labelMap, friendList, recommendations] = await Promise.all([
+        api.wishlist(),
+        api.groups(),
+        api.labels(),
+        api.friends(),
+        api.recommendations(),
+      ]);
       if (!current) return;
       setWishlist(items);
       setGroups(groupList);
       setLabels(labelMap);
-      const ids = [...new Set([...items.map((i) => i.appid), ...groupList.flatMap((g) => g.appids)])];
+      setFriends(friendList);
+      setReceived(recommendations.received);
+      setSent(recommendations.sent);
+      const others = [...recommendations.received, ...recommendations.sent];
+      const ids = [...new Set([...items.map((i) => i.appid), ...groupList.flatMap((g) => g.appids), ...others.map((r) => r.appid)])];
+      requested.current = new Set(ids);
       setExpected(ids.length);
       setStatus("ready");
       // Tag names are a refinement. The list still works if they fail to load.
@@ -77,7 +92,8 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     };
   }, [sinceDate, settled, games, me.canImportPrices, say]);
 
-  const entries = useMemo(() => toEntries(games, wishlist, labels, since), [games, wishlist, labels, since]);
+  const recs = useMemo(() => byGame(received, friends), [received, friends]);
+  const entries = useMemo(() => toEntries(games, wishlist, labels, since, recs), [games, wishlist, labels, since, recs]);
   const grouped = useMemo(() => new Set(groups.flatMap((g) => g.appids)), [groups]);
 
   const money = useMemo(() => moneyFormatter(games.values()), [games]);
@@ -94,6 +110,16 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     },
     [say],
   );
+
+  /** Loads games that are not in the list yet, such as a friend's favourites. They appear in `entries`. */
+  const load = useCallback((appids: number[]) => {
+    const ids = appids.filter((id) => !requested.current.has(id));
+    if (ids.length === 0) return;
+    ids.forEach((id) => requested.current.add(id));
+    api
+      .games(ids, (batch) => setGames((map) => new Map([...map, ...batch.map((g) => [g.appid, g] as const)])))
+      .catch(() => ids.forEach((id) => requested.current.delete(id)));
+  }, []);
 
   const actions = useMemo(() => {
     const replace = (group: Group) => setGroups((list) => list.map((g) => (g.id === group.id ? group : g)));
@@ -133,8 +159,40 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
         if (map) setLabels(map);
         return map;
       },
+      async acceptInvite(code: string) {
+        const list = await attemptChange(api.acceptInvite(code));
+        if (list) setFriends(list);
+        return list;
+      },
+      async removeFriend(id: string) {
+        const done = await attemptChange(api.removeFriend(id).then(() => true));
+        if (done) {
+          setFriends((list) => list.filter((f) => f.id !== id));
+          setReceived((list) => list.filter((r) => r.from !== id));
+          setSent((list) => list.filter((r) => r.to !== id));
+        }
+        return done;
+      },
+      async recommend(appids: number[], to: string[], note: string) {
+        const list = await attemptChange(api.recommend(appids, to, note));
+        if (!list) return null;
+        setSent(list);
+        load(appids);
+        const arrived = new Set(list.map((r) => `${r.to} ${r.appid}`));
+        return { complete: to.every((friend) => appids.every((appid) => arrived.has(`${friend} ${appid}`))) };
+      },
+      async withdraw(appid: number, friend: string) {
+        const done = await attemptChange(api.withdraw(appid, friend).then(() => true));
+        if (done) setSent((list) => list.filter((r) => r.appid !== appid || r.to !== friend));
+        return done;
+      },
+      async reply(appid: number, reply: Reply | null) {
+        const done = await attemptChange(api.reply(appid, reply).then(() => true));
+        if (done) setReceived((list) => list.map((r) => (r.appid === appid ? { ...r, reply } : r)));
+        return done;
+      },
     };
-  }, [attemptChange]);
+  }, [attemptChange, load]);
 
   return {
     status,
@@ -148,6 +206,10 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     tagNames,
     groups,
     labels,
+    friends,
+    received,
+    sent,
+    load,
     importing,
     money,
     actions,

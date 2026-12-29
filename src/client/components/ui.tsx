@@ -1,14 +1,15 @@
 import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import { X } from "lucide-react";
+import { Copy, X } from "lucide-react";
 import { AD_SPACES, SHOW_AD_SPACES } from "../ads";
 import { navigate } from "../lib/router";
 
 /** A link inside the site. Modified clicks keep the browser's own behaviour. */
-export function Link({ to, className, children, ...rest }: { to: string; className?: string; children: ReactNode; "aria-current"?: "page" | undefined }) {
+export function Link({ to, className, onGo, children, ...rest }: { to: string; className?: string; onGo?: () => void; children: ReactNode; "aria-current"?: "page" | undefined }) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
     navigate(to);
+    onGo?.();
   };
   return (
     <a href={to} onClick={go} className={className} {...rest}>
@@ -54,6 +55,35 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
         {children}
       </div>
     </dialog>
+  );
+}
+
+/** A link that can be copied. */
+export function CopyField({ id, label, value, say }: { id: string; label: string; value: string; say: (message: string) => void }) {
+  const field = useRef<HTMLInputElement>(null);
+  // Browsers offer the clipboard on secure addresses only, which excludes a home network address.
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(value);
+      say("Link copied.");
+    } catch {
+      field.current?.select();
+      say("The link is selected and ready to copy.");
+    }
+  };
+  return (
+    <>
+      <label className="label" htmlFor={id}>
+        {label}
+      </label>
+      <div className="flex gap-2">
+        <input ref={field} id={id} className="field" readOnly value={value} onFocus={(e) => e.target.select()} />
+        <button type="button" className="btn btn-primary" disabled={!value} onClick={copy}>
+          <Copy size={18} aria-hidden />
+          Copy
+        </button>
+      </div>
+    </>
   );
 }
 
