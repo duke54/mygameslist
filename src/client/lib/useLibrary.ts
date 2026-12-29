@@ -1,9 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LIMITS, type AlertConditions, type DynamicGroup, type Friend, type Game, type Group, type Labels, type Me, type PastLows, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
+import { LIMITS, type AlertConditions, type DynamicGroup, type Friend, type Game, type Group, type Labels, type Me, type PastLows, type Purchase, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
+import type { Say } from "../components/ui";
 import { api, ApiError, explain } from "./api";
 import { groupOfGames, moveGames, whereAre, type FolderId } from "./folders";
 import { byGame, dynamicPool, filterEntries, toEntries, type Entry } from "./games";
-import { formatLike } from "../../shared/money";
+import { formatLike, percentOff } from "../../shared/money";
+import { confirmedSince, PURCHASES_CHANGED, savingOf } from "./purchases";
+import { navigate } from "./router";
 import { readView } from "./view";
 
 /** Where the browser keeps the games in the collection. */
@@ -18,10 +21,15 @@ function readCollection(): number[] {
   }
 }
 
+/** Until when confirmed purchases were announced on this device, in Unix seconds. */
+const ANNOUNCED = "purchases-announced";
+/** Steam is asked about waiting games at most this often without a click, in milliseconds. */
+const RECHECK_AFTER = 60_000;
+
 type Status = "loading" | "ready" | "failed";
 
 /** Loads everything the signed-in pages need and keeps it in step with the server. */
-export function useLibrary(me: Me, say: (message: string) => void) {
+export function useLibrary(me: Me, say: Say) {
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState("");
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
@@ -32,6 +40,8 @@ export function useLibrary(me: Me, say: (message: string) => void) {
   const [groups, setGroups] = useState<Group[]>([]);
   const [dynamicGroups, setDynamicGroups] = useState<DynamicGroup[]>([]);
   const [labels, setLabels] = useState<Labels>({});
+  const [purchases, setPurchases] = useState<Purchase[]>([]);
+  const checkedAt = useRef(0);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [received, setReceived] = useState<Received[]>([]);
   const [sent, setSent] = useState<Sent[]>([]);
@@ -152,6 +162,54 @@ export function useLibrary(me: Me, say: (message: string) => void) {
       .catch(() => ids.forEach((id) => requested.current.delete(id)));
   }, []);
 
+  /** Reads the history, and tells the person about purchases that were confirmed since the last time. */
+  const readPurchases = useCallback(async () => {
+    const list = await api.purchases();
+    setPurchases(list);
+    const now = Math.floor(Date.now() / 1000);
+    const news = confirmedSince(list, Number(localStorage.getItem(ANNOUNCED)) || now - 60);
+    localStorage.setItem(ANNOUNCED, String(Math.max(now, ...news.map((g) => g.decided!))));
+    if (news.length === 0) return;
+    const { games: count, saved, paid, regular, money: write } = savingOf(news);
+    const names = count === 1 ? news[0]!.name : `${count} games`;
+    say(saved > 0 ? `${names} bought. ${write(saved)} saved, ${percentOff(regular, paid)}% off.` : `${names} bought.`, { label: "See savings", run: () => navigate("/savings") });
+  }, [say]);
+
+  /** The server compares waiting purchases with Steam whenever the wishlist is read. */
+  const checkPurchases = useCallback(async () => {
+    checkedAt.current = Date.now();
+    const items = await api.wishlist();
+    // A wishlist that suddenly looks empty has become private.
+    if (items.length > 0) {
+      setWishlist(items);
+      load(items.map((i) => i.appid));
+    }
+    await readPurchases();
+  }, [load, readPurchases]);
+
+  useEffect(() => {
+    if (status !== "ready") return;
+    const read = () => void readPurchases().catch(() => {});
+    read();
+    window.addEventListener(PURCHASES_CHANGED, read);
+    return () => window.removeEventListener(PURCHASES_CHANGED, read);
+  }, [status, readPurchases]);
+
+  // A purchase ends on Steam, so the return to this page is the moment to look.
+  const waiting = purchases.some((p) => p.games.some((g) => g.state === "waiting"));
+  useEffect(() => {
+    if (!waiting) return;
+    const look = () => {
+      if (document.visibilityState === "visible" && Date.now() - checkedAt.current > RECHECK_AFTER) void checkPurchases().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", look);
+    window.addEventListener("focus", look);
+    return () => {
+      document.removeEventListener("visibilitychange", look);
+      window.removeEventListener("focus", look);
+    };
+  }, [waiting, checkPurchases]);
+
   const actions = useMemo(() => {
     const replace = (group: Group) => setGroups((list) => list.map((g) => (g.id === group.id ? group : g)));
     const inTurn = <T,>(work: () => Promise<T>): Promise<T> => {
@@ -245,6 +303,18 @@ export function useLibrary(me: Me, say: (message: string) => void) {
         const group = latestGroups.current.find((g) => g.id === id);
         if (group?.appids.length === 0 && location.pathname !== `/groups/${id}`) await this.deleteGroup(id);
       },
+      /** Asks Steam again. Returns null if that failed. */
+      checkPurchases: () => attemptChange(checkPurchases().then(() => true)),
+      async decidePurchase(id: string, appids: number[], bought: boolean) {
+        const done = await attemptChange(Promise.all(appids.map((appid) => api.decidePurchase(id, appid, bought))));
+        if (done) await attemptChange(readPurchases());
+        return done;
+      },
+      async deletePurchase(id: string) {
+        const done = await attemptChange(api.deletePurchase(id).then(() => true));
+        if (done) setPurchases((list) => list.filter((p) => p.id !== id));
+        return done;
+      },
       async addLabel(label: string, appids: number[]) {
         const map = await attemptChange(api.addLabel(label, appids));
         if (map) setLabels(map);
@@ -288,7 +358,7 @@ export function useLibrary(me: Me, say: (message: string) => void) {
         return done;
       },
     };
-  }, [attemptChange, load, say]);
+  }, [attemptChange, load, say, checkPurchases, readPurchases]);
 
   return {
     status,
@@ -310,6 +380,8 @@ export function useLibrary(me: Me, say: (message: string) => void) {
     dynamicGroups,
     dynamicGames,
     labels,
+    purchases,
+    canSeeLibrary: me.canSeeLibrary,
     friends,
     received,
     sent,

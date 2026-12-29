@@ -10,11 +10,13 @@ export interface Guide extends GuideRequest {
   current: number | null;
   /** False until the first store page has been opened. */
   started: boolean;
+  /** The entry in the purchase history, once the server has made it. */
+  purchase?: string | null;
 }
 
 export const toRequest = (name: string, games: Game[]): GuideRequest => ({
   name,
-  games: games.map((g): GuideGame => ({ appid: g.appid, name: g.name, final: g.price?.final ?? null, text: g.price?.text ?? "Free" })),
+  games: games.map((g): GuideGame => ({ appid: g.appid, name: g.name, final: g.price?.final ?? null, regular: g.price ? Math.max(g.price.regular, g.price.final) : null, text: g.price?.text ?? "Free" })),
 });
 
 export function begin(request: GuideRequest): Guide {
@@ -36,8 +38,20 @@ export function goTo(guide: Guide, appid: number): Guide {
   return { ...guide, answers, current: appid };
 }
 
-/** The games marked as added, and what they should cost together. */
-export function added(guide: Guide): { count: number; cost: number } {
-  const games = guide.games.filter((g) => guide.answers[g.appid] === "added");
-  return { count: games.length, cost: games.reduce((sum, g) => sum + (g.final ?? 0), 0) };
+export interface Sum {
+  count: number;
+  cost: number;
+  /** What the same games cost without a discount. */
+  regular: number;
 }
+
+export const sumOf = (games: GuideGame[]): Sum => ({
+  count: games.length,
+  cost: games.reduce((sum, g) => sum + (g.final ?? 0), 0),
+  regular: games.reduce((sum, g) => sum + standard(g), 0),
+});
+
+/** A guide that was started before an update has no standard prices. */
+export const standard = (g: GuideGame) => g.regular ?? g.final ?? 0;
+
+export const addedGames = (guide: Guide) => guide.games.filter((g) => guide.answers[g.appid] === "added");

@@ -39,6 +39,24 @@ export async function fetchWishlist(steamId: string): Promise<WishlistItem[]> {
   }));
 }
 
+/**
+ * The games in a person's library. Null when their "Game details" are private, and when Steam does not answer,
+ * because this only adds to what the wishlist shows. Steam's documentation does not mention add-ons.
+ */
+export async function fetchOwned(key: string, steamId: string): Promise<Set<number> | null> {
+  try {
+    const { games } = await call<{ games?: { appid: number }[] }>("IPlayerService/GetOwnedGames", {
+      key,
+      steamid: steamId,
+      include_played_free_games: "true",
+    });
+    return games ? new Set(games.map((g) => g.appid)) : null;
+  } catch {
+    console.warn("Steam did not say which games are owned");
+    return null;
+  }
+}
+
 export async function fetchTags(): Promise<Record<number, string>> {
   const data = await call<{ tags?: { tagid: number; name: string }[] }>("IStoreService/GetTagList", {
     input_json: JSON.stringify({ language: "english" }),

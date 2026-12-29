@@ -1,3 +1,6 @@
+/** How much lower a price is, in percent. */
+export const percentOff = (regular: number, final: number) => (regular > final ? Math.round((1 - final / regular) * 100) : 0);
+
 /**
  * Writes an amount in the same style as a price supplied by Steam, such as "34,99€" or "¥ 3,999".
  * Steam supplies formatted text but no currency code, so the sample is the only guide.

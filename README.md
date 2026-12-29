@@ -19,7 +19,8 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Watches a group and reports when its total falls to an amount, enough of its games are on sale, a game reaches its lowest price since a chosen date, or a sale is about to end. Reports appear on the Alerts page and, where turned on, as notifications.
 - Plans a purchase: for a given budget, picks the best set of games by wishlist rank, reviews, savings or number of games.
 - Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
-- Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page.
+- Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page. The panel shows the standard price, the expected price and the savings of each game and of the whole purchase.
+- Keeps a purchase history with the money saved on each game, on each group and in total.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
 ## Run it on a computer
@@ -38,6 +39,10 @@ The Steam wishlist must be visible: in the Steam privacy settings, "Game details
 ### Import past prices (optional)
 
 Without a key, price history starts on the day a game is first loaded. To import older prices, register an app with [IsThereAnyDeal](https://docs.isthereanydeal.com/), then put its API key in `.dev.vars` as `ITAD_API_KEY` and restart.
+
+### Check purchases against the Steam library (optional)
+
+Without a key, a game counts as bought once it has left the Steam wishlist. With a [Steam Web API key](https://steamcommunity.com/dev/apikey) in `.dev.vars` as `STEAM_API_KEY`, the site also asks Steam which games are owned, which is more certain. The key is private: it belongs in `.dev.vars` only.
 
 ### Try the friend features alone
 
@@ -99,7 +104,7 @@ Games dropped on "New group" start a group called "New group 1", "New group 2" a
 
 ## Buying a group
 
-"Start buying" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its expected price, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
+"Start buying" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
 
 Steam does not allow its pages inside another site, so Steam always has its own tab. The site cannot see that tab or press anything in it: progress follows the answers given in the panel, and the cart is the final check.
 
@@ -108,6 +113,20 @@ Steam does not allow its pages inside another site, so Steam always has its own 
 | Chrome, Edge, Brave and recent Firefox on a computer | A floating panel. It needs `https` or `localhost`. |
 | Other browsers on a computer | The panel on the left of this site, with Steam in a window beside it |
 | Phones and tablets | The panel on this site. Each game opens in a new tab. |
+
+### Savings and purchase history
+
+Starting a purchase notes Steam's prices for the group at that moment. This covers the panel, the extension and "Open all store pages". The Savings page then shows each game as one of these:
+
+| State | When |
+| --- | --- |
+| Waiting | The purchase was started, and Steam gives no sign yet. Games skipped in the panel are left out. |
+| Bought | The game was on the wishlist and has left it, or it is in the Steam library (with a key). |
+| Not bought | The game is still on the wishlist after three days, or there was no sign for 30 days. |
+
+Steam is asked each time the site is opened, on return to the tab while games are waiting, and with "Check now". A private or empty wishlist decides nothing. Every answer can be corrected by hand, for example after a refund. The rules are in `src/worker/purchases.ts`.
+
+Amounts are Steam's prices at the start of the purchase, not a receipt. Steam offers other sites neither past purchases nor the amounts paid, so games bought before joining cannot be included.
 
 ### Browser extension (optional)
 
@@ -133,7 +152,7 @@ After an update, run `npm run extension` again, press the reload button on the e
 | Folder | Contents |
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
-| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, sale alerts |
+| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, sale alerts, purchase history |
 | `src/extension` | The optional browser extension |
 | `src/shared` | Types and limits used by all of them |
 | `migrations` | Database structure (Cloudflare D1) |
@@ -145,9 +164,11 @@ A free Cloudflare account is enough to start.
 
 1. `npx cf auth login`
 2. `npx cf d1 create`, then copy the new ID into `DATABASE_ID` in `cloudflare.config.ts`.
-3. Set three secrets with `npx cf workers secrets update <NAME> --worker mygameslist`: `SESSION_SECRET` (a long random value) `ITAD_API_KEY` (a key, or `off`) and `PUSH_KEYS` (the line printed by `npm run push-keys`, or `off` for no notifications). Changing `PUSH_KEYS` later means that every device has to turn notifications on again.
+3. Set four secrets with `npx cf workers secrets update <NAME> --worker mygameslist`: `SESSION_SECRET` (a long random value) `ITAD_API_KEY` (a key, or `off`), `STEAM_API_KEY` (a key, or `off`) and `PUSH_KEYS` (the line printed by `npm run push-keys`, or `off` for no notifications). Changing `PUSH_KEYS` later means that every device has to turn notifications on again.
 4. `npm run deploy`
 
 On Cloudflare's free plan, one hourly run is kept to 50 watched groups and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
+
+For a site that only testers use, set `TEST_SITE` in `src/client/site.ts` before publishing. It marks the site as a test version, removes the advertisement spaces and asks search engines to stay away. The same file holds the address for problem reports, and the contact and country shown on the privacy page.
 
 Before opening the site to the public or showing advertisements, check the terms of the [Steam Web API](https://steamcommunity.com/dev/apiterms), Steam and IsThereAnyDeal, and add contact details to the privacy page.

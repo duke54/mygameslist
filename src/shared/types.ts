@@ -94,6 +94,8 @@ export interface Me {
   country: string;
   /** True when an IsThereAnyDeal key is set, so past prices can be imported. */
   canImportPrices: boolean;
+  /** True when a Steam Web API key is set, so that Steam can be asked which games are owned. */
+  canSeeLibrary: boolean;
   profile: MyProfile;
   /** Recommended games that have not been looked at yet. */
   newRecommendations: number;
@@ -156,6 +158,36 @@ export interface FoundGame {
   appid: number;
   name: string;
   header: string | null;
+}
+
+export interface PurchaseGame {
+  appid: number;
+  name: string;
+  /** Prices when the purchase began, in the smallest currency unit. */
+  price: number;
+  regular: number;
+  /** The price as Steam writes it, such as "34,99€". */
+  text: string;
+  /** "waiting" until it is known whether the game was bought. "missed" means that it was not. */
+  state: "waiting" | "bought" | "missed";
+  /** What decided the state. */
+  by: "wishlist" | "library" | "person" | null;
+  /** When that was, in Unix seconds. */
+  decided: number | null;
+  /** True when the game was on the Steam wishlist, where its absence later is a sign of a purchase. */
+  wished: boolean;
+}
+
+/** Games that the buying guide led through together. */
+export interface Purchase {
+  id: string;
+  /** The name of the group at that time. */
+  name: string;
+  /** The prices are in the currency of this country. */
+  country: string;
+  /** Unix seconds. */
+  at: number;
+  games: PurchaseGame[];
 }
 
 /** The stretches of time that a lowest price can be looked up for. */
@@ -231,6 +263,7 @@ export const LIMITS = {
   importsPerRequest: 20,
   groups: 200,
   dynamicGroups: 50,
+  purchases: 500,
   queryLength: 4000,
   gamesPerGroup: 500,
   nameLength: 60,

@@ -1,8 +1,10 @@
+import { TEST_SITE } from "./site";
+
 /**
  * Advertisement spaces. Each keeps a fixed size, so the page does not shift when an ad loads.
- * Set SHOW_AD_SPACES to false to remove them everywhere.
+ * Set SHOW_AD_SPACES to false to remove them everywhere. A test site never shows them.
  */
-export const SHOW_AD_SPACES = true;
+export const SHOW_AD_SPACES = !TEST_SITE;
 
 export const AD_SPACES = {
   /** Below the page header: 970x90 on wide screens, 320x100 on phones. */

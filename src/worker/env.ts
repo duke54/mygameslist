@@ -6,6 +6,12 @@ export interface Env {
   ITAD_API_KEY: string;
   /** Signs phone notifications, or "off". `npm run push-keys` makes a pair. */
   PUSH_KEYS: string;
+  /** Steam Web API key, or "off". It lets the site ask Steam whether a game was really bought. */
+  STEAM_API_KEY: string;
+}
+
+export function steamKey(env: Env): string | null {
+  return /^[0-9A-F]{32}$/i.test(env.STEAM_API_KEY ?? "") ? env.STEAM_API_KEY : null;
 }
 
 export function itadKey(env: Env): string | null {

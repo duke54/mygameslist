@@ -31,6 +31,10 @@ export async function deleteUser(db: D1Database, steamId: string) {
       .bind(steamId),
     db.prepare("DELETE FROM groups WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM dynamic_groups WHERE steam_id = ?1").bind(steamId),
+    db
+      .prepare("DELETE FROM purchase_games WHERE purchase_id IN (SELECT id FROM purchases WHERE steam_id = ?1)")
+      .bind(steamId),
+    db.prepare("DELETE FROM purchases WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM labels WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM recommendations WHERE ?1 IN (from_id, to_id)").bind(steamId),
     db.prepare("DELETE FROM friendships WHERE ?1 IN (steam_id, friend_id)").bind(steamId),

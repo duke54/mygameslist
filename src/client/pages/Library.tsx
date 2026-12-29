@@ -14,6 +14,7 @@ import { FriendsPage } from "./FriendsPage";
 import { GroupPage } from "./GroupPage";
 import { InvitePage } from "./InvitePage";
 import { ProfilePage } from "./ProfilePage";
+import { SavingsPage } from "./SavingsPage";
 import { RecommendedPage, WishlistPage } from "./WishlistPage";
 
 interface Props {
@@ -82,6 +83,7 @@ export function Library({ me, path, say, onMe }: Props) {
   if (invite) return whole(<InvitePage key={invite} library={library} code={invite} say={say} />);
   if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);
   if (path === "/budget") return framed("budget", <BudgetPage library={library} say={say} />);
+  if (path === "/savings") return framed("savings", <SavingsPage library={library} say={say} />);
   if (path === "/alerts") return whole(<AlertsPage library={library} say={say} onSeen={() => onMe({ newNotices: 0 })} />);
   if (path === "/friends") return whole(<FriendsPage library={library} me={me} say={say} />);
   const friendId = /^\/friends\/(\w+)$/.exec(path)?.[1];

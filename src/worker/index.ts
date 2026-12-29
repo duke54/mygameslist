@@ -12,14 +12,16 @@ import {
   type Me,
   type ReviewKind,
   type ReviewOrder,
+  type WishlistItem,
 } from "../shared/types";
 import * as alerts from "./alerts";
-import { itadKey, type Env } from "./env";
+import { itadKey, steamKey, type Env } from "./env";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
 import { importHistory, notImported, pastLows, recordPrices, refreshTracked } from "./prices";
 import { areBrowserKeys, isPushAddress } from "./push";
-import { fetchGames, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
+import { fetchGames, fetchOwned, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
+import * as purchases from "./purchases";
 import * as store from "./store";
 
 type App = { Bindings: Env; Variables: { steamId: string; country: string } };
@@ -146,11 +148,23 @@ app.get("/api/me", async (c) => {
     newNotices: await alerts.countNew(DB, steamId),
     country: c.var.country,
     canImportPrices: itadKey(c.env) !== null,
+    canSeeLibrary: steamKey(c.env) !== null,
   };
   return c.json(me);
 });
 
-app.get("/api/wishlist", async (c) => c.json(await fetchWishlist(c.var.steamId)));
+app.get("/api/wishlist", async (c) => {
+  const { DB } = c.env;
+  const { steamId } = c.var;
+  const [items, waiting] = await Promise.all([fetchWishlist(steamId), purchases.isWaiting(DB, steamId)]);
+  if (waiting) await purchases.settlePurchases(DB, steamId, await evidence(c.env, steamId, items), now());
+  return c.json(items);
+});
+
+async function evidence(env: Env, steamId: string, items: WishlistItem[]): Promise<purchases.Evidence> {
+  const key = steamKey(env);
+  return { wishlist: new Set(items.map((i) => i.appid)), owned: key ? await fetchOwned(key, steamId) : null };
+}
 
 app.get("/api/tags", async (c) => {
   c.header("Cache-Control", "private, max-age=86400");
@@ -304,6 +318,45 @@ app.patch("/api/dynamic/:id", async (c) => {
 
 app.delete("/api/dynamic/:id", async (c) => {
   const done = await store.deleteDynamicGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+// Purchases -----------------------------------------------------------------------------------------
+
+/** Purchases are decided when the wishlist is loaded, so this only lists them. */
+app.get("/api/purchases", async (c) => c.json(await purchases.listPurchases(c.env.DB, c.var.steamId)));
+
+app.post("/api/purchases", async (c) => {
+  const { steamId, country } = c.var;
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.nameLength);
+  const appids = parseIds(body.appids, LIMITS.gamesPerGroup);
+  if (!name || !appids?.length) return c.json({ error: "bad_request" }, 400);
+  const parts = Array.from({ length: Math.ceil(appids.length / LIMITS.gamesPerRequest) }, (_, i) =>
+    fetchGames(appids.slice(i * LIMITS.gamesPerRequest, (i + 1) * LIMITS.gamesPerRequest), country, true),
+  );
+  const [items, ...games] = await Promise.all([fetchWishlist(steamId), ...parts]);
+  const id = await purchases.startPurchase(c.env.DB, steamId, country, name, games.flat(), await evidence(c.env, steamId, items), now());
+  return c.json({ id }, 201);
+});
+
+app.put("/api/purchases/:id/added", async (c) => {
+  const appids = parseIds((await readJson(c)).appids, LIMITS.gamesPerGroup);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
+  await purchases.setAdded(c.env.DB, c.var.steamId, c.req.param("id"), appids);
+  return c.body(null, 204);
+});
+
+app.patch("/api/purchases/:id", async (c) => {
+  const { appid, bought } = await readJson(c);
+  const ids = parseIds([appid], 1);
+  if (!ids || typeof bought !== "boolean") return c.json({ error: "bad_request" }, 400);
+  const done = await purchases.decide(c.env.DB, c.var.steamId, c.req.param("id"), ids[0]!, bought, now());
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+app.delete("/api/purchases/:id", async (c) => {
+  const done = await purchases.deletePurchase(c.env.DB, c.var.steamId, c.req.param("id"));
   return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
 

@@ -1,6 +1,7 @@
 import { GUIDE_MARK, GUIDE_REPLY, GUIDE_START } from "../../shared/guide";
 import type { Game } from "../../shared/types";
 import { toRequest } from "./guide";
+import { recordPurchase } from "./purchases";
 
 const ANSWER_WITHIN = 5000;
 
@@ -13,6 +14,8 @@ export function startExtension(name: string, games: Game[]): Promise<boolean> {
     const finish = (ok: boolean) => {
       clearTimeout(timer);
       window.removeEventListener("message", listen);
+      // The extension does not report back, so every game waits for a sign from Steam.
+      if (ok) void recordPurchase(name, games);
       resolve(ok);
     };
     const listen = (event: MessageEvent) => {

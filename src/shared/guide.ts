@@ -5,6 +5,8 @@ export interface GuideGame {
   name: string;
   /** In cents, or null for a free game. */
   final: number | null;
+  /** The standard price in cents, which is higher than `final` during a sale. */
+  regular: number | null;
   /** The price as Steam writes it, such as "34,99€". */
   text: string;
 }

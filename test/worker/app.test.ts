@@ -10,7 +10,7 @@ const ORIGIN = "https://games.test";
 const STEAM_ID = "76561198000000001";
 const OTHER_ID = "76561198000000002";
 const THIRD_ID = "76561198000000003";
-const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "dynamic_groups", "labels", "users", "price_points", "tracked_games"];
+const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "dynamic_groups", "purchase_games", "purchases", "labels", "users", "price_points", "tracked_games"];
 
 let env: Env;
 const server = new Miniflare({
@@ -27,7 +27,7 @@ const server = new Miniflare({
 });
 
 beforeAll(async () => {
-  env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: "off" };
+  env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: "off", STEAM_API_KEY: "off" };
   for (const file of readdirSync("migrations").sort()) await migrate(file);
 });
 
@@ -109,6 +109,11 @@ const storeItem = (appid: number, cents: number, regular = cents) => ({
     }),
   },
 });
+
+const as = (cookie: string) => async (method: string, path: string, json?: unknown) => {
+  const res = await request(path, { method, json, headers: { Cookie: cookie } });
+  return { status: res.status, body: res.status === 204 ? null : ((await res.json()) as any) };
+};
 
 describe("sign-in", () => {
   it("sends the visitor to Steam with the required values", async () => {
@@ -266,11 +271,6 @@ describe("Steam data", () => {
 });
 
 describe("groups and tags", () => {
-  const as = (cookie: string) => async (method: string, path: string, json?: unknown) => {
-    const res = await request(path, { method, json, headers: { Cookie: cookie } });
-    return { status: res.status, body: res.status === 204 ? null : ((await res.json()) as any) };
-  };
-
   it("creates, renames, fills and deletes a group", async () => {
     const call = as((await signIn()).cookie);
     const { status, body: group } = await call("POST", "/api/groups", { name: "  Co-op   night ", appids: [3, 1] });
@@ -424,12 +424,113 @@ describe("groups and tags", () => {
     await call("POST", "/api/groups", { name: "Gone", appids: [1] });
     await call("POST", "/api/labels", { label: "Gone", appids: [1] });
     await call("POST", "/api/dynamic", { name: "Gone", query: "sale=1" });
+    await env.DB.prepare("INSERT INTO purchases VALUES ('p', ?1, 'Gone', 'US', 1)").bind(STEAM_ID).run();
+    await env.DB.prepare("INSERT INTO purchase_games VALUES ('p', 1, 'Gone', 1, 2, '$0.01', 0, 1, 'bought', 'person', 1)").run();
     expect((await call("DELETE", "/api/account")).status).toBe(204);
-    for (const table of ["users", "groups", "group_games", "dynamic_groups", "labels"]) {
+    for (const table of ["users", "groups", "group_games", "dynamic_groups", "purchases", "purchase_games", "labels"]) {
       const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
       expect(row?.n, table).toBe(0);
     }
     expect((await call("GET", "/api/me")).status).toBe(401);
+  });
+});
+
+describe("purchases", () => {
+  const DAY = 86_400;
+  let wishlist: number[];
+  let owned: number[] | null;
+  let keys: (string | null)[];
+  const start = async () => {
+    wishlist = [1, 2, 3];
+    owned = null;
+    keys = [];
+    const { cookie } = await signIn();
+    stubFetch((url) => {
+      if (url.pathname.includes("GetWishlist")) return { response: { items: wishlist.map((appid) => ({ appid })) } };
+      if (url.pathname.includes("GetOwnedGames")) {
+        keys.push(url.searchParams.get("key"));
+        return { response: owned ? { game_count: owned.length, games: owned.map((appid) => ({ appid })) } : {} };
+      }
+      const { ids } = JSON.parse(url.searchParams.get("input_json")!);
+      return { response: { store_items: ids.map(({ appid }: { appid: number }) => ({ ...storeItem(appid, 400, 1000), type: appid === 3 ? 4 : 0 })) } };
+    });
+    return as(cookie);
+  };
+  const states = async (call: ReturnType<typeof as>) => {
+    await call("GET", "/api/wishlist");
+    return (await call("GET", "/api/purchases")).body.map((p: any) => `${p.name}: ${p.games.map((g: any) => `${g.appid} ${g.state}${g.by ? ` ${g.by}` : ""}`).join(", ")}`);
+  };
+  const age = (days: number) => env.DB.prepare("UPDATE purchases SET started_at = started_at - ?1").bind(days * DAY).run();
+
+  it("counts a game as bought once it has left the wishlist", async () => {
+    const call = await start();
+    const { body } = await call("POST", "/api/purchases", { name: "Co-op", appids: [1, 2, 9] });
+    expect((await call("GET", "/api/purchases")).body).toMatchObject([{ id: body.id, name: "Co-op", country: "US", games: [{ appid: 1, name: "Game 1", price: 400, regular: 1000, text: "$4.00", state: "waiting", by: null, wished: true }, { appid: 2 }, { appid: 9, wished: false }] }]);
+    wishlist = [2, 3];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 waiting, 9 waiting"]);
+    // A private wishlist looks empty and proves nothing.
+    wishlist = [];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 waiting, 9 waiting"]);
+    wishlist = [2, 3];
+    await age(4);
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist, 9 waiting"]);
+    await age(30);
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist, 9 missed"]);
+    expect(keys).toEqual([]);
+  });
+
+  it("asks Steam which games are owned when a key is set", async () => {
+    const call = await start();
+    env.STEAM_API_KEY = "0123456789ABCDEF0123456789ABCDEF";
+    try {
+      owned = [7];
+      await call("POST", "/api/purchases", { name: "RPG", appids: [1, 2, 3, 7] });
+      // 1 was bought with a key from elsewhere and stays on the wishlist. 2 was only taken off it. 3 is an add-on.
+      owned = [7, 1];
+      wishlist = [1];
+      expect(await states(call)).toEqual(["RPG: 1 bought library, 2 waiting, 3 bought wishlist"]);
+      expect(keys).toEqual(Array(2).fill(env.STEAM_API_KEY));
+      // With private game details the wishlist decides.
+      owned = null;
+      expect(await states(call)).toEqual(["RPG: 1 bought library, 2 bought wishlist, 3 bought wishlist"]);
+    } finally {
+      env.STEAM_API_KEY = "off";
+    }
+  });
+
+  it("follows the cart and the person's own word", async () => {
+    const call = await start();
+    const id = (await call("POST", "/api/purchases", { name: "Co-op", appids: [1, 2] })).body.id;
+    expect((await call("PUT", `/api/purchases/${id}/added`, { appids: [2] })).status).toBe(204);
+    expect(await states(call)).toEqual(["Co-op: 2 waiting"]);
+    await call("PUT", `/api/purchases/${id}/added`, { appids: [1, 2] });
+    expect(await states(call)).toEqual(["Co-op: 1 waiting, 2 waiting"]);
+    await call("PATCH", `/api/purchases/${id}`, { appid: 1, bought: true });
+    wishlist = [1, 3];
+    await call("PATCH", `/api/purchases/${id}`, { appid: 2, bought: false });
+    expect(await states(call)).toEqual(["Co-op: 1 bought person, 2 missed person"]);
+
+    // Buying again moves only the games that are not decided yet.
+    wishlist = [1, 2, 3];
+    const next = (await call("POST", "/api/purchases", { name: "Next", appids: [2, 3] })).body.id;
+    await env.DB.prepare("UPDATE purchases SET started_at = started_at + 5 WHERE id = ?1").bind(next).run();
+    await call("POST", "/api/purchases", { name: "Again", appids: [2, 3] });
+    expect((await states(call)).sort()).toEqual(["Again: 2 waiting, 3 waiting", "Co-op: 1 bought person, 2 missed person"]);
+  });
+
+  it("belong to one person", async () => {
+    const call = await start();
+    const id = (await call("POST", "/api/purchases", { name: "Mine", appids: [1] })).body.id;
+    const cookie = (await signIn(OTHER_ID)).cookie;
+    const other = as(cookie);
+    expect((await other("GET", "/api/purchases")).body).toEqual([]);
+    expect((await other("PATCH", `/api/purchases/${id}`, { appid: 1, bought: true })).status).toBe(404);
+    expect((await other("DELETE", `/api/purchases/${id}`)).status).toBe(404);
+    await other("PUT", `/api/purchases/${id}/added`, { appids: [] });
+    expect((await call("GET", "/api/purchases")).body[0].games[0].state).toBe("waiting");
+    expect((await call("DELETE", `/api/purchases/${id}`)).status).toBe(204);
+    expect((await call("GET", "/api/purchases")).body).toEqual([]);
+    for (const bad of [{ name: "", appids: [1] }, { name: "A", appids: [] }, { name: "A" }]) expect((await call("POST", "/api/purchases", bad)).status).toBe(400);
   });
 });
 

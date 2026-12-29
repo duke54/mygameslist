@@ -1,7 +1,8 @@
 import { useRef, type KeyboardEvent } from "react";
-import { BellRing, Folder, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, Wallet } from "lucide-react";
+import { BellRing, Folder, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Wallet } from "lucide-react";
 import { useReorder } from "../lib/drag";
 import { total } from "../lib/games";
+import { savingsOf } from "../lib/purchases";
 import type { Library } from "../lib/useLibrary";
 import { Link, plural } from "./ui";
 
@@ -13,7 +14,7 @@ export const DROP_NEW = "new";
  * The folders, which are the wishlist and the groups, then the dynamic groups, and two more lists below them.
  * A column on wide screens, a sideways strip on small ones. Games can be dropped on the folders.
  */
-export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
+export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item =
     "flex min-h-14 shrink-0 items-center gap-3 rounded-control border px-3 py-2 max-lg:max-w-[240px] transition-colors";
   const state = (active: boolean) =>
@@ -46,6 +47,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
     if (to >= 0 && to < ids.length) place(id, ids[step < 0 ? to : to + 1] ?? null);
   };
   const recommended = new Set(library.received.map((r) => r.appid)).size;
+  const savings = savingsOf(library.purchases);
   return (
     <nav ref={nav} aria-label="Wishlist and groups" className="min-w-0">
       <h2 className="mb-2 text-lg max-lg:sr-only">Folders</h2>
@@ -106,6 +108,13 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
         </div>
         <div className="contents max-lg:[&>a]:order-1">
           <hr className="my-2 w-full border-line max-lg:hidden" />
+          <Link to="/savings" {...page(current === "savings")}>
+            <PiggyBank size={18} className="shrink-0 text-good" aria-hidden />
+            <span className="min-w-0">
+              <span className="block font-semibold">Savings</span>
+              <span className={`block text-sm ${savings.length ? "font-semibold text-good" : "text-soft"}`}>{savings.length ? `${savings.map((s) => s.money(s.saved)).join(" + ")} saved` : "Purchase history"}</span>
+            </span>
+          </Link>
           <Link to="/recommended" {...page(current === "recommended")}>
             <Gift size={18} className="shrink-0 text-good" aria-hidden />
             <span className="min-w-0">

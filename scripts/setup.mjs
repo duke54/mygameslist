@@ -34,6 +34,10 @@ if (!remote && !/^PUSH_KEYS=/m.test(readFileSync(".dev.vars", "utf8"))) {
   console.log("Added keys for notifications to .dev.vars.");
 }
 
+if (!remote && !/^STEAM_API_KEY=/m.test(readFileSync(".dev.vars", "utf8"))) {
+  appendFileSync(".dev.vars", '\n# Steam Web API key, used to check which games were bought. "off" works without it.\nSTEAM_API_KEY="off"\n');
+}
+
 // CI=1 answers the confirmation question, which would otherwise wait for a key press.
 execSync(`npx cf d1 migrations apply ${id}${remote ? "" : " --local"}`, {
   stdio: "inherit",

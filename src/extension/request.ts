@@ -9,10 +9,10 @@ export function readRequest(value: unknown): GuideRequest | null {
   if (!isText(name, 200) || !Array.isArray(games) || games.length === 0 || games.length > MAX_GAMES) return null;
   const clean = new Map<number, GuideGame>();
   for (const game of games as (Partial<Record<keyof GuideGame, unknown>> | null)[]) {
-    const { appid, name, final, text } = game ?? {};
+    const { appid, name, final, regular = final, text } = game ?? {};
     if (!Number.isSafeInteger(appid) || (appid as number) <= 0 || !isText(name, 500) || !isText(text, 50)) return null;
-    if (final !== null && (!Number.isSafeInteger(final) || (final as number) < 0)) return null;
-    clean.set(appid as number, { appid: appid as number, name, final: final as number | null, text });
+    if (![final, regular].every((n) => n === null || (Number.isSafeInteger(n) && (n as number) >= 0))) return null;
+    clean.set(appid as number, { appid: appid as number, name, final: final as number | null, regular: regular as number | null, text });
   }
   return { name, games: [...clean.values()] };
 }

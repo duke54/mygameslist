@@ -1,3 +1,5 @@
+import { CONTACT, DATA_COUNTRY } from "../site";
+
 export function Privacy() {
   return (
     <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
@@ -8,6 +10,7 @@ export function Privacy() {
       <ul>
         <li>Signing in gives this site a public Steam ID, and the public name and picture that belong to it. The password is entered on Steam and never reaches this site.</li>
         <li>The public wishlist is requested from Steam while the site is in use. It is shown, not stored.</li>
+        <li>While a purchase waits for confirmation, the site compares it with the wishlist. Where the site has a Steam key, it also asks which games are in the Steam library. That list is not stored.</li>
       </ul>
 
       <h2>Information that is stored</h2>
@@ -16,6 +19,7 @@ export function Privacy() {
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
         <li>Groups, their names and games, the filters saved as dynamic groups, and custom tags.</li>
+        <li>Purchases started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, and whether each was bought. The site never learns what was paid on Steam.</li>
         <li>Alerts on groups, the reports they produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
@@ -60,9 +64,16 @@ export function Privacy() {
 
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic groups, alerts, devices, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic groups, alerts, purchase history, devices, shared links and custom
         tags immediately and permanently.
       </p>
+
+      <h2>About this site</h2>
+      <p>
+        This site is provided as is, without any warranty. Prices can change at any time, and the price on Steam is the one that counts.
+        {DATA_COUNTRY && ` Stored information is kept in ${DATA_COUNTRY}.`}
+      </p>
+      {CONTACT && <p className="mt-3">Questions about privacy: {CONTACT}</p>}
     </article>
   );
 }

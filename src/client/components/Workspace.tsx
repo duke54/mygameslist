@@ -15,7 +15,7 @@ export const useArea = () => useContext(Area);
  * The frame around every list. The folders on the left stay in place, and only the middle column changes
  * when another folder is opened, as in a desktop program.
  */
-export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
+export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
   const [naming, setNaming] = useState(false);
   return (
@@ -24,7 +24,7 @@ export function Workspace({ library, current, say, children }: { library: Librar
         <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-4 pt-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6 lg:pt-6 3xl:grid-cols-[230px_minmax(0,1fr)_300px]">
           {/* The distance to the top is the same before and after scrolling, so the folders never move. */}
           <div className="lg:sticky lg:top-[89px]">
-            <GroupRail library={library} current={current} onNew={() => setNaming(true)} hints={current !== "budget"} />
+            <GroupRail library={library} current={current} onNew={() => setNaming(true)} hints={current !== "budget" && current !== "savings"} />
           </div>
           {/* The height keeps a short list from pulling the page up. */}
           <div className="flex min-h-[calc(100dvh-89px)] min-w-0 flex-col justify-between">

@@ -4,6 +4,8 @@ import type { Game } from "../../shared/types";
 import { hasExtension, startExtension } from "../lib/extension";
 import { isAvailable, total } from "../lib/games";
 import { startGuide } from "../lib/guideWindows";
+import { recordPurchase } from "../lib/purchases";
+import { percentOff } from "../../shared/money";
 import { isTouchDevice, openStorePages } from "../lib/links";
 import { Art, Dialog, plural } from "./ui";
 
@@ -34,6 +36,7 @@ export function GroupSummary({ name, games, money, say, above, children, boxed =
   const openAll = () => {
     setConfirming(false);
     const blocked = openStorePages(buyable.map((g) => g.appid));
+    void recordPurchase(name, buyable);
     say(
       blocked
         ? `The browser blocked ${plural(blocked, "page")}. "Start buying" opens the games one at a time.`
@@ -61,7 +64,11 @@ export function GroupSummary({ name, games, money, say, above, children, boxed =
             {saved > 0 && (
               <>
                 {" "}
-                <span className="discount ml-1">-{Math.round((saved / sum.regular) * 100)}%</span> saves {money(saved)}
+                <s className="text-soft">
+                  <span className="sr-only">Standard price </span>
+                  {money(sum.regular)}
+                </s>{" "}
+                <span className="discount ml-1">-{percentOff(sum.regular, sum.final)}%</span> <strong className="text-good">saves {money(saved)}</strong>
               </>
             )}
           </p>

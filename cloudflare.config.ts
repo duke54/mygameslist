@@ -24,6 +24,7 @@ export default defineConfig({
       SESSION_SECRET: bindings.secret(),
       ITAD_API_KEY: bindings.secret(),
       PUSH_KEYS: bindings.secret(),
+      STEAM_API_KEY: bindings.secret(),
     },
   },
 });

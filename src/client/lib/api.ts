@@ -12,6 +12,7 @@ import {
   type MyProfile,
   type PastLows,
   type Profile,
+  type Purchase,
   type QuietHours,
   type Received,
   type Reply,
@@ -116,6 +117,12 @@ export const api = {
   addDevice: (device: { endpoint: string; p256dh: string; auth: string; timeZone: string }) => send<void>("PUT", "/api/devices", device),
   removeDevice: (endpoint: string) => send<void>("DELETE", "/api/devices", { endpoint }),
   testDevices: () => send<{ sent: number }>("POST", "/api/devices/test"),
+
+  purchases: () => send<Purchase[]>("GET", "/api/purchases"),
+  startPurchase: (name: string, appids: number[]) => send<{ id: string | null }>("POST", "/api/purchases", { name, appids }),
+  setAdded: (id: string, appids: number[]) => send<void>("PUT", `/api/purchases/${id}/added`, { appids }),
+  decidePurchase: (id: string, appid: number, bought: boolean) => send<void>("PATCH", `/api/purchases/${id}`, { appid, bought }),
+  deletePurchase: (id: string) => send<void>("DELETE", `/api/purchases/${id}`),
 
   labels: () => send<Labels>("GET", "/api/labels"),
   addLabel: (label: string, appids: number[]) => send<Labels>("POST", "/api/labels", { label, appids }),

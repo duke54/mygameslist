@@ -134,7 +134,7 @@ describe("alerts on groups", () => {
     workers: [{ config: { name: "test", compatibilityDate: "2026-12-01", env: { DB: { type: "d1", id: "alerts" } }, manifest: { mainModule: "index.mjs", modules: { "index.mjs": { type: "esm", contents: "export default {}" } } } } }],
   });
   beforeAll(async () => {
-    env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: newPushKeys() };
+    env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", STEAM_API_KEY: "off", PUSH_KEYS: newPushKeys() };
     const sql = readdirSync("migrations").sort().map((f) => readFileSync(`migrations/${f}`, "utf8")).join("\n").replace(/--.*$/gm, "");
     for (const statement of sql.split(";")) if (statement.trim()) await env.DB.prepare(statement).run();
     cookies = { [ME]: await signedCookie(ME, "test-secret"), [OTHER]: await signedCookie(OTHER, "test-secret") };

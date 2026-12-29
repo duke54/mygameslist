@@ -1,7 +1,8 @@
 import { useSyncExternalStore } from "react";
 import type { Game } from "../../shared/types";
-import { begin, toRequest, type Guide } from "./guide";
+import { addedGames, begin, toRequest, type Guide } from "./guide";
 import { isTouchDevice } from "./links";
+import { recordPurchase, reportAdded } from "./purchases";
 
 /**
  * Steam does not allow its pages inside another site, so the guide works with two windows:
@@ -24,6 +25,8 @@ interface State {
 
 let state: State = { guide: read(), panel: null };
 let steam: Window | null = null;
+/** The entry in the purchase history, while the server is still making it. */
+let record: Promise<string | null> = Promise.resolve(null);
 const listeners = new Set<() => void>();
 
 /** The guide survives a reload and ends with the browser tab. */
@@ -53,9 +56,17 @@ export function useGuide(): State {
 export function saveGuide(guide: Guide) {
   sessionStorage.setItem(SAVED, JSON.stringify(guide));
   change({ guide });
+  if (guide.current === null) report(guide);
+}
+
+/** Tells the purchase history which games went into the cart. */
+function report(guide: Guide) {
+  const appids = addedGames(guide).map((g) => g.appid);
+  void (guide.purchase ? Promise.resolve(guide.purchase) : record).then((id) => (id ? reportAdded(id, appids) : undefined));
 }
 
 export function endGuide() {
+  if (state.guide) report(state.guide);
   sessionStorage.removeItem(SAVED);
   state.panel?.close();
   change({ guide: null, panel: null });
@@ -120,6 +131,9 @@ function besidePanel(): string {
  */
 export async function startGuide(name: string, games: Game[]) {
   steam = null;
+  const mine = recordPurchase(name, games);
+  record = mine;
+  void mine.then((purchase) => record === mine && state.guide && saveGuide({ ...state.guide, purchase }));
   saveGuide(begin(toRequest(name, games)));
   if (!state.panel) await floatPanel();
 }
