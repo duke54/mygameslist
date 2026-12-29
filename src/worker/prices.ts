@@ -46,12 +46,14 @@ export async function recordPrices(db: D1Database, games: Game[], country: strin
   ]);
 }
 
+/** Once an hour is enough, and keeps a page that is opened often from using up the database's daily writes. */
 function markChecked(db: D1Database, appids: number[], country: string, now: number) {
   return db
     .prepare(
       `INSERT INTO tracked_games (appid, country, checked_at)
        SELECT value, ?2, ?3 FROM json_each(?1) WHERE true
-       ON CONFLICT (appid, country) DO UPDATE SET checked_at = excluded.checked_at`,
+       ON CONFLICT (appid, country) DO UPDATE SET checked_at = excluded.checked_at
+       WHERE checked_at < excluded.checked_at - 3600`,
     )
     .bind(JSON.stringify(appids), country, now);
 }
@@ -91,30 +93,31 @@ export async function pastLows(db: D1Database, appids: number[], country: string
   const year = now - YEAR;
   const { results } = await db
     .prepare(
-      `WITH known AS (
+      `WITH known AS MATERIALIZED (
          SELECT p.appid, MIN(p.ts) AS first, MAX(iif(p.discount = 0, p.ts, NULL)) AS last_full
          FROM json_each(?1) ids JOIN price_points p ON p.appid = ids.value AND p.country = ?2
          GROUP BY p.appid HAVING COUNT(*) > 1
        ),
        -- The last sale price that a full price has followed. A sale that is still running does not count.
-       ended AS (
-         SELECT k.appid, (SELECT MAX(ts) FROM price_points
+       ended AS MATERIALIZED (
+         SELECT k.appid, k.first, (SELECT MAX(ts) FROM price_points
                           WHERE appid = k.appid AND country = ?2 AND ts < k.last_full AND discount > 0) AS ts
          FROM known k
        ),
        periods AS (
-         SELECT 'ever' AS period, appid, 0 AS start FROM known
+         SELECT 'ever' AS period, appid, first, 0 AS start FROM known
          UNION ALL
-         SELECT 'year', appid, COALESCE((SELECT MAX(ts) FROM price_points
+         SELECT 'year', appid, first, COALESCE((SELECT MAX(ts) FROM price_points
                                          WHERE appid = known.appid AND country = ?2 AND ts <= ?3), 0) FROM known
          UNION ALL
          -- The sale begins after the full price that came before it, whatever number of steps it had.
-         SELECT 'sale', appid, COALESCE((SELECT MAX(ts) + 1 FROM price_points
+         SELECT 'sale', appid, first, COALESCE((SELECT MAX(ts) + 1 FROM price_points
                                          WHERE appid = ended.appid AND country = ?2 AND ts < ended.ts AND discount = 0), 0)
          FROM ended WHERE ts IS NOT NULL
        )
-       SELECT s.period, s.appid, MIN(p.price) AS low, p.ts, (SELECT first FROM known WHERE appid = s.appid) AS known
-       FROM periods s JOIN price_points p ON p.appid = s.appid AND p.country = ?2 AND p.ts >= s.start
+       SELECT s.period, s.appid, MIN(p.price) AS low, p.ts, s.first AS known
+       -- CROSS JOIN sets the order: without it, SQLite reads the prices of every game on the site.
+       FROM periods s CROSS JOIN price_points p ON p.appid = s.appid AND p.country = ?2 AND p.ts >= s.start
        GROUP BY s.appid, s.period`,
     )
     .bind(JSON.stringify(appids), country, year)

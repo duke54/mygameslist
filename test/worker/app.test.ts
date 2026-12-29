@@ -622,6 +622,12 @@ describe("price history", () => {
     await recordPrices(env.DB, [game(1, 1000)], "US", 100);
     await recordPrices(env.DB, [game(1, 1000)], "US", 200);
     expect(await count()).toBe(1);
+    // The time of the check is written once an hour at most.
+    const checked = async () => (await env.DB.prepare("SELECT checked_at AS at FROM tracked_games").first<{ at: number }>())!.at;
+    expect(await checked()).toBe(100);
+    await recordPrices(env.DB, [game(1, 1000)], "US", 3800);
+    expect(await checked()).toBe(3800);
+    await env.DB.prepare("DELETE FROM tracked_games").run();
     await recordPrices(env.DB, [game(1, 500)], "US", 300);
     await recordPrices(env.DB, [game(1, 1000)], "US", 400);
     expect(await count()).toBe(3);
