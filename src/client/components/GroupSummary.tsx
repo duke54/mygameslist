@@ -1,9 +1,9 @@
 import { useState, type ReactNode } from "react";
-import { Check, ExternalLink, ListChecks } from "lucide-react";
+import { ExternalLink, ShoppingCart } from "lucide-react";
 import type { Game } from "../../shared/types";
 import { total } from "../lib/games";
-import { hasGuide, startGuide } from "../lib/guide";
-import { isTouchDevice, openStorePages, storeUrl } from "../lib/links";
+import { startGuide } from "../lib/guideWindows";
+import { isTouchDevice, openStorePages } from "../lib/links";
 import { Art, Dialog, plural } from "./ui";
 
 /** Above this number, opening every store page asks for confirmation first. */
@@ -17,31 +17,24 @@ interface Props {
   children?: ReactNode;
 }
 
-/** The top of a group's purchase page: artwork, total price and the button that opens every store page. */
+/** The top of a group's purchase page: artwork, total price and the buttons that lead to Steam. */
 export function GroupSummary({ name, games, money, say, children }: Props) {
-  const [dialog, setDialog] = useState<"confirm" | "steps" | null>(null);
+  const [confirming, setConfirming] = useState(false);
   const sum = total(games);
   const saved = sum.regular - sum.final;
   const buyable = games.filter((g) => g.price || g.isFree);
-  const open = () => {
+  const buy = async () => {
+    const opened = await startGuide(name, buyable);
+    if (!opened) say("The browser blocked Steam's page. Pop-ups need to be allowed for this site.");
+  };
+  const openAll = () => {
+    setConfirming(false);
     const blocked = openStorePages(buyable.map((g) => g.appid));
-    if (blocked) {
-      setDialog("steps");
-      say(`The browser blocked ${plural(blocked, "page")}. Each game can be opened from this list.`);
-    } else {
-      setDialog(null);
-      say(`Opened ${plural(buyable.length, "store page")}.`);
-    }
-  };
-  const start = () => {
-    if (isTouchDevice() && buyable.length > 1) setDialog("steps");
-    else if (buyable.length > MANY_TABS) setDialog("confirm");
-    else open();
-  };
-  const guided = hasGuide();
-  const guide = async () => {
-    const started = await startGuide(name, buyable);
-    if (!started) say("The buying guide did not answer. Reload this page and try again.");
+    say(
+      blocked
+        ? `The browser blocked ${plural(blocked, "page")}. "Start buying" opens the games one at a time.`
+        : `Opened ${plural(buyable.length, "store page")}.`,
+    );
   };
   const art = games.filter((g) => g.header).slice(0, 5);
 
@@ -71,64 +64,27 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
           {children}
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
-          {guided && (
-            <button className="btn btn-primary min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={() => void guide()}>
-              <ListChecks size={20} aria-hidden />
-              Buy with the guide
+          <button className="btn btn-primary min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={() => void buy()}>
+            <ShoppingCart size={20} aria-hidden />
+            Start buying
+          </button>
+          {/* Phones and tablets allow one new tab for each tap. */}
+          {!isTouchDevice() && buyable.length > 1 && (
+            <button className="btn min-h-13 px-6 text-lg max-sm:w-full" onClick={() => (buyable.length > MANY_TABS ? setConfirming(true) : openAll())}>
+              <ExternalLink size={20} aria-hidden />
+              Open all store pages
             </button>
           )}
-          <button className={`btn min-h-13 px-6 text-lg max-sm:w-full ${guided ? "" : "btn-primary"}`} disabled={buyable.length === 0} onClick={start}>
-            <ExternalLink size={20} aria-hidden />
-            Open all store pages
-          </button>
         </div>
       </div>
-      {dialog === "steps" && <StepsDialog games={buyable} onClose={() => setDialog(null)} />}
-      {dialog === "confirm" && (
-        <Dialog title={`Open ${buyable.length} browser tabs?`} onClose={() => setDialog(null)}>
+      {confirming && (
+        <Dialog title={`Open ${buyable.length} browser tabs?`} onClose={() => setConfirming(false)}>
           <p className="text-soft">Each game opens on Steam in its own tab, where it can be added to the cart.</p>
-          <button className="btn btn-primary mt-5 w-full" onClick={open}>
+          <button className="btn btn-primary mt-5 w-full" onClick={openAll}>
             Open all store pages
           </button>
         </Dialog>
       )}
     </section>
-  );
-}
-
-/** Opens the games one tap at a time, for browsers that allow a single new tab per tap. */
-function StepsDialog({ games, onClose }: { games: Game[]; onClose: () => void }) {
-  const [opened, setOpened] = useState<ReadonlySet<number>>(new Set());
-  const mark = (appid: number) => setOpened((set) => new Set(set).add(appid));
-  const next = games.find((g) => !opened.has(g.appid));
-  return (
-    <Dialog title="Open each game" onClose={onClose}>
-      <p className="text-soft">
-        {next ? "Add each game to the cart on Steam, then come back here for the next one." : "Every store page has been opened."}
-      </p>
-      <ul className="mt-4 max-h-[45dvh] overflow-y-auto">
-        {games.map((g) => (
-          <li key={g.appid}>
-            <a href={storeUrl(g.appid)} target="_blank" rel="noopener" onClick={() => mark(g.appid)} className="flex min-h-12 items-center justify-between gap-3 border-t border-line py-2">
-              <span className={opened.has(g.appid) ? "text-soft" : "font-semibold"}>{g.name}</span>
-              {opened.has(g.appid) ? (
-                <Check size={18} className="shrink-0 text-good" aria-label="Opened" />
-              ) : (
-                <ExternalLink size={18} className="shrink-0 text-link" aria-hidden />
-              )}
-            </a>
-          </li>
-        ))}
-      </ul>
-      {next ? (
-        <a href={storeUrl(next.appid)} target="_blank" rel="noopener" onClick={() => mark(next.appid)} className="btn btn-primary mt-4 w-full">
-          Open {opened.size ? "the next game" : "the first game"} ({opened.size + 1} of {games.length})
-        </a>
-      ) : (
-        <button className="btn btn-primary mt-4 w-full" onClick={onClose}>
-          Done
-        </button>
-      )}
-    </Dialog>
   );
 }

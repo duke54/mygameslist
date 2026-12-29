@@ -1,0 +1,115 @@
+import { useSyncExternalStore } from "react";
+import type { Game } from "../../shared/types";
+import { begin, type Guide } from "./guide";
+import { isTouchDevice, storeUrl } from "./links";
+
+/**
+ * Steam does not allow its pages inside another site, so the guide works with two windows:
+ * one Steam tab that moves from game to game, and a small panel that floats above it.
+ * Browsers without floating panels show the panel on this site, with Steam in a window beside it.
+ */
+
+const SAVED = "guide";
+/** The name lets a reloaded site find the Steam tab that is already open. */
+const STEAM_TAB = "steam-guide";
+const PANEL = { width: 380, height: 640 };
+/** Width of the panel when it is shown on this site. Matches the class in BuyingGuide.tsx. */
+const DOCKED = 384;
+
+interface State {
+  guide: Guide | null;
+  /** The floating panel, or null while the panel is shown on this site. */
+  panel: Window | null;
+}
+
+let state: State = { guide: read(), panel: null };
+let steam: Window | null = null;
+const listeners = new Set<() => void>();
+
+/** The guide survives a reload and ends with the browser tab. */
+function read(): Guide | null {
+  try {
+    return JSON.parse(sessionStorage.getItem(SAVED) ?? "null") as Guide | null;
+  } catch {
+    return null;
+  }
+}
+
+function change(part: Partial<State>) {
+  state = { ...state, ...part };
+  for (const tell of listeners) tell();
+}
+
+export function useGuide(): State {
+  return useSyncExternalStore(
+    (tell) => {
+      listeners.add(tell);
+      return () => listeners.delete(tell);
+    },
+    () => state,
+  );
+}
+
+export function saveGuide(guide: Guide) {
+  sessionStorage.setItem(SAVED, JSON.stringify(guide));
+  change({ guide });
+}
+
+export function endGuide() {
+  sessionStorage.removeItem(SAVED);
+  state.panel?.close();
+  change({ guide: null, panel: null });
+}
+
+/** Floating panels exist in desktop browsers only, and only on a secure address or localhost. */
+export const canFloat = () => "documentPictureInPicture" in window && !isTouchDevice();
+
+/** Shows the panel in a small window that stays above all others. Must follow a click. */
+export async function floatPanel(): Promise<boolean> {
+  if (!canFloat()) return false;
+  try {
+    const panel = await window.documentPictureInPicture.requestWindow(PANEL);
+    for (const node of document.head.querySelectorAll("link[rel=stylesheet], style")) {
+      panel.document.head.append(panel.document.importNode(node, true));
+    }
+    panel.document.documentElement.lang = "en";
+    panel.document.title = "Buying guide";
+    panel.addEventListener("pagehide", () => state.panel === panel && change({ panel: null }));
+    change({ panel });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Shows an address in the guide's Steam tab. Returns false if the browser blocked it. */
+export function showSteam(url: string): boolean {
+  // Phones cannot bring an existing tab to the front, so each page opens in a new one.
+  if (isTouchDevice()) {
+    const tab = window.open(url, "_blank");
+    if (tab) tab.opener = null;
+    return tab !== null;
+  }
+  if (steam && !steam.closed) {
+    steam.location.href = url;
+    steam.focus();
+    return true;
+  }
+  // The link between the two windows has to stay, because it is what lets the guide change the page.
+  steam = window.open(url, STEAM_TAB, state.panel ? "" : besidePanel());
+  return steam !== null;
+}
+
+/** Places a window to the right of the panel. */
+function besidePanel(): string {
+  const { availWidth, availHeight } = screen;
+  return `popup,left=${window.screenX + DOCKED},top=0,width=${Math.max(600, Math.min(1200, availWidth - DOCKED))},height=${availHeight}`;
+}
+
+/** Starts a purchase. Returns false if the browser blocked Steam's page. */
+export async function startGuide(name: string, games: Game[]): Promise<boolean> {
+  const guide = begin(name, games);
+  if (!state.panel) await floatPanel();
+  saveGuide(guide);
+  return guide.current === null || showSteam(storeUrl(guide.current));
+}

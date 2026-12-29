@@ -1,4 +1,0 @@
-/* Chrome gives extension pages its own small body font, which only a rule outside a layer replaces. */
-body {
-  font: 500 16px/1.5 var(--font-body);
-}

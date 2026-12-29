@@ -16,7 +16,7 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Watches a group and reports when its total falls to an amount, enough of its games are on sale, a game reaches its lowest price since a chosen date, or a sale is about to end. Reports appear on the Alerts page and, where turned on, as notifications.
 - Plans a purchase: for a given budget, picks the best set of games by wishlist rank, reviews, savings or number of games.
 - Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
-- Leads through a group on Steam, one store page at a time, with an optional browser extension.
+- Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
 ## Run it on a computer
@@ -68,22 +68,17 @@ The computer can use the site at the same time at <http://localhost:5173>, with 
 
 This command shows a finished copy of the site. After changing the code, run it again.
 
-## Buying guide (browser extension)
+## Buying a group
 
-The extension adds a "Buy with the guide" button to each group. It opens the first store page and a panel beside it, which shows the expected price, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the next page opens in the same tab. The last step opens the Steam cart.
+"Start buying" on a group page opens the first game on Steam and a small panel that stays above it. The panel shows the current game, its expected price, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
 
-The extension never reads, changes or clicks anything on Steam's pages, and has no access to them. The Steam Subscriber Agreement forbids automation, so filling the cart automatically could put a buyer's account at risk.
+Steam does not allow its pages inside another site, so Steam always has its own tab. The site cannot see that tab or press anything in it: progress follows the answers given in the panel, and the cart is the final check.
 
-To install it in Chrome, Edge or Brave on a computer:
-
-1. `npm run extension`
-2. Open `chrome://extensions` and turn on Developer mode.
-3. Choose "Load unpacked" and select the `dist/extension` folder.
-4. Reload the site at http://localhost:5173.
-
-After an update, run `npm run extension` again and press the reload button on the extension's card. The addresses where the extension works are listed under `matches` in `src/extension/public/manifest.json`. Add the site's own address there once it is published.
-
-Phones keep the list that opens one store page for each tap. Firefox is not supported yet.
+| Browser | What appears |
+| --- | --- |
+| Chrome, Edge, Brave and recent Firefox on a computer | A floating panel. It needs `https` or `localhost`. |
+| Other browsers on a computer | The panel on the left of this site, with Steam in a window beside it |
+| Phones and tablets | The panel on this site. Each game opens in a new tab. |
 
 ## Change the look
 
@@ -99,8 +94,7 @@ Phones keep the list that opens one store page for each tap. Firefox is not supp
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
 | `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, sale alerts |
-| `src/extension` | The buying guide, a browser extension |
-| `src/shared` | Types and limits used by all of them |
+| `src/shared` | Types and limits used by both |
 | `migrations` | Database structure (Cloudflare D1) |
 | `test` | Tests, run with `npm test` |
 

@@ -27,7 +27,7 @@ export function Privacy() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        layout and price date on the device.
+        layout and price date on the device, and a purchase in progress until the tab is closed.
       </p>
 
       <h2>Sharing</h2>
@@ -50,12 +50,6 @@ export function Privacy() {
       <p className="mt-3">
         A notification travels through the delivery service of the browser's maker, such as Google, Apple, Mozilla or
         Microsoft. Its content is encrypted, so only the receiving device can read it.
-      </p>
-
-      <h2>Buying guide extension</h2>
-      <p>
-        The optional browser extension receives a group's name, games and prices when the guide is started. They stay in
-        the browser and are erased when it closes. The extension cannot read Steam's pages, the cart or the Steam account.
       </p>
 
       <h2>Deleting information</h2>

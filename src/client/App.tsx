@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Me } from "../shared/types";
+import { BuyingGuide } from "./components/BuyingGuide";
 import { Footer, Header } from "./components/Header";
 import { Notice } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
@@ -34,6 +35,7 @@ export function App() {
       ) : (
         <Member path={path} say={say} />
       )}
+      <BuyingGuide />
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
         {message.text && (
           <p className="rounded-control border border-link bg-raised px-4 py-3 font-semibold shadow-lg">{message.text}</p>
