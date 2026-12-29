@@ -8,7 +8,7 @@ import { whereAre, type FolderId } from "../lib/folders";
 import { arrange, filterEntries, filterReplies, isSetAside, sortEntries, SORTS, total, type Entry, type SortKey } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { useView } from "../lib/view";
-import { Collection, DROP_COLLECTION } from "./Collection";
+import { Collection, DROP_COLLECTION, DROP_LIST } from "./Collection";
 import { DisplaySwitch } from "./DisplaySwitch";
 import { GameList } from "./GameList";
 import { DROP_NEW, DROP_WISHLIST } from "./GroupRail";
@@ -44,8 +44,8 @@ interface Pick {
 }
 
 /** The contents of the wishlist, a group or the recommended games: filters, sections, selection and dragging. */
-export function Folder({ library, path, current, listed, sortFirst = "discount", since, onSince, say, empty }: Props) {
-  const { folders, tagNames, money, actions, friends, groups, collection } = library;
+export function Folder({ library, path, current, listed: contents, sortFirst = "discount", since, onSince, say, empty }: Props) {
+  const { folders, tagNames, money, actions, friends, groups, collection, held } = library;
   const recommended = current === "recommended";
   const group = groups.find((g) => g.id === current);
   const saved = useView(path, sortFirst);
@@ -60,6 +60,10 @@ export function Folder({ library, path, current, listed, sortFirst = "discount",
   const [dialog, setDialog] = useState<Pick | null>(null);
   const [display, setDisplay] = useDisplay();
   const area = useArea();
+
+  // Games in the collection are out of the way until they are taken out of it. Their folder does not change.
+  const listed = useMemo(() => contents.filter((e) => !held.has(e.appid)), [contents, held]);
+  const away = contents.length - listed.length;
 
   const { reply } = view.filters;
   const answered = useMemo(() => (recommended ? filterReplies(listed, reply) : listed), [listed, recommended, reply]);
@@ -127,14 +131,15 @@ export function Folder({ library, path, current, listed, sortFirst = "discount",
   );
   const remove = useCallback((appid: number) => void move([appid], null), [move]);
 
-  const held = useMemo(() => new Set(collection), [collection]);
   const letGo = (appids: number[]) => actions.setCollection(collection.filter((id) => !appids.includes(id)));
 
   const { drag, ghost, box } = useDrag(area, {
     selected,
     onSelect: setMarked,
     canDrop: (appids, key) => {
-      if (key === DROP_COLLECTION) return appids.some((id) => !held.has(id));
+      const fromCollection = appids.every((id) => held.has(id));
+      if (key === DROP_COLLECTION) return !fromCollection;
+      if (fromCollection || key === DROP_LIST) return fromCollection;
       const to = key === DROP_WISHLIST ? null : key;
       return key === DROP_NEW || appids.some((id) => (folders.get(id) ?? null) !== to);
     },
@@ -142,8 +147,14 @@ export function Folder({ library, path, current, listed, sortFirst = "discount",
       if (key === DROP_COLLECTION) {
         actions.setCollection([...collection, ...appids]);
         setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
-      } else if (key === DROP_NEW) setDialog({ kind: "create", appids, held: fromCollection });
-      else void move(appids, key === DROP_WISHLIST ? null : key).then((moved) => moved && fromCollection && letGo(appids));
+      } else if (key === DROP_LIST) letGo(appids);
+      else if (key === DROP_NEW) setDialog({ kind: "create", appids, held: fromCollection });
+      else {
+        const to = key === DROP_WISHLIST ? null : key;
+        // Dropped on the folder that it belongs to, a held game only goes back.
+        if (fromCollection && appids.every((id) => (folders.get(id) ?? null) === to)) letGo(appids);
+        else void move(appids, to).then((moved) => moved && fromCollection && letGo(appids));
+      }
     },
   });
 
@@ -177,66 +188,73 @@ export function Folder({ library, path, current, listed, sortFirst = "discount",
         </div>
       </div>
       <Collection library={library} say={say} onRecommend={recommend} onSave={(appids) => setDialog({ kind: "create", appids, held: true })} />
-      <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-3">
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-3">
-          <input
-            type="checkbox"
-            className="size-5 accent-primary"
-            checked={allShown}
-            disabled={shown.length === 0}
-            onChange={(e) => setMarked(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())}
-          />
-          Select all shown
-        </label>
-        <p role="status" className="text-soft">
-          {library.loading
-            ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
-            : `${plural(shown.length, "game")}, ${money(total(shown).final)}`}
-        </p>
-      </div>
-
-      {setAside > 0 && (
-        <p className="mt-1 flex flex-wrap items-center gap-x-2 pl-3 text-sm text-soft">
-          {plural(setAside, "game")} already owned or not wanted {setAside === 1 ? "is" : "are"} hidden.
-          <button className="min-h-11 font-semibold text-link underline" onClick={() => state.filter({ reply: "all" })}>
-            Show all answers
-          </button>
-        </p>
-      )}
-
-      {listed.length > 0 && shown.length === 0 && !library.loading && (
-        <div className="panel mt-3 p-8 text-center">
-          <p className="text-lg font-semibold">No games match these filters</p>
-          <button className="btn mt-4" onClick={state.clear}>
-            Clear all filters
-          </button>
-        </div>
-      )}
-      {listed.length === 0 && !library.loading && empty && <div className="panel mt-3 p-8 text-center">{empty}</div>}
-      {sections.map((section, s) => (
-        <div key={section.key}>
-          {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
-          <div className="mt-3">
-            <GameList
-              entries={section.entries}
-              display={display}
-              tagNames={tagNames}
-              money={money}
-              since={startOfDay(since)}
-              selected={selected}
-              held={held}
-              onSelect={select}
-              onRemove={group && remove}
-              onRemoveLabel={removeLabel}
-              onRecommend={recommend}
-              onReply={answer}
-              sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
-              ad={s === 0}
-              reviews
+      <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh] rounded-card">
+        <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-3">
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-3">
+            <input
+              type="checkbox"
+              className="size-5 accent-primary"
+              checked={allShown}
+              disabled={shown.length === 0}
+              onChange={(e) => setMarked(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())}
             />
-          </div>
+            Select all shown
+          </label>
+          <p role="status" className="text-soft">
+            {library.loading
+              ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
+              : `${plural(shown.length, "game")}, ${money(total(shown).final)}${away ? ` (${away} more in the Collection)` : ""}`}
+          </p>
         </div>
-      ))}
+
+        {setAside > 0 && (
+          <p className="mt-1 flex flex-wrap items-center gap-x-2 pl-3 text-sm text-soft">
+            {plural(setAside, "game")} already owned or not wanted {setAside === 1 ? "is" : "are"} hidden.
+            <button className="min-h-11 font-semibold text-link underline" onClick={() => state.filter({ reply: "all" })}>
+              Show all answers
+            </button>
+          </p>
+        )}
+
+        {listed.length > 0 && shown.length === 0 && !library.loading && (
+          <div className="panel mt-3 p-8 text-center">
+            <p className="text-lg font-semibold">No games match these filters</p>
+            <button className="btn mt-4" onClick={state.clear}>
+              Clear all filters
+            </button>
+          </div>
+        )}
+        {contents.length > 0 && listed.length === 0 && !library.loading && (
+          <div className="panel mt-3 p-8 text-center">
+            <p className="text-lg font-semibold">Every game of this list is in the Collection</p>
+            <p className="mt-2 text-soft">Games return here when they are taken out of it.</p>
+          </div>
+        )}
+        {contents.length === 0 && !library.loading && empty && <div className="panel mt-3 p-8 text-center">{empty}</div>}
+        {sections.map((section, s) => (
+          <div key={section.key}>
+            {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
+            <div className="mt-3">
+              <GameList
+                entries={section.entries}
+                display={display}
+                tagNames={tagNames}
+                money={money}
+                since={startOfDay(since)}
+                selected={selected}
+                onSelect={select}
+                onRemove={group && remove}
+                onRemoveLabel={removeLabel}
+                onRecommend={recommend}
+                onReply={answer}
+                sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
+                ad={s === 0}
+                reviews
+              />
+            </div>
+          </div>
+        ))}
+      </div>
 
       {chosen.length > 0 && (
         <SelectionBar
@@ -269,7 +287,7 @@ export function Folder({ library, path, current, listed, sortFirst = "discount",
             dialog.kind === "move"
               ? [
                   ...(group ? [{ key: DROP_WISHLIST, name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
-                  ...groups.filter((g) => g !== group).map((g) => ({ key: g.id, name: g.name, note: plural(g.appids.length, "game") })),
+                  ...groups.filter((g) => g !== group).map((g) => ({ key: g.id, name: g.name, note: plural(g.appids.filter((id) => !held.has(id)).length, "game") })),
                 ]
               : []
           }
@@ -325,7 +343,7 @@ function DropTray({ library, current }: { library: Library; current: string | nu
     <div data-tray data-scroll className="fixed inset-x-0 bottom-0 z-40 max-h-[45dvh] overflow-y-auto border-t border-link bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
       <p className="mb-2 text-sm text-soft">Drop here</p>
       <div className="flex flex-wrap gap-2">
-        <div data-drop={DROP_COLLECTION} data-name="the collection" className={place}>
+        <div data-drop={DROP_COLLECTION} data-says="Add to the Collection" className={place}>
           <Inbox size={18} className="shrink-0 text-soft" aria-hidden />
           Collection
         </div>
@@ -369,7 +387,7 @@ function Ghost({ ref, drag, library }: { ref: React.Ref<HTMLDivElement>; drag: D
           {count > 1 && <span className="absolute -right-3 -top-3 z-10 min-w-8 rounded-full bg-deal px-2 py-0.5 text-center font-bold text-on-deal">{count}</span>}
         </div>
         <p className={`mt-4 w-max max-w-[240px] truncate rounded-control border px-2.5 py-1 text-sm font-semibold ${drag.over ? "border-link bg-primary text-on-primary" : "border-line bg-raised text-soft"}`}>
-          {drag.over ? (drag.over === "the collection" ? "Add to the collection" : `Move to ${drag.over}`) : count > 1 ? plural(count, "game") : (games[0]?.name ?? "1 game")}
+          {drag.over ?? (count > 1 ? plural(count, "game") : (games[0]?.name ?? "1 game"))}
         </p>
       </div>
     </div>

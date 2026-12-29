@@ -8,10 +8,12 @@ import { GameDialog } from "./GameDialog";
 import { Art, plural, type Say } from "./ui";
 
 export const DROP_COLLECTION = "collection";
+/** The list below, where a held game can be put back. */
+export const DROP_LIST = "list";
 
 /**
- * A holding place at the top of every list, like the desk beside a filing cabinet. Games in it stay in
- * their folder, so nothing is lost when it is cleared. It keeps its place while the list scrolls below it.
+ * A holding place at the top of every list, like the desk beside a filing cabinet. Games in it
+ * are hidden from the lists, but still belong to their folder and return there when they are taken out. It keeps its place while the list scrolls below it.
  */
 export function Collection({ library, onSave, onRecommend, say }: { library: Library; onSave: (appids: number[]) => void; onRecommend: (appid: number) => void; say: Say }) {
   const { collection, entries, money, actions, tagNames } = library;
@@ -29,7 +31,7 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
 
   return (
     <div data-top data-still className={`z-10 mt-4 bg-page py-2 lg:sticky lg:top-16 ${empty ? "" : "max-lg:sticky max-lg:top-16"}`}>
-      <section aria-label="Collection" data-drop={DROP_COLLECTION} data-name="the collection" className="rounded-card border-2 border-dashed border-line bg-panel/60 px-3 py-1.5">
+      <section aria-label="Collection" data-drop={DROP_COLLECTION} data-says="Add to the Collection" className="rounded-card border-2 border-dashed border-line bg-panel/60 px-3 py-1.5">
         {empty ? (
           <p className="flex min-h-11 items-center gap-3 text-soft">
             <Inbox size={20} className="shrink-0" aria-hidden />
@@ -69,7 +71,7 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
                   title="Clear the collection"
                   onClick={() => {
                     actions.setCollection([]);
-                    say("Collection cleared.", { label: "Undo", run: () => actions.setCollection(collection) });
+                    say("Collection cleared. The games are back in their lists.", { label: "Undo", run: () => actions.setCollection(collection) });
                   }}
                 >
                   <X size={16} aria-hidden />
@@ -91,8 +93,8 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
                     <button
                       data-remove
                       className="absolute right-0 top-0 flex size-6 items-center justify-center rounded-bl-control bg-page/85 text-soft hover:text-ink touch:size-9"
-                      aria-label={`Take ${g.name} out of the collection`}
-                      title="Take out"
+                      aria-label={`Put ${g.name} back in its list`}
+                      title="Put back"
                       onClick={() => actions.setCollection(collection.filter((id) => id !== g.appid))}
                     >
                       <X size={14} aria-hidden />

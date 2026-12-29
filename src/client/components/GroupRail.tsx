@@ -49,7 +49,8 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           </span>
         </Link>
         {library.groups.map((g) => {
-          const sum = total(g.appids.flatMap((id) => library.entries.get(id) ?? []));
+          const shown = g.appids.filter((id) => !library.held.has(id));
+          const sum = total(shown.flatMap((id) => library.entries.get(id) ?? []));
           return (
             <div key={g.id} className="contents max-lg:[&>a]:order-2">
               <Link to={`/groups/${g.id}`} {...page(current === g.id)} data-drop={g.id} data-name={g.name} data-sort={g.id} onKeyDown={(e) => shift(e, g.id)}>
@@ -61,7 +62,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
                     {g.alert && <BellRing size={14} className="shrink-0 text-good" aria-label="Alert set" />}
                   </span>
                   <span className="block text-sm text-soft">
-                    {plural(g.appids.length, "game")}, {library.money(sum.final)}
+                    {plural(shown.length, "game")}, {library.money(sum.final)}
                   </span>
                 </span>
               </Link>

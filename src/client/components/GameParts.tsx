@@ -14,8 +14,6 @@ export interface ItemProps {
   /** Unix seconds of the chosen start date, or null when none is set. */
   since: number | null;
   selected: boolean;
-  /** True while the collection holds the game. */
-  held: boolean;
   onSelect?: (appid: number, selected: boolean) => void;
   onRemoveLabel?: (label: string, appid: number) => void;
   onRemove?: (appid: number) => void;
@@ -29,7 +27,7 @@ export interface ItemProps {
   onDetails: (appid: number) => void;
 }
 
-export function SelectBox({ entry, selected, held, onSelect, className = "" }: Pick<ItemProps, "entry" | "selected" | "held" | "onSelect"> & { className?: string }) {
+export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<ItemProps, "entry" | "selected" | "onSelect"> & { className?: string }) {
   if (!onSelect) return null;
   return (
     <label className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center ${className}`}>
@@ -37,7 +35,7 @@ export function SelectBox({ entry, selected, held, onSelect, className = "" }: P
         type="checkbox"
         checked={selected}
         onChange={(e) => onSelect(entry.appid, e.target.checked)}
-        aria-label={`Select ${entry.name}${held ? ", in the collection" : ""}`}
+        aria-label={`Select ${entry.name}`}
         className="size-5 accent-primary"
       />
     </label>

@@ -34,7 +34,7 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
   const { entry, compact, selected, onSelect } = props;
   if (compact) {
     return (
-      <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel flex items-center gap-3 py-1 pr-2 transition-colors [--item:54px] ${onSelect ? "" : "pl-2"} ${chosen(selected)}`}>
+      <li data-game={entry.appid} className={`item panel flex items-center gap-3 py-1 pr-2 transition-colors [--item:54px] ${onSelect ? "" : "pl-2"} ${chosen(selected)}`}>
         <div className="flex shrink-0 items-center">
           <SelectBox {...props} />
           <div className="relative">
@@ -67,7 +67,7 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
     );
   }
   return (
-    <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] sm:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
+    <li data-game={entry.appid} className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] sm:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
       <div className="flex items-center gap-3 self-start sm:self-center">
         <SelectBox {...props} className="-m-2" />
         <Art src={entry.header} name={entry.name} className={`${HEADER} w-[116px] rounded-control sm:w-[196px] lg:max-xl:w-[140px]`} />
@@ -94,7 +94,7 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
 export const CardItem = memo(function CardItem(props: ItemProps) {
   const { entry, compact, selected } = props;
   return (
-    <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel relative flex flex-col overflow-hidden transition-colors ${compact ? "[--item:150px]" : "[--item:300px]"} ${chosen(selected)}`}>
+    <li data-game={entry.appid} className={`item panel relative flex flex-col overflow-hidden transition-colors ${compact ? "[--item:150px]" : "[--item:300px]"} ${chosen(selected)}`}>
       <ItemArt {...props} src={entry.header} className={HEADER} />
       <SelectBox {...props} className={CORNER} />
       {compact ? (
@@ -130,7 +130,7 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
 export const TileItem = memo(function TileItem(props: ItemProps) {
   const { entry, compact, selected } = props;
   return (
-    <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel relative overflow-hidden transition-colors ${compact ? "[--item:180px]" : "[--item:330px]"} ${chosen(selected)}`}>
+    <li data-game={entry.appid} className={`item panel relative overflow-hidden transition-colors ${compact ? "[--item:180px]" : "[--item:330px]"} ${chosen(selected)}`}>
       <ItemArt {...props} src={entry.capsule} className="aspect-[2/3]" />
       <SelectBox {...props} className={CORNER} />
       {compact ? (
@@ -164,7 +164,7 @@ export const TileItem = memo(function TileItem(props: ItemProps) {
 export const ChipItem = memo(function ChipItem(props: ItemProps) {
   const { entry, compact, selected, onSelect } = props;
   return (
-    <li data-game={entry.appid} data-kept={props.held || undefined} className={`flex max-w-full items-center rounded-full border border-line bg-panel pr-3 text-sm transition-colors ${onSelect ? "" : "pl-3"} ${chosen(selected)}`}>
+    <li data-game={entry.appid} className={`flex max-w-full items-center rounded-full border border-line bg-panel pr-3 text-sm transition-colors ${onSelect ? "" : "pl-3"} ${chosen(selected)}`}>
       <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />
       {!compact && <Art src={entry.header} name="" className={`mr-2.5 ${HEADER} w-16 shrink-0 rounded-control`} />}
       <DetailsName {...props} className={compact ? "min-h-9 touch:min-h-11" : "min-h-11"} />
@@ -181,7 +181,7 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
   const { entry, compact, selected, onSelect, since } = props;
   const cell = compact ? "px-2 py-0.5" : "px-2 py-2";
   return (
-    <tr data-game={entry.appid} data-kept={props.held || undefined} className={`border-t border-line ${selected ? "bg-raised" : "hover:bg-raised/50"}`}>
+    <tr data-game={entry.appid} className={`border-t border-line ${selected ? "bg-raised" : "hover:bg-raised/50"}`}>
       {onSelect && (
         <td className="w-11">
           <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />

@@ -101,20 +101,13 @@
   [data-game]:has(input) {
     cursor: pointer;
   }
-  [data-kept] {
-    border-style: dashed;
-    border-color: var(--color-good);
-  }
-  tr[data-kept] {
-    box-shadow: inset 3px 0 var(--color-good);
-  }
   .dragging * {
     cursor: grabbing !important;
   }
   [data-dragged] {
     opacity: 0.4;
   }
-  .dragging:not(.sorting) [data-drop] {
+  .dragging:not(.sorting) [data-drop]:not([data-drop="list"]) {
     outline: 2px dashed var(--color-line);
     outline-offset: -2px;
   }
@@ -122,6 +115,10 @@
     outline: 2px solid var(--color-link);
     background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;
     color: var(--color-ink) !important;
+  }
+  /* The whole list is too large for the strong colour. */
+  .dragging:not(.sorting) [data-drop="list"][data-over] {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-page)) !important;
   }
   /* The place where a dragged group would go: a line above or below, or beside it in the sideways list. */
   [data-insert="before"] {

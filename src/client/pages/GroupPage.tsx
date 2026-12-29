@@ -27,7 +27,7 @@ export function GroupPage({ library, group, since, onSince, say }: Props) {
 
   return (
     <>
-      <GroupSummary boxed name={group.name} games={games} money={money} say={say}>
+      <GroupSummary boxed name={group.name} games={games.filter((e) => !library.held.has(e.appid))} money={money} say={say}>
         {group.alert && (
           <p className="mt-2 flex max-w-[60ch] items-start gap-2">
             <BellRing size={18} className="mt-0.5 shrink-0 text-good" aria-hidden />

@@ -14,11 +14,11 @@ interface Props {
 
 /** The wishlist: the folder of every game that is not in a group. It cannot be renamed or deleted. */
 export function WishlistPage({ library, since, onSince, say }: Props) {
-  const { entries, folders, money } = library;
+  const { entries, folders, held, money } = library;
   const listed = useMemo(() => [...entries.values()].filter((e) => e.wishlist && !folders.has(e.appid)), [entries, folders]);
   return (
     <>
-      <DealBanner entries={listed} money={money} />
+      <DealBanner entries={listed.filter((e) => !held.has(e.appid))} money={money} />
       <Folder
         library={library}
         path="/"

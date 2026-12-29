@@ -109,7 +109,8 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
   const entries = useMemo(() => toEntries(games, wishlist, labels, since, recs), [games, wishlist, labels, since, recs]);
   const folders = useMemo(() => groupOfGames(groups), [groups]);
-  const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid)).length, [wishlist, folders]);
+  const held = useMemo(() => new Set(collection), [collection]);
+  const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid) && !held.has(i.appid)).length, [wishlist, folders, held]);
   const latestGroups = useRef(groups);
   useEffect(() => {
     latestGroups.current = groups;
@@ -264,10 +265,11 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     entries,
     /** The group of each game that is in one. */
     folders,
-    /** How many games the wishlist folder holds. */
+    /** How many games the wishlist folder shows. */
     onWishlist,
-    /** Games held for a moment. They stay in their folders. */
+    /** Games held for a moment. Lists show them as moved away, although they still belong to their folders. */
     collection,
+    held,
     loading: status === "ready" && !settled,
     expected,
     tagNames,

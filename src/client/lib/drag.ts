@@ -9,7 +9,7 @@ import { followDrags, type Handlers, type Motion } from "./pointer";
  *   data-held="<appid>"   a game in the collection. It can be dragged.
  *   data-loose            a list whose games touch each other. There, only the artwork and the name of a game
  *                         that is not selected drag it, and its blank parts start a selection box.
- *   data-drop="<key>"     a place that accepts games, named by data-name.
+ *   data-drop="<key>"     a place that accepts games. data-name is its name, data-says replaces "Move to" and the name.
  *   data-scroll           an area with its own scroll bar that follows the pointer during a drag.
  *   data-top              a part that stays at the top of the window while the list scrolls below it.
  *   data-still            a part that leaves the pointer alone, such as buttons and filters.
@@ -25,7 +25,7 @@ interface Options {
 
 export interface Drag {
   appids: number[];
-  /** Name of the place under the pointer that would accept the games. */
+  /** What letting go would do, or null where nothing would happen. */
   over: string | null;
   touch: boolean;
 }
@@ -53,7 +53,7 @@ function scroll(m: Motion, under: Element | null, area: Element, box: boolean) {
       inner.scrollBy(pull(m.x, edge.left, edge.right), pull(m.y, edge.top, edge.bottom));
     }
     // The list stays where it is while the pointer is over a folder or the collection.
-    if (inner || under?.closest("nav, [data-drop]")) return;
+    if (inner || under?.closest('nav, [data-drop]:not([data-drop="list"])')) return;
   }
   const top = area.querySelector("[data-top]")?.getBoundingClientRect();
   window.scrollBy(0, pull(m.y, top && top.top <= HEADER + 1 ? top.bottom : HEADER, innerHeight));
@@ -115,7 +115,7 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
             target?.removeAttribute("data-over");
             next?.setAttribute("data-over", "");
             target = next;
-            setDrag({ appids, touch: m.touch, over: next ? (next.dataset.name ?? "") : null });
+            setDrag({ appids, touch: m.touch, over: next ? (next.dataset.says ?? `Move to ${next.dataset.name}`) : null });
           }
           if (ghost.current) ghost.current.style.transform = `translate(${m.x}px, ${m.y}px)`;
         },

@@ -12,8 +12,6 @@ interface Props extends Pick<ItemProps, "tagNames" | "money" | "since" | "onSele
   entries: Entry[];
   display: Display;
   selected?: ReadonlySet<number>;
-  /** Games in the collection, which are marked. */
-  held?: ReadonlySet<number>;
   /** Adds an advertisement space among the games. */
   ad?: boolean;
   /** Shows written reviews on this site. Needs a signed-in visitor. */
@@ -47,7 +45,7 @@ const BOXES: Record<Exclude<Layout, "grid">, [string, string]> = {
 /** Games shown before the advertisement space: [full, compact]. */
 const BEFORE_AD: Record<Layout, [number, number]> = { rows: [8, 14], cards: [8, 12], tiles: [12, 24], grid: [12, 20], chips: [30, 40] };
 
-export function GameList({ entries, display, selected, held, ad = false, reviews = false, sorting, ...shared }: Props) {
+export function GameList({ entries, display, selected, ad = false, reviews = false, sorting, ...shared }: Props) {
   const [open, setOpen] = useState<{ appid: number; reviews: boolean } | null>(null);
   const [showDetails] = useState(() => (appid: number) => setOpen({ appid, reviews: false }));
   const [showReviews] = useState(() => (appid: number) => setOpen({ appid, reviews: true }));
@@ -58,7 +56,7 @@ export function GameList({ entries, display, selected, held, ad = false, reviews
   const onReviews = reviews ? showReviews : undefined;
 
   const items: ReactNode[] = entries.map((entry) => (
-    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} held={held?.has(entry.appid) ?? false} onReviews={onReviews} onDetails={showDetails} />
+    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onDetails={showDetails} />
   ));
   if (ad && items.length > 0) {
     const space = <AdSpace place="inline" />;
