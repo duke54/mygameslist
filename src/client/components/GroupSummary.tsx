@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from "react";
-import { ExternalLink, ShoppingCart } from "lucide-react";
+import { ExternalLink, PanelRight, ShoppingCart } from "lucide-react";
 import type { Game } from "../../shared/types";
+import { hasExtension, startExtension } from "../lib/extension";
 import { total } from "../lib/games";
 import { startGuide } from "../lib/guideWindows";
 import { isTouchDevice, openStorePages } from "../lib/links";
@@ -23,6 +24,9 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
   const sum = total(games);
   const saved = sum.regular - sum.final;
   const buyable = games.filter((g) => g.price || g.isFree);
+  const useExtension = async () => {
+    if (!(await startExtension(name, buyable))) say("The extension did not answer. Reload this page and try again.");
+  };
   const openAll = () => {
     setConfirming(false);
     const blocked = openStorePages(buyable.map((g) => g.appid));
@@ -64,6 +68,12 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
             <ShoppingCart size={20} aria-hidden />
             Start buying
           </button>
+          {hasExtension() && (
+            <button className="btn min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={() => void useExtension()}>
+              <PanelRight size={20} aria-hidden />
+              Buy with the extension
+            </button>
+          )}
           {/* Phones and tablets allow one new tab for each tap. */}
           {!isTouchDevice() && buyable.length > 1 && (
             <button className="btn min-h-13 px-6 text-lg max-sm:w-full" onClick={() => (buyable.length > MANY_TABS ? setConfirming(true) : openAll())}>

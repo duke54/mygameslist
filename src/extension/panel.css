@@ -1,0 +1,9 @@
+@import "../client/styles.css";
+
+/* The panel's contents are shared with the site, outside this folder. */
+@source "../client/components/GuidePanel.tsx";
+
+/* Chrome gives extension pages its own small body font, which only a rule outside a layer replaces. */
+body {
+  font: 500 16px/1.5 var(--font-body);
+}

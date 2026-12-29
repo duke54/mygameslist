@@ -1,6 +1,6 @@
 import { useSyncExternalStore } from "react";
 import type { Game } from "../../shared/types";
-import { begin, type Guide } from "./guide";
+import { begin, toRequest, type Guide } from "./guide";
 import { isTouchDevice } from "./links";
 
 /**
@@ -120,6 +120,6 @@ function besidePanel(): string {
  */
 export async function startGuide(name: string, games: Game[]) {
   steam = null;
-  saveGuide(begin(name, games));
+  saveGuide(begin(toRequest(name, games)));
   if (!state.panel) await floatPanel();
 }

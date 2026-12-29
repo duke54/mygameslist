@@ -1,20 +1,10 @@
+import type { GuideGame, GuideRequest } from "../../shared/guide";
 import type { Game } from "../../shared/types";
-
-export interface GuideGame {
-  appid: number;
-  name: string;
-  /** In cents, or null for a free game. */
-  final: number | null;
-  /** The price as Steam writes it, such as "34,99€". */
-  text: string;
-}
 
 export type Answer = "added" | "skipped";
 
 /** One purchase in progress: a group's games, visited on Steam one at a time. */
-export interface Guide {
-  name: string;
-  games: GuideGame[];
+export interface Guide extends GuideRequest {
   answers: Record<number, Answer>;
   /** The game whose store page is open, or null once every game has an answer. */
   current: number | null;
@@ -22,14 +12,13 @@ export interface Guide {
   started: boolean;
 }
 
-export function begin(name: string, games: Game[]): Guide {
-  return {
-    name,
-    games: games.map((g) => ({ appid: g.appid, name: g.name, final: g.price?.final ?? null, text: g.price?.text ?? "Free" })),
-    answers: {},
-    current: games[0]?.appid ?? null,
-    started: false,
-  };
+export const toRequest = (name: string, games: Game[]): GuideRequest => ({
+  name,
+  games: games.map((g): GuideGame => ({ appid: g.appid, name: g.name, final: g.price?.final ?? null, text: g.price?.text ?? "Free" })),
+});
+
+export function begin(request: GuideRequest): Guide {
+  return { ...request, answers: {}, current: request.games[0]?.appid ?? null, started: false };
 }
 
 /** Records an answer for the current game and moves to the next one without an answer. */

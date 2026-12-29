@@ -80,6 +80,17 @@ Steam does not allow its pages inside another site, so Steam always has its own 
 | Other browsers on a computer | The panel on the left of this site, with Steam in a window beside it |
 | Phones and tablets | The panel on this site. Each game opens in a new tab. |
 
+### Browser extension (optional)
+
+The same guide also exists as an extension for Chrome, Edge and Brave on a computer, where it opens in the browser's side panel. "Buy with the extension" appears on group pages once it is installed. The extension has no access to Steam's pages, and works on `http://localhost:5173` only.
+
+1. `npm run extension`
+2. Open `chrome://extensions` (`brave://extensions` in Brave) and turn on Developer mode.
+3. Choose "Load unpacked" and select the `dist/extension` folder.
+4. Reload the site.
+
+After an update, run `npm run extension` again, press the reload button on the extension's card, then reload the site. The addresses where the extension works are listed under `matches` in `src/extension/public/manifest.json`. Add the site's own address there once it is published.
+
 ## Change the look
 
 | To change | Edit |
@@ -94,7 +105,8 @@ Steam does not allow its pages inside another site, so Steam always has its own 
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
 | `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, sale alerts |
-| `src/shared` | Types and limits used by both |
+| `src/extension` | The optional browser extension |
+| `src/shared` | Types and limits used by all of them |
 | `migrations` | Database structure (Cloudflare D1) |
 | `test` | Tests, run with `npm test` |
 
