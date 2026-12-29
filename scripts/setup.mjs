@@ -3,7 +3,8 @@
 //   node scripts/setup.mjs --remote   the live database on Cloudflare
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { newPushKeys } from "./push-keys.mjs";
 
 const remote = process.argv.includes("--remote");
 const PLACEHOLDER = "00000000-0000-4000-8000-000000000000";
@@ -26,6 +27,11 @@ if (!remote && !existsSync(".dev.vars")) {
     ].join("\n"),
   );
   console.log("Created .dev.vars with a new session secret.");
+}
+
+if (!remote && !/^PUSH_KEYS=/m.test(readFileSync(".dev.vars", "utf8"))) {
+  appendFileSync(".dev.vars", `\n# Signs notifications. Changing it means turning them on again on every device.\nPUSH_KEYS="${newPushKeys()}"\n`);
+  console.log("Added keys for notifications to .dev.vars.");
 }
 
 // CI=1 answers the confirmation question, which would otherwise wait for a key press.

@@ -1,8 +1,10 @@
+import type { Server as HttpServer } from "node:http";
 import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { isPrivateTool } from "./scripts/local-only";
+import { runHourly } from "./scripts/local-schedule";
 
 /**
  * Cloudflare's local tools under /cdn-cgi/ can read and change the local database without a sign-in.
@@ -22,6 +24,15 @@ function keepToolsLocal(): Plugin {
   };
 }
 
+/** Checks alerts and prices every hour while the site runs on a computer. */
+function hourlyJob(): Plugin {
+  return {
+    name: "hourly-job",
+    configureServer: (server) => runHourly(server.httpServer as HttpServer | null),
+    configurePreviewServer: (server) => runHourly(server.httpServer as HttpServer),
+  };
+}
+
 export default defineConfig({
-  plugins: [keepToolsLocal(), react(), tailwindcss(), cloudflare()],
+  plugins: [keepToolsLocal(), hourlyJob(), react(), tailwindcss(), cloudflare()],
 });

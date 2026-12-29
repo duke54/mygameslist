@@ -1,4 +1,4 @@
-import { FolderHeart, Gift, History, LogIn, Tags } from "lucide-react";
+import { BellRing, FolderHeart, Gift, History, LogIn, Tags, Wallet } from "lucide-react";
 import { Footer, Logo } from "../components/Header";
 import { AdSpace } from "../components/ui";
 import { Covers } from "../components/Covers";
@@ -20,6 +20,16 @@ const FEATURES = [
     icon: History,
     title: "Know when a price is good",
     text: "Choose a date and compare each price with the lowest one recorded since then.",
+  },
+  {
+    icon: BellRing,
+    title: "Alerts for a whole group",
+    text: "Get one message when a group is worth buying, such as when its total falls below an amount.",
+  },
+  {
+    icon: Wallet,
+    title: "Plan a budget",
+    text: "Enter an amount to see the best set of wishlist games it can buy today.",
   },
   {
     icon: Gift,
@@ -69,7 +79,7 @@ export function SignIn({ invite }: { /** The code of the invitation link that wa
             </div>
           </div>
         </section>
-        <section className="page grid gap-8 py-14 sm:grid-cols-2 xl:grid-cols-4">
+        <section className="page grid gap-8 py-14 sm:grid-cols-2 xl:grid-cols-3">
           {FEATURES.map(({ icon: Icon, title, text }) => (
             <div key={title}>
               <Icon size={30} className="text-link" aria-hidden />

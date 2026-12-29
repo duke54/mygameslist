@@ -41,6 +41,52 @@ export interface Group {
   name: string;
   shareSlug: string | null;
   appids: number[];
+  alert: GroupAlert | null;
+}
+
+/** Any one of the conditions in use is enough for a report. At least one is always in use. */
+export interface AlertConditions {
+  /** The whole group costs this much or less, in the smallest currency unit. */
+  maxTotal: number | null;
+  /** This many games are on sale. 0 means every game that has a price. */
+  onSale: number | null;
+  /** A sale brings a game to its lowest recorded price since this moment, in Unix seconds. */
+  lowSince: number | null;
+  /** A sale on one of the games ends within a day. */
+  ending: boolean;
+}
+
+export interface GroupAlert extends AlertConditions {
+  /** Prices are checked for this country, so the amount is in its currency. */
+  country: string;
+}
+
+/** One report about a group. */
+export interface Notice {
+  id: string;
+  groupId: string;
+  title: string;
+  body: string;
+  /** Unix seconds. */
+  at: number;
+  isNew: boolean;
+}
+
+export interface QuietHours {
+  /** Hours from 0 to 23. Equal hours mean no quiet time. */
+  from: number;
+  to: number;
+  /** Such as "Europe/Paris". Quiet hours are not applied until it is known. */
+  timeZone: string | null;
+}
+
+export interface AlertInfo {
+  notices: Notice[];
+  /** How many phones and computers receive notifications. */
+  devices: number;
+  quiet: QuietHours;
+  /** Browsers need this to accept notifications from the site. Null when they are not set up. */
+  publicKey: string | null;
 }
 
 export interface Me {
@@ -51,6 +97,8 @@ export interface Me {
   profile: MyProfile;
   /** Recommended games that have not been looked at yet. */
   newRecommendations: number;
+  /** Reports from alerts that have not been looked at yet. */
+  newNotices: number;
 }
 
 /** "steam" is the picture used on Steam. The others are drawn by this site. */
@@ -164,4 +212,8 @@ export const LIMITS = {
   gamesPerRecommendation: 50,
   recommendationsPerFriend: 500,
   noteLength: 280,
+  /** In the smallest currency unit. */
+  alertTotal: 1_000_000_000,
+  devices: 10,
+  notices: 50,
 } as const;

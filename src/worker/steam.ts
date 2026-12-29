@@ -160,18 +160,16 @@ export async function fetchPerson(steamId: string): Promise<SteamPerson | null> 
 
 const TYPE_DLC = 4;
 
-export async function fetchGames(appids: number[], country: string): Promise<Game[]> {
+/** With `pricesOnly`, artwork, reviews and tags are left out, which makes the answer much smaller. */
+export async function fetchGames(appids: number[], country: string, pricesOnly = false): Promise<Game[]> {
   if (appids.length === 0) return [];
   const data = await call<{ store_items?: StoreItem[] }>("IStoreBrowseService/GetItems", {
     input_json: JSON.stringify({
       ids: appids.map((appid) => ({ appid })),
       context: { language: "english", country_code: country },
-      data_request: {
-        include_assets: true,
-        include_release: true,
-        include_reviews: true,
-        include_tag_count: 8,
-      },
+      data_request: pricesOnly
+        ? { include_release: true }
+        : { include_assets: true, include_release: true, include_reviews: true, include_tag_count: 8 },
     }),
   });
   return (data.store_items ?? []).filter((i) => i.name).map(toGame);

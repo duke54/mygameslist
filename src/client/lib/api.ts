@@ -1,5 +1,7 @@
 import {
   LIMITS,
+  type AlertConditions,
+  type AlertInfo,
   type FoundGame,
   type Friend,
   type Game,
@@ -9,6 +11,7 @@ import {
   type MyProfile,
   type PriceSince,
   type Profile,
+  type QuietHours,
   type Received,
   type Reply,
   type ReviewKind,
@@ -99,6 +102,15 @@ export const api = {
   addToGroup: (id: string, appids: number[]) => send<Group>("POST", `/api/groups/${id}/games`, { appids }),
   removeFromGroup: (id: string, appids: number[]) =>
     send<Group>("DELETE", `/api/groups/${id}/games`, { appids }),
+
+  setAlert: (id: string, alert: AlertConditions) => send<Group>("PUT", `/api/groups/${id}/alert`, alert),
+  removeAlert: (id: string) => send<Group>("DELETE", `/api/groups/${id}/alert`),
+  alerts: () => send<AlertInfo>("GET", "/api/alerts"),
+  markNoticesSeen: () => send<void>("POST", "/api/alerts/seen"),
+  setQuietHours: (quiet: QuietHours) => send<void>("PUT", "/api/alerts/quiet", quiet),
+  addDevice: (device: { endpoint: string; p256dh: string; auth: string; timeZone: string }) => send<void>("PUT", "/api/devices", device),
+  removeDevice: (endpoint: string) => send<void>("DELETE", "/api/devices", { endpoint }),
+  testDevices: () => send<{ sent: number }>("POST", "/api/devices/test"),
 
   labels: () => send<Labels>("GET", "/api/labels"),
   addLabel: (label: string, appids: number[]) => send<Labels>("POST", "/api/labels", { label, appids }),

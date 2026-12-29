@@ -16,12 +16,14 @@ export default defineConfig({
       notFoundHandling: "single-page-application",
       runWorkerFirst: ["/api/*", "/auth/*"],
     },
-    // Hourly: refreshes prices for the tracked games that have waited longest.
+    // Hourly: checks the alerts, then refreshes prices for the tracked games that have waited longest.
+    // Steam starts most sales on the hour, so an alert follows about 17 minutes later.
     triggers: [triggers.scheduled({ schedule: "17 * * * *" })],
     env: {
       DB: bindings.d1({ name: "mygameslist", id: DATABASE_ID }),
       SESSION_SECRET: bindings.secret(),
       ITAD_API_KEY: bindings.secret(),
+      PUSH_KEYS: bindings.secret(),
     },
   },
 });

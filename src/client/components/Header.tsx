@@ -1,13 +1,17 @@
 import { useState } from "react";
-import { LogOut, Pencil, Trash2, Users } from "lucide-react";
+import { Bell, LogOut, Pencil, Trash2, Users } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
+import { forgetDevice } from "../lib/push";
 import { Picture } from "./Person";
 import { Dialog, Link, plural } from "./ui";
 
+/** A number beside an icon. On phones it sits on the corner of the icon, where it takes no width. */
+const COUNT = "rounded-full bg-deal px-2 text-sm font-bold text-on-deal max-sm:absolute max-sm:top-0 max-sm:right-0 max-sm:px-1.5 max-sm:text-xs";
+
 export function Logo() {
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-2.5 whitespace-nowrap font-display text-lg max-[359px]:text-base text-ink">
+    <Link to="/" className="flex min-h-11 items-center gap-2.5 whitespace-nowrap font-display text-lg max-[359px]:gap-1.5 max-[359px]:text-sm text-ink">
       <img src="/favicon.svg" alt="" width={30} height={30} />
       My Games List
     </Link>
@@ -22,11 +26,21 @@ export function Header({ me, say }: { me: Me | null; say: (message: string) => v
         <Logo />
         {me && (
           <div className="flex items-center gap-1">
-            <Link to={me.newRecommendations ? "/recommended" : "/friends"} className="btn btn-quiet max-sm:min-w-11 max-sm:px-2">
+            <Link to="/alerts" className="btn btn-quiet relative max-sm:min-w-11 max-sm:px-2">
+              <Bell size={20} aria-hidden />
+              <span className="max-sm:sr-only">Alerts</span>
+              {me.newNotices > 0 && (
+                <span className={COUNT}>
+                  {me.newNotices}
+                  <span className="sr-only"> new</span>
+                </span>
+              )}
+            </Link>
+            <Link to={me.newRecommendations ? "/recommended" : "/friends"} className="btn btn-quiet relative max-sm:min-w-11 max-sm:px-2">
               <Users size={20} aria-hidden />
               <span className="max-sm:sr-only">Friends</span>
               {me.newRecommendations > 0 && (
-                <span className="rounded-full bg-deal px-2 text-sm font-bold text-on-deal">
+                <span className={COUNT}>
                   {me.newRecommendations}
                   <span className="sr-only"> new {plural(me.newRecommendations, "recommendation").replace(/^\S+ /, "")}</span>
                 </span>
@@ -64,14 +78,14 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         <dd>{new Intl.DisplayNames("en", { type: "region" }).of(me.country)}</dd>
       </dl>
       <div className="mt-6 grid gap-3">
-        <button className="btn" onClick={() => leave(api.signOut())}>
+        <button className="btn" onClick={() => leave(forgetDevice().then(api.signOut))}>
           <LogOut size={18} aria-hidden />
           Sign out
         </button>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
-            <p>The profile, friends, recommendations, groups, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
-            <button className="btn mt-3 w-full border-deal" onClick={() => leave(api.deleteAccount())}>
+            <p>The profile, friends, recommendations, groups, alerts, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
+            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount))}>
               Permanently delete stored data
             </button>
           </div>

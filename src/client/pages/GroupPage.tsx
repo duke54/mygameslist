@@ -1,12 +1,14 @@
 import { useCallback, useMemo, useState, type FormEvent } from "react";
-import { Link2, Pencil, Send, Trash2 } from "lucide-react";
+import { Bell, BellRing, Link2, Pencil, Send, Trash2 } from "lucide-react";
 import { LIMITS, type Group, type Reply } from "../../shared/types";
+import { AlertDialog } from "../components/AlertDialog";
 import { DisplaySwitch } from "../components/DisplaySwitch";
 import { GameList } from "../components/GameList";
 import { GroupRail } from "../components/GroupRail";
 import { GroupSummary } from "../components/GroupSummary";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { AdSpace, CopyField, Dialog, Link } from "../components/ui";
+import { alertWords, joinWords } from "../lib/alerts";
 import { startOfDay } from "../lib/dates";
 import { useDisplay } from "../lib/display";
 import { navigate } from "../lib/router";
@@ -21,7 +23,7 @@ interface Props {
 
 export function GroupPage({ library, group, since, say }: Props) {
   const { entries, tagNames, money, actions } = library;
-  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | null>(null);
   const [display, setDisplay] = useDisplay();
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
   const remove = useCallback((appid: number) => void actions.removeFromGroup(group.id, [appid]), [actions, group.id]);
@@ -33,7 +35,17 @@ export function GroupPage({ library, group, since, say }: Props) {
   return (
     <main>
       <GroupSummary name={group.name} games={games} money={money} say={say}>
+        {group.alert && (
+          <p className="mt-2 flex max-w-[60ch] items-start gap-2">
+            <BellRing size={18} className="mt-0.5 shrink-0 text-good" aria-hidden />
+            <span>An alert reports when {joinWords(alertWords(group.alert, money))}.</span>
+          </p>
+        )}
         <div className="mt-4 flex flex-wrap gap-2">
+          <button className="btn border-link" onClick={() => setDialog("alert")} disabled={games.length === 0 && !group.alert}>
+            <Bell size={18} aria-hidden />
+            {group.alert ? "Change alert" : "Set alert"}
+          </button>
           <button className="btn" onClick={() => setDialog("share")}>
             <Link2 size={18} aria-hidden />
             {group.shareSlug ? "Shared link" : "Share"}
@@ -82,6 +94,7 @@ export function GroupPage({ library, group, since, say }: Props) {
         <AdSpace place="side" />
       </div>
 
+      {dialog === "alert" && <AlertDialog library={library} group={group} games={games} say={say} onClose={close} />}
       {dialog === "recommend" && <RecommendDialog library={library} appids={group.appids} say={say} onClose={close} />}
       {recommending !== null && <RecommendDialog library={library} appids={[recommending]} say={say} onClose={() => setRecommending(null)} />}
       {dialog === "rename" && <Rename group={group} library={library} onClose={close} />}

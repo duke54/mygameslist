@@ -176,7 +176,7 @@ export async function refreshTracked(db: D1Database, now: number) {
     .bind(next.country, now - 20 * 3600)
     .all<{ appid: number }>();
   const appids = results.map((r) => r.appid);
-  const games = await fetchGames(appids, next.country);
+  const games = await fetchGames(appids, next.country, true);
   await recordPrices(db, games, next.country, now);
   // Games no longer for sale return no price; mark them so they do not block the queue.
   await markChecked(db, appids, next.country, now).run();

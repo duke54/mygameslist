@@ -2,7 +2,7 @@ export function Privacy() {
   return (
     <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
       <h1 className="text-4xl">Privacy</h1>
-      <p className="mt-4 text-soft">Last updated 28 December 2026</p>
+      <p className="mt-4 text-soft">Last updated 29 December 2026</p>
 
       <h2>Information from Steam</h2>
       <ul>
@@ -16,6 +16,8 @@ export function Privacy() {
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
         <li>Groups, their names and games, and custom tags.</li>
+        <li>Alerts on groups, the reports they produced in the last 90 days, quiet hours and the time zone they follow.</li>
+        <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
           A list of games with their prices over time. It is kept by country and has no link to any person.
         </li>
@@ -45,9 +47,14 @@ export function Privacy() {
         nothing about the visitor.
       </p>
 
+      <p className="mt-3">
+        A notification travels through the delivery service of the browser's maker, such as Google, Apple, Mozilla or
+        Microsoft. Its content is encrypted, so only the receiving device can read it.
+      </p>
+
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, alerts, devices, shared links and custom
         tags immediately and permanently.
       </p>
     </article>

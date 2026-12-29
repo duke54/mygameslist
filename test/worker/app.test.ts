@@ -10,7 +10,7 @@ const ORIGIN = "https://games.test";
 const STEAM_ID = "76561198000000001";
 const OTHER_ID = "76561198000000002";
 const THIRD_ID = "76561198000000003";
-const TABLES = ["recommendations", "friendships", "group_games", "groups", "labels", "users", "price_points", "tracked_games"];
+const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "labels", "users", "price_points", "tracked_games"];
 
 let env: Env;
 const server = new Miniflare({
@@ -27,7 +27,7 @@ const server = new Miniflare({
 });
 
 beforeAll(async () => {
-  env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off" };
+  env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: "off" };
   const files = readdirSync("migrations").sort();
   const sql = files.map((f) => readFileSync(`migrations/${f}`, "utf8")).join("\n").replace(/--.*$/gm, "");
   for (const statement of sql.split(";")) {

@@ -13,6 +13,8 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
+- Watches a group and reports when its total falls to an amount, enough of its games are on sale, a game reaches its lowest price since a chosen date, or a sale is about to end. Reports appear on the Alerts page and, where turned on, as notifications.
+- Plans a purchase: for a given budget, picks the best set of games by wishlist rank, reviews, savings or number of games.
 - Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
@@ -39,6 +41,20 @@ Without a key, price history starts on the day a game is first loaded. To import
 
 Real friends need an address that they can reach: the home network address described below, or the published site.
 
+### Sale alerts
+
+Prices for watched groups are checked once an hour, and only while the site is running. On a computer, the first check comes about a minute after the start. A group is reported at most once a day.
+
+Notifications can be turned on under "Alerts". Browsers allow them only at `localhost` or a secure (`https`) address:
+
+| Address | Reports on the Alerts page | Notifications |
+| --- | --- | --- |
+| `http://localhost:5173`, on the computer itself | Yes | Yes |
+| The home network address, on a phone | Yes | No |
+| The published site | Yes | Yes. An iPhone or iPad needs iOS 16.4 or newer and the site added to the Home Screen |
+
+The keys that sign notifications are made on the first run and kept in `.dev.vars` as `PUSH_KEYS`.
+
 ## View it on a phone
 
 With the phone on the same home network as the computer:
@@ -64,7 +80,7 @@ This command shows a finished copy of the site. After changing the code, run it 
 | Folder | Contents |
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
-| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history |
+| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, sale alerts |
 | `src/shared` | Types and limits used by both |
 | `migrations` | Database structure (Cloudflare D1) |
 | `test` | Tests, run with `npm test` |
@@ -75,7 +91,9 @@ A free Cloudflare account is enough to start.
 
 1. `npx cf auth login`
 2. `npx cf d1 create`, then copy the new ID into `DATABASE_ID` in `cloudflare.config.ts`.
-3. Set two secrets with `npx cf workers secrets update <NAME> --worker mygameslist`: `SESSION_SECRET` (a long random value) and `ITAD_API_KEY` (a key, or `off`).
+3. Set three secrets with `npx cf workers secrets update <NAME> --worker mygameslist`: `SESSION_SECRET` (a long random value) `ITAD_API_KEY` (a key, or `off`) and `PUSH_KEYS` (the line printed by `npm run push-keys`, or `off` for no notifications). Changing `PUSH_KEYS` later means that every device has to turn notifications on again.
 4. `npm run deploy`
+
+On Cloudflare's free plan, one hourly run is kept to 50 watched groups and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
 
 Before opening the site to the public or showing advertisements, check the terms of the [Steam Web API](https://steamcommunity.com/dev/apiterms), Steam and IsThereAnyDeal, and add contact details to the privacy page.

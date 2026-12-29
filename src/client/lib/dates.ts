@@ -2,6 +2,9 @@ const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", 
 
 export const formatDate = (seconds: number) => DATE.format(new Date(seconds * 1000));
 
+const MOMENT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });
+export const formatMoment = (seconds: number) => MOMENT.format(new Date(seconds * 1000));
+
 /** Turns a date field's value (YYYY-MM-DD) into the local start of that day, in Unix seconds. */
 export function startOfDay(value: string): number | null {
   const [y, m, d] = value.split("-").map(Number);

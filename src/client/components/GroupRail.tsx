@@ -1,10 +1,10 @@
-import { Folder, Gift, Heart, Link2, Plus } from "lucide-react";
+import { BellRing, Folder, Gift, Heart, Link2, Plus, Wallet } from "lucide-react";
 import { total } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { Link, plural } from "./ui";
 
 /** The wishlist, recommended games and groups: a column on wide screens, a sideways strip on small ones. */
-export function GroupRail({ library, current, onNew }: { library: Library; /** A group, "recommended", or null for the wishlist. */ current: string | null; onNew?: () => void }) {
+export function GroupRail({ library, current, onNew }: { library: Library; /** A group, "recommended", "budget", or null for the wishlist. */ current: string | null; onNew?: () => void }) {
   const item =
     "flex min-h-14 shrink-0 items-center gap-3 rounded-control border px-3 py-2 max-lg:max-w-[240px] transition-colors";
   const state = (active: boolean) =>
@@ -28,6 +28,13 @@ export function GroupRail({ library, current, onNew }: { library: Library; /** A
             <span className="block text-sm text-soft">{plural(library.wishlist.length, "game")}</span>
           </span>
         </Link>
+        <Link to="/budget" className={`${item} ${state(current === "budget")}`} aria-current={current === "budget" ? "page" : undefined}>
+          <Wallet size={18} className="shrink-0 text-link" aria-hidden />
+          <span className="min-w-0">
+            <span className="block font-semibold">Budget planner</span>
+            <span className="block text-sm text-soft">Best set for an amount</span>
+          </span>
+        </Link>
         <Link to="/recommended" className={`${item} ${state(current === "recommended")}`} aria-current={current === "recommended" ? "page" : undefined}>
           <Gift size={18} className="shrink-0 text-good" aria-hidden />
           <span className="min-w-0">
@@ -44,6 +51,7 @@ export function GroupRail({ library, current, onNew }: { library: Library; /** A
                 <span className="flex items-center gap-1.5 font-semibold">
                   <span className="truncate">{g.name}</span>
                   {g.shareSlug && <Link2 size={14} className="shrink-0 text-soft" aria-label="Shared" />}
+                  {g.alert && <BellRing size={14} className="shrink-0 text-good" aria-label="Alert set" />}
                 </span>
                 <span className="block text-sm text-soft">
                   {plural(g.appids.length, "game")}, {library.money(sum.final)}

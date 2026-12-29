@@ -18,9 +18,14 @@ export async function userCountry(db: D1Database, steamId: string): Promise<stri
   return row?.country ?? null;
 }
 
-/** Removes the user along with their groups, shared links, tags, friendships and recommendations. */
+/** Removes the user along with everything stored for them. */
 export async function deleteUser(db: D1Database, steamId: string) {
   await db.batch([
+    db
+      .prepare("DELETE FROM alerts WHERE group_id IN (SELECT id FROM groups WHERE steam_id = ?1)")
+      .bind(steamId),
+    db.prepare("DELETE FROM notices WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM devices WHERE steam_id = ?1").bind(steamId),
     db
       .prepare("DELETE FROM group_games WHERE group_id IN (SELECT id FROM groups WHERE steam_id = ?1)")
       .bind(steamId),
@@ -37,14 +42,24 @@ interface GroupRow {
   name: string;
   share_slug: string | null;
   appids: string;
+  alert: string | null;
 }
 
 const GROUP_COLUMNS = `g.id, g.name, g.share_slug,
   (SELECT json_group_array(appid) FROM
-    (SELECT appid FROM group_games WHERE group_id = g.id ORDER BY added_at, appid)) AS appids`;
+    (SELECT appid FROM group_games WHERE group_id = g.id ORDER BY added_at, appid)) AS appids,
+  (SELECT json_object('maxTotal', max_total, 'onSale', on_sale, 'lowSince', low_since,
+                      'ending', json(iif(ending, 'true', 'false')), 'country', country)
+   FROM alerts WHERE group_id = g.id) AS alert`;
 
 function toGroup(row: GroupRow): Group {
-  return { id: row.id, name: row.name, shareSlug: row.share_slug, appids: JSON.parse(row.appids) };
+  return {
+    id: row.id,
+    name: row.name,
+    shareSlug: row.share_slug,
+    appids: JSON.parse(row.appids),
+    alert: row.alert ? JSON.parse(row.alert) : null,
+  };
 }
 
 export async function listGroups(db: D1Database, steamId: string): Promise<Group[]> {
@@ -96,6 +111,7 @@ export async function setShareSlug(db: D1Database, id: string, slug: string | nu
 
 export async function deleteGroup(db: D1Database, id: string) {
   await db.batch([
+    db.prepare("DELETE FROM alerts WHERE group_id = ?1").bind(id),
     db.prepare("DELETE FROM group_games WHERE group_id = ?1").bind(id),
     db.prepare("DELETE FROM groups WHERE id = ?1").bind(id),
   ]);

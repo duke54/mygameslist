@@ -3,7 +3,8 @@ import { startOfDay } from "../../src/client/lib/dates";
 import { LAYOUTS, readDisplay, writeDisplay, type Layout } from "../../src/client/lib/display";
 import type { Friend, Received } from "../../src/shared/types";
 import { arrange, byGame, countFilters, filterEntries, filterReplies, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
-import { formatLike } from "../../src/client/lib/money";
+import { planBudget, worth, type Goal } from "../../src/client/lib/budget";
+import { formatLike } from "../../src/shared/money";
 import { readView, writeView } from "../../src/client/lib/view";
 import { hours, reviewParts } from "../../src/client/lib/reviews";
 
@@ -206,5 +207,67 @@ describe("display choice", () => {
   });
   it("falls back to full rows when nothing usable is saved", () => {
     for (const saved of [null, "", "toString compact".slice(0, 8), "mosaic full"]) expect(readDisplay(saved)).toEqual({ layout: "rows", compact: false });
+  });
+});
+
+describe("planBudget", () => {
+  const spent = (list: Entry[]) => list.reduce((sum, e) => sum + e.price!.final, 0);
+  const score = (list: Entry[], goal: Goal) => list.reduce((sum, e) => sum + worth(e, goal), 0);
+
+  it("finds the best set, compared with trying every set", () => {
+    let seed = 7;
+    const random = (n: number) => (seed = (seed * 48271) % 2147483647) % n;
+    for (let round = 0; round < 40; round++) {
+      const list = Array.from({ length: 9 }, (_, i) =>
+        entry(i + 1, {
+          cents: 100 + random(2000),
+          off: random(80),
+          wishlist: { appid: i + 1, priority: random(30), added: 0 },
+          reviews: { percent: 50 + random(50), count: 1000, label: "" },
+        }),
+      );
+      const budget = 500 + random(5000);
+      for (const goal of ["wanted", "reviews", "savings", "count"] as const) {
+        const plan = planBudget(list, budget, goal);
+        let best = 0;
+        for (let mask = 0; mask < 512; mask++) {
+          const set = list.filter((_, i) => mask & (1 << i));
+          if (spent(set) <= budget) best = Math.max(best, score(set, goal));
+        }
+        expect(plan.spent).toBe(spent(plan.games));
+        expect(plan.spent).toBeLessThanOrEqual(budget);
+        expect(score(plan.games, goal)).toBeCloseTo(best, 6);
+      }
+    }
+  });
+
+  it("builds around the games that must be included", () => {
+    const list = [entry(1, { cents: 3000 }), entry(2, { cents: 1000 }), entry(3, { cents: 1000 }), entry(4, { cents: 900 })];
+    expect(ids(planBudget(list, 4000, "count").games).sort()).toEqual([2, 3, 4]);
+    expect(ids(planBudget(list, 4000, "count", new Set([1])).games)).toContain(1);
+    expect(planBudget(list, 4000, "count", new Set([1])).games).toHaveLength(2);
+    expect(planBudget(list, 2000, "count", new Set([1]))).toMatchObject({ over: true, spent: 3000 });
+  });
+
+  it("leaves out games that cannot be bought or are not wanted, and never exceeds a very large budget", () => {
+    const friend = { id: "f" } as Friend;
+    const list = [
+      entry(1),
+      entry(2, { cents: 0, isFree: true }),
+      entry(3, { cents: 500, comingSoon: true }),
+      entry(4, { cents: 500, recs: [{ friend, note: "", at: 0, isNew: false, reply: "owned" }] }),
+      entry(5, { cents: 123_457 }),
+      entry(6, { cents: 987_653 }),
+    ];
+    expect(ids(planBudget(list, 1_111_110, "count").games).sort()).toEqual([5, 6]);
+    expect(ids(planBudget(list, 1_111_109, "count").games)).toHaveLength(1);
+    expect(planBudget([], 4000, "count")).toEqual({ games: [], spent: 0, over: false });
+  });
+
+  it("stays quick with a very large wishlist", () => {
+    const list = Array.from({ length: 3000 }, (_, i) => entry(i + 1, { cents: 199 + (i % 60) * 100, off: 50 }));
+    const start = performance.now();
+    planBudget(list, 100_000, "savings");
+    expect(performance.now() - start).toBeLessThan(1500);
   });
 });

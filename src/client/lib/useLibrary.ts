@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { Friend, Game, Group, Labels, Me, PriceSince, Received, Reply, Sent, WishlistItem } from "../../shared/types";
+import type { AlertConditions, Friend, Game, Group, Labels, Me, PriceSince, Received, Reply, Sent, WishlistItem } from "../../shared/types";
 import { api, explain } from "./api";
 import { startOfDay } from "./dates";
 import { byGame, toEntries } from "./games";
-import { formatLike } from "./money";
+import { formatLike } from "../../shared/money";
 
 type Status = "loading" | "ready" | "failed";
 
@@ -144,6 +144,12 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
         if (group) replace(group);
         return group;
       },
+      /** Without conditions, the alert is turned off. */
+      async setAlert(id: string, alert: AlertConditions | null) {
+        const group = await attemptChange(alert ? api.setAlert(id, alert) : api.removeAlert(id));
+        if (group) replace(group);
+        return group;
+      },
       async deleteGroup(id: string) {
         const done = await attemptChange(api.deleteGroup(id).then(() => true));
         if (done) setGroups((list) => list.filter((g) => g.id !== id));
@@ -211,6 +217,7 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     sent,
     load,
     importing,
+    country: me.country,
     money,
     actions,
   };

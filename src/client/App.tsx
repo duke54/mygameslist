@@ -59,6 +59,22 @@ function Member({ path, say }: { path: string; say: (message: string) => void })
     api.me().then(setMe, (e) => setMe(e instanceof ApiError && e.status === 401 ? null : (e as Error)));
   }, []);
 
+  // New alerts arrive while the page is open: through a notification, or while another tab was in front.
+  useEffect(() => {
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      api.me().then(({ newNotices, newRecommendations }) => {
+        setMe((now) => (now && typeof now === "object" && !(now instanceof Error) ? { ...now, newNotices, newRecommendations } : now));
+      }, () => {});
+    };
+    document.addEventListener("visibilitychange", refresh);
+    navigator.serviceWorker?.addEventListener("message", refresh);
+    return () => {
+      document.removeEventListener("visibilitychange", refresh);
+      navigator.serviceWorker?.removeEventListener("message", refresh);
+    };
+  }, []);
+
   if (me === "loading") return <div className="min-h-dvh" aria-busy="true" />;
   if (me === null) return <SignIn invite={INVITE.exec(path)?.[1]} />;
   if (me instanceof Error) {

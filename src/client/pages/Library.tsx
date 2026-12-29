@@ -4,6 +4,8 @@ import { INVITE } from "../lib/router";
 import { Link, Notice } from "../components/ui";
 import { PRIVACY_SETTINGS_URL } from "../lib/links";
 import { useLibrary } from "../lib/useLibrary";
+import { AlertsPage } from "./AlertsPage";
+import { BudgetPage } from "./BudgetPage";
 import { FriendPage } from "./FriendPage";
 import { FriendsPage } from "./FriendsPage";
 import { GroupPage } from "./GroupPage";
@@ -59,6 +61,8 @@ export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (m
   const invite = INVITE.exec(path)?.[1];
   if (invite) return <InvitePage key={invite} library={library} code={invite} say={say} />;
   if (path === "/profile") return <ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />;
+  if (path === "/budget") return <BudgetPage library={library} say={say} />;
+  if (path === "/alerts") return <AlertsPage library={library} say={say} onSeen={() => onMe({ newNotices: 0 })} />;
   if (path === "/friends") return <FriendsPage library={library} me={me} say={say} />;
   const friendId = /^\/friends\/(\w+)$/.exec(path)?.[1];
   const friend = library.friends.find((f) => f.id === friendId);

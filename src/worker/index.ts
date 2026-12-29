@@ -7,14 +7,17 @@ import {
   REPLIES,
   REVIEW_KINDS,
   REVIEW_ORDERS,
+  type AlertConditions,
   type Me,
   type ReviewKind,
   type ReviewOrder,
 } from "../shared/types";
+import * as alerts from "./alerts";
 import { itadKey, type Env } from "./env";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
 import { importHistory, lowestSince, notImported, recordPrices, refreshTracked } from "./prices";
+import { areBrowserKeys, isPushAddress } from "./push";
 import { fetchGames, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
 import * as store from "./store";
 
@@ -139,6 +142,7 @@ app.get("/api/me", async (c) => {
     steamId,
     profile,
     newRecommendations: await friends.countNew(DB, steamId),
+    newNotices: await alerts.countNew(DB, steamId),
     country: c.var.country,
     canImportPrices: itadKey(c.env) !== null,
   };
@@ -239,7 +243,66 @@ app.on(["POST", "DELETE"], "/api/groups/:id/games", async (c) => {
     }
     await store.addToGroup(c.env.DB, group.id, appids, now());
   }
+  if (group.alert) await alerts.startFresh(c.env, group.id, now());
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, group.id));
+});
+
+// Alerts --------------------------------------------------------------------------------------------
+
+app.put("/api/groups/:id/alert", async (c) => {
+  const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  if (!group) return c.json({ error: "not_found" }, 404);
+  const alert = parseAlert(await readJson(c));
+  if (!alert) return c.json({ error: "bad_request" }, 400);
+  await alerts.saveAlert(c.env, group.id, c.var.country, alert, now());
+  return c.json(await store.getGroup(c.env.DB, c.var.steamId, group.id));
+});
+
+app.delete("/api/groups/:id/alert", async (c) => {
+  const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  if (!group) return c.json({ error: "not_found" }, 404);
+  await alerts.removeAlert(c.env.DB, group.id);
+  return c.json({ ...group, alert: null });
+});
+
+app.get("/api/alerts", async (c) => c.json(await alerts.alertInfo(c.env, c.var.steamId)));
+
+app.post("/api/alerts/seen", async (c) => {
+  await alerts.markSeen(c.env.DB, c.var.steamId);
+  return c.body(null, 204);
+});
+
+app.put("/api/alerts/quiet", async (c) => {
+  const { from, to, timeZone } = await readJson(c);
+  if (!isWhole(from, 0, 23) || !isWhole(to, 0, 23) || !isTimeZone(timeZone)) return c.json({ error: "bad_request" }, 400);
+  await alerts.setQuietHours(c.env.DB, c.var.steamId, { from, to, timeZone });
+  return c.body(null, 204);
+});
+
+app.put("/api/devices", async (c) => {
+  const { endpoint, p256dh, auth, timeZone } = await readJson(c);
+  if (
+    typeof endpoint !== "string" || !isPushAddress(endpoint) || typeof p256dh !== "string" || typeof auth !== "string" ||
+    !(await areBrowserKeys(p256dh, auth)) || !isTimeZone(timeZone)
+  ) {
+    return c.json({ error: "bad_request" }, 400);
+  }
+  // Delivery services expect a secure address, which a local copy does not have.
+  const site = new URL(c.req.url).origin.replace(/^http:.*/, "https://localhost");
+  await alerts.addDevice(c.env.DB, c.var.steamId, { endpoint, p256dh, auth, site }, timeZone, now());
+  return c.body(null, 204);
+});
+
+app.delete("/api/devices", async (c) => {
+  const { endpoint } = await readJson(c);
+  if (typeof endpoint !== "string") return c.json({ error: "bad_request" }, 400);
+  await alerts.removeDevice(c.env.DB, c.var.steamId, endpoint);
+  return c.body(null, 204);
+});
+
+app.post("/api/devices/test", async (c) => {
+  const message = { title: "Alerts are working", body: "Messages about game groups will look like this one.", url: "/alerts" };
+  return c.json({ sent: await alerts.deliver(c.env, [{ steamId: c.var.steamId, message }], now()) });
 });
 
 app.get("/api/labels", async (c) => c.json(await store.listLabels(c.env.DB, c.var.steamId)));
@@ -356,6 +419,28 @@ function parseIds(value: unknown, max: number): number[] | null {
   return valid ? [...new Set(value as number[])] : null;
 }
 
+const isWhole = (value: unknown, min: number, max: number): value is number =>
+  Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+function isTimeZone(value: unknown): value is string {
+  if (typeof value !== "string" || value.length > 60) return false;
+  try {
+    new Intl.DateTimeFormat("en", { timeZone: value });
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** Refuses an alert without any condition, because it could never report anything. */
+function parseAlert({ maxTotal, onSale, lowSince, ending }: Record<string, unknown>): AlertConditions | null {
+  if (maxTotal !== null && !isWhole(maxTotal, 1, LIMITS.alertTotal)) return null;
+  if (onSale !== null && !isWhole(onSale, 0, LIMITS.gamesPerGroup)) return null;
+  if (lowSince !== null && !isWhole(lowSince, 0, now())) return null;
+  if (typeof ending !== "boolean") return null;
+  return maxTotal === null && onSale === null && lowSince === null && !ending ? null : { maxTotal, onSale, lowSince, ending };
+}
+
 /** Marks that reverse the direction of text, which could disguise a name. */
 const HIDDEN = /[\u202a-\u202e\u2066-\u2069]/g;
 
@@ -369,6 +454,8 @@ export { app };
 export default {
   fetch: app.fetch,
   scheduled: (_event, env, ctx) => {
-    ctx.waitUntil(refreshTracked(env.DB, now()));
+    // Alerts go first. The games they load do not need to be refreshed again afterwards.
+    const alertsDone = alerts.checkAlerts(env, now()).catch((error) => console.error(error));
+    ctx.waitUntil(alertsDone.then(() => refreshTracked(env.DB, now())));
   },
 } satisfies ExportedHandler<Env>;
