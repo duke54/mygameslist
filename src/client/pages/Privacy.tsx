@@ -52,6 +52,12 @@ export function Privacy() {
         Microsoft. Its content is encrypted, so only the receiving device can read it.
       </p>
 
+      <h2>Buying guide extension</h2>
+      <p>
+        The optional browser extension receives a group's name, games and prices when the guide is started. They stay in
+        the browser and are erased when it closes. The extension cannot read Steam's pages, the cart or the Steam account.
+      </p>
+
       <h2>Deleting information</h2>
       <p>
         The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, alerts, devices, shared links and custom

@@ -1,7 +1,8 @@
 import { useState, type ReactNode } from "react";
-import { Check, ExternalLink } from "lucide-react";
+import { Check, ExternalLink, ListChecks } from "lucide-react";
 import type { Game } from "../../shared/types";
 import { total } from "../lib/games";
+import { hasGuide, startGuide } from "../lib/guide";
 import { isTouchDevice, openStorePages, storeUrl } from "../lib/links";
 import { Art, Dialog, plural } from "./ui";
 
@@ -37,6 +38,11 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
     else if (buyable.length > MANY_TABS) setDialog("confirm");
     else open();
   };
+  const guided = hasGuide();
+  const guide = async () => {
+    const started = await startGuide(name, buyable);
+    if (!started) say("The buying guide did not answer. Reload this page and try again.");
+  };
   const art = games.filter((g) => g.header).slice(0, 5);
 
   return (
@@ -64,10 +70,18 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
           {sum.unpriced > 0 && <p className="mt-1 text-soft">{plural(sum.unpriced, "game")} without a price not counted.</p>}
           {children}
         </div>
-        <button className="btn btn-primary min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={start}>
-          <ExternalLink size={20} aria-hidden />
-          Open all store pages
-        </button>
+        <div className="flex flex-wrap gap-2 max-sm:w-full">
+          {guided && (
+            <button className="btn btn-primary min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={() => void guide()}>
+              <ListChecks size={20} aria-hidden />
+              Buy with the guide
+            </button>
+          )}
+          <button className={`btn min-h-13 px-6 text-lg max-sm:w-full ${guided ? "" : "btn-primary"}`} disabled={buyable.length === 0} onClick={start}>
+            <ExternalLink size={20} aria-hidden />
+            Open all store pages
+          </button>
+        </div>
       </div>
       {dialog === "steps" && <StepsDialog games={buyable} onClose={() => setDialog(null)} />}
       {dialog === "confirm" && (

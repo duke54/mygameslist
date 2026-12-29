@@ -1,0 +1,20 @@
+/** How the website and the browser extension in src/extension talk to each other. */
+
+export interface GuideGame {
+  appid: number;
+  name: string;
+  /** In cents, or null for a free game. */
+  final: number | null;
+  /** The price as Steam writes it, such as "34,99€". */
+  text: string;
+}
+
+export interface GuideRequest {
+  name: string;
+  games: GuideGame[];
+}
+
+/** Attribute on the page's root element that shows the extension is present. */
+export const GUIDE_MARK = "data-buying-guide";
+export const GUIDE_START = "buying-guide:start";
+export const GUIDE_REPLY = "buying-guide:reply";
