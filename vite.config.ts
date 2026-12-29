@@ -3,8 +3,8 @@ import { cloudflare } from "@cloudflare/vite-plugin";
 import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
-import { isPrivateTool } from "./scripts/local-only";
-import { runHourly } from "./scripts/local-schedule";
+import { isPrivateTool } from "./scripts/local-only.ts";
+import { runHourly } from "./scripts/local-schedule.ts";
 
 /**
  * Cloudflare's local tools under /cdn-cgi/ can read and change the local database without a sign-in.
