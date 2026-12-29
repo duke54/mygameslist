@@ -17,7 +17,7 @@ import * as alerts from "./alerts";
 import { itadKey, type Env } from "./env";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
-import { importHistory, lowestSince, notImported, recordPrices, refreshTracked } from "./prices";
+import { importHistory, notImported, pastLows, recordPrices, refreshTracked } from "./prices";
 import { areBrowserKeys, isPushAddress } from "./push";
 import { fetchGames, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
 import * as store from "./store";
@@ -176,13 +176,11 @@ app.get("/api/reviews/:appid", async (c) => {
   return c.json(page);
 });
 
-app.post("/api/prices/since", async (c) => {
-  const body = await readJson(c);
-  const appids = parseIds(body.appids, LIMITS.pricesPerRequest);
-  const since = Number(body.since);
-  if (!appids || !Number.isInteger(since) || since < 0) return c.json({ error: "bad_request" }, 400);
+app.post("/api/prices/lows", async (c) => {
+  const appids = parseIds((await readJson(c)).appids, LIMITS.pricesPerRequest);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
   const [prices, missing] = await Promise.all([
-    lowestSince(c.env.DB, appids, c.var.country, since),
+    pastLows(c.env.DB, appids, c.var.country, now()),
     itadKey(c.env) ? notImported(c.env.DB, appids, c.var.country) : [],
   ]);
   return c.json({ prices, missing });
@@ -212,14 +210,16 @@ app.post("/api/groups", async (c) => {
 
 app.put("/api/groups/order", async (c) => {
   const { ids } = await readJson(c);
-  const known = new Set((await store.listGroups(c.env.DB, c.var.steamId)).map((g) => g.id));
-  // Every group once: a list made before another device added or deleted a group is refused.
-  if (!Array.isArray(ids) || ids.length !== known.size || new Set(ids).size !== ids.length || !ids.every((id) => known.has(id))) {
-    return c.json({ error: "groups_changed" }, 409);
-  }
-  await store.orderGroups(c.env.DB, c.var.steamId, ids);
+  if (!isOrderOf(ids, await store.listGroups(c.env.DB, c.var.steamId))) return c.json({ error: "groups_changed" }, 409);
+  await store.orderGroups(c.env.DB, "groups", c.var.steamId, ids);
   return c.body(null, 204);
 });
+
+/** True for every group once. A list made before another device added or deleted a group is refused. */
+function isOrderOf(ids: unknown, groups: { id: string }[]): ids is string[] {
+  const known = new Set(groups.map((g) => g.id));
+  return Array.isArray(ids) && ids.length === known.size && new Set(ids).size === ids.length && ids.every((id) => known.has(id));
+}
 
 app.patch("/api/groups/:id", async (c) => {
   const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
@@ -268,6 +268,43 @@ app.on(["POST", "DELETE"], "/api/groups/:id/games", async (c) => {
   }
   await refreshAlerts(c.env, c.req.method === "DELETE" ? [group] : groups, appids, group.id);
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, group.id));
+});
+
+// Dynamic groups ------------------------------------------------------------------------------------
+
+/** The criteria mean nothing to the server. The browser ignores the parts that it does not know. */
+const parseQuery = (value: unknown) => (typeof value === "string" && value.length > 0 && value.length <= LIMITS.queryLength ? value : null);
+
+app.get("/api/dynamic", async (c) => c.json(await store.listDynamicGroups(c.env.DB, c.var.steamId)));
+
+app.post("/api/dynamic", async (c) => {
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.nameLength);
+  const query = parseQuery(body.query);
+  if (!name || !query) return c.json({ error: "bad_request" }, 400);
+  const group = await store.createDynamicGroup(c.env.DB, c.var.steamId, name, query, now());
+  return group ? c.json(group, 201) : c.json({ error: "too_many_dynamic" }, 409);
+});
+
+app.put("/api/dynamic/order", async (c) => {
+  const { ids } = await readJson(c);
+  if (!isOrderOf(ids, await store.listDynamicGroups(c.env.DB, c.var.steamId))) return c.json({ error: "groups_changed" }, 409);
+  await store.orderGroups(c.env.DB, "dynamic_groups", c.var.steamId, ids);
+  return c.body(null, 204);
+});
+
+app.patch("/api/dynamic/:id", async (c) => {
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.nameLength);
+  const query = parseQuery(body.query);
+  if ((body.name !== undefined && !name) || (body.query !== undefined && !query)) return c.json({ error: "bad_request" }, 400);
+  const group = await store.updateDynamicGroup(c.env.DB, c.var.steamId, c.req.param("id"), name, query);
+  return group ? c.json(group) : c.json({ error: "not_found" }, 404);
+});
+
+app.delete("/api/dynamic/:id", async (c) => {
+  const done = await store.deleteDynamicGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
 
 // Alerts --------------------------------------------------------------------------------------------

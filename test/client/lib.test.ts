@@ -2,10 +2,11 @@ import { describe, expect, it } from "vitest";
 import { startOfDay } from "../../src/client/lib/dates";
 import { LAYOUTS, readDisplay, writeDisplay, type Layout } from "../../src/client/lib/display";
 import type { Friend, Received } from "../../src/shared/types";
-import { arrange, byGame, countFilters, filterEntries, filterReplies, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
+import { arrange, byGame, countFilters, dynamicPool, filterEntries, filterReplies, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
 import { planBudget, worth, type Goal } from "../../src/client/lib/budget";
 import { formatLike } from "../../src/shared/money";
 import { readView, writeView } from "../../src/client/lib/view";
+import { describe as inWords, suggestName } from "../../src/client/lib/criteria";
 import { hours, reviewParts } from "../../src/client/lib/reviews";
 
 function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: number } = {}): Entry {
@@ -29,11 +30,12 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
         : { final: cents, regular: Math.round(cents / (1 - off / 100)), discount: off, text: "", regularText: "", discountEnds: null },
     wishlist: { appid, priority: 0, added: 0 },
     labels: [],
-    since: null,
+    lows: null,
     recs: [],
     ...rest,
   };
 }
+const lows = (year: number, sale: number | null): Entry["lows"] => ({ knownFrom: 0, sale: sale === null ? null : { low: sale, at: 0 }, year: { low: year, at: 0 }, ever: { low: Math.min(year, sale ?? year), at: 0 } });
 const ids = (list: Entry[]) => list.map((e) => e.appid);
 
 describe("formatLike", () => {
@@ -63,9 +65,10 @@ describe("sortEntries", () => {
     expect(ids(sortEntries([ranked(1, 0), ranked(2, 5), ranked(3, 1)], "rank", false))).toEqual([3, 2, 1]);
   });
   it("orders by how close the price is to its low", () => {
-    const since = (low: number) => ({ low, at: 0, knownFrom: 0 });
-    const list = [entry(1, { cents: 1000, since: since(500) }), entry(2, { cents: 550, since: since(500) }), entry(3, { cents: 5000, since: since(5000) })];
+    const list = [entry(1, { cents: 1000, lows: lows(500, 1000) }), entry(2, { cents: 550, lows: lows(500, 100) }), entry(3, { cents: 5000, lows: lows(5000, null) })];
     expect(ids(sortEntries(list, "aboveLow", false))).toEqual([3, 2, 1]);
+    // Another period has other lows. A game without a known sale goes last.
+    expect(ids(sortEntries(list, "aboveLow", false, "sale"))).toEqual([1, 2, 3]);
   });
 });
 
@@ -96,7 +99,7 @@ describe("filterEntries", () => {
     entry(3, { name: "Free Rock", isFree: true }),
     entry(4, { name: "Future", comingSoon: true }),
   ];
-  const run = (f: Partial<typeof NO_FILTERS>) => ids(filterEntries(list, { ...NO_FILTERS, ...f }, new Set([2])));
+  const run = (f: Partial<typeof NO_FILTERS>) => ids(filterEntries(list, { ...NO_FILTERS, ...f }, new Map([[2, "rpg"]])));
   it("combines conditions", () => {
     expect(run({})).toEqual([1, 2, 3, 4]);
     expect(run({ text: "rock DEEP" })).toEqual([1]);
@@ -105,10 +108,63 @@ describe("filterEntries", () => {
     expect(run({ minDiscount: 70 })).toEqual([]);
     expect(run({ tag: 5, label: "Co-op" })).toEqual([1]);
     expect(run({ status: "upcoming" })).toEqual([4]);
-    expect(run({ ungrouped: true })).toEqual([1, 3, 4]);
+    expect(run({ folder: "wishlist" })).toEqual([1, 3, 4]);
+    expect(run({ folder: "rpg" })).toEqual([2]);
+    expect(run({ folder: "deleted" })).toEqual([]);
+  });
+  it("finds sales that match the lowest price of a period", () => {
+    const games = [
+      entry(1, { cents: 500, off: 50, lows: lows(500, 400) }),
+      entry(2, { cents: 300, off: 70, lows: lows(500, 400) }),
+      entry(3, { cents: 500, lows: lows(500, 500) }), // At its low, but not on sale.
+      entry(4, { cents: 500, off: 50 }), // No earlier price is known.
+      entry(5, { cents: 500, off: 50, lows: lows(500, null) }),
+    ];
+    const at = (period: "sale" | "year" | "ever") => ids(filterEntries(games, { ...NO_FILTERS, atLow: true }, new Map(), period));
+    expect(at("year")).toEqual([1, 2, 5]);
+    expect(at("sale")).toEqual([2]);
+    expect(at("ever")).toEqual([2, 5]);
   });
   it("counts active filters without the name search", () => {
     expect(countFilters({ ...NO_FILTERS, text: "a", onSale: true, maxPrice: 0 })).toBe(2);
+  });
+});
+
+describe("dynamic groups", () => {
+  const friend = { id: "a", name: "Alex", about: "", picture: "cat", image: null, color: "teal", favorites: [], since: 0 } satisfies Friend;
+  const rec = { friend, note: "", at: 0, isNew: false, reply: null };
+  const games = [
+    entry(1),
+    entry(2, { wishlist: null }), // In a group only.
+    entry(3, { wishlist: null, recs: [rec] }),
+    entry(4, { wishlist: null, recs: [{ ...rec, reply: "declined" }] }),
+    entry(5, { wishlist: null }), // A friend's favourite, which belongs to no list.
+  ];
+  const pool = (f: Partial<typeof NO_FILTERS>) => ids(dynamicPool(games, { ...NO_FILTERS, ...f }, new Map([[2, "rpg"]])));
+  it("choose from the wishlist and all groups, and from friends' games only when asked", () => {
+    expect(pool({ onSale: true })).toEqual([1, 2]);
+    expect(pool({ recommended: true })).toEqual([1, 2, 3]);
+    expect(pool({ from: ["a"], reply: "declined" })).toEqual([4]);
+  });
+
+  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], groups: [{ id: "rpg", name: "Role play", shareSlug: null, appids: [], alert: null }] };
+  it("put their criteria into words", () => {
+    const f: typeof NO_FILTERS = { ...NO_FILTERS, onSale: true, atLow: true, maxPrice: 10, tag: 5, folder: "rpg", from: ["a", "gone"] };
+    const list = inWords(f, "sale", lists);
+    expect(list.map((c) => c.text)).toEqual(["$10 or less", "On sale", "Lowest price since the last sale", "RPG", 'In "Role play"', "Recommended by Alex or a former friend"]);
+    expect(list.reduce((rest, c) => ({ ...rest, ...c.off }), f)).toEqual(NO_FILTERS);
+    expect(suggestName(list, 30)).toBe("$10 or less, On sale");
+    expect(inWords({ ...NO_FILTERS, folder: "gone" }, "year", lists)[0]!.text).toBe("In a deleted group");
+  });
+  it("have every filter in words", () => {
+    const all: typeof NO_FILTERS = { text: "a", onSale: true, atLow: true, maxPrice: 1, minDiscount: 1, minReviews: 1, tag: 5, label: "x", status: "released", folder: "wishlist", recommended: true, from: ["a"], fromAll: true, reply: "all" };
+    const list = inWords(all, "ever", lists);
+    expect(list.reduce((rest, c) => ({ ...rest, ...c.off }), all)).toEqual(NO_FILTERS);
+    expect(readView(writeView({ ...readView(""), period: "ever", filters: all }))).toMatchObject({ period: "ever", filters: all });
+  });
+  it("still understand addresses that were saved earlier", () => {
+    expect(readView("ungrouped=1").filters.folder).toBe("wishlist");
+    expect(readView("all").filters).toEqual(NO_FILTERS);
   });
 });
 
@@ -119,10 +175,10 @@ describe("recommendations", () => {
   const received = [rec(1, "s", 30), rec(1, "a", 10), rec(2, "k", 40), rec(3, "s", 20, "declined"), rec(4, "gone", 5)];
   const recs = byGame(received, friends);
   const list = [1, 2, 3, 4].map((id) => entry(id, { recs: recs.get(id) ?? [] }));
-  const run = (from: string[], fromAll = false) => ids(filterEntries(list, { ...NO_FILTERS, from, fromAll }, new Set()));
+  const run = (from: string[], fromAll = false) => ids(filterEntries(list, { ...NO_FILTERS, from, fromAll }, new Map()));
 
   it("filters by any friend", () => {
-    expect(ids(filterEntries(list, { ...NO_FILTERS, recommended: true }, new Set()))).toEqual([1, 2, 3]);
+    expect(ids(filterEntries(list, { ...NO_FILTERS, recommended: true }, new Map()))).toEqual([1, 2, 3]);
     expect(readView(writeView({ ...readView(""), filters: { ...NO_FILTERS, recommended: true } })).filters.recommended).toBe(true);
   });
 

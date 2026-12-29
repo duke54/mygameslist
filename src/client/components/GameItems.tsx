@@ -178,7 +178,7 @@ export const ChipItem = memo(function ChipItem(props: ItemProps) {
 
 /** One line of the grid. Its columns match those named in GameList. */
 export const GridItem = memo(function GridItem(props: ItemProps) {
-  const { entry, compact, selected, onSelect, since } = props;
+  const { entry, compact, selected, onSelect, period } = props;
   const cell = compact ? "px-2 py-0.5" : "px-2 py-2";
   return (
     <tr data-game={entry.appid} className={`border-t border-line ${selected ? "bg-raised" : "hover:bg-raised/50"}`}>
@@ -221,7 +221,7 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
           {entry.price?.text ?? <span className="font-medium text-soft">{entry.isFree ? "Free" : "None"}</span>}
         </span>
       </td>
-      {since !== null && <td className={`${cell} whitespace-nowrap text-right text-soft max-lg:hidden`}>{entry.since && props.money(entry.since.low)}</td>}
+      {period !== null && <td className={`${cell} whitespace-nowrap text-right text-soft max-lg:hidden`}>{entry.lows?.[period] && props.money(entry.lows[period].low)}</td>}
       <td className={`${cell} max-sm:hidden`}>
         <Actions {...props} small={compact} />
       </td>

@@ -59,7 +59,7 @@ export function SharedGroup({ slug, say }: { slug: string; say: (message: string
         <div className="mb-3">
           <DisplaySwitch display={display} onChange={setDisplay} />
         </div>
-        <GameList entries={entries} display={display} tagNames={NO_TAGS} money={money} since={null} />
+        <GameList entries={entries} display={display} tagNames={NO_TAGS} money={money} period={null} />
       </div>
     </>
   );

@@ -111,6 +111,10 @@
     outline: 2px dashed var(--color-line);
     outline-offset: -2px;
   }
+  /* Dynamic groups fill themselves, so games cannot be dropped on them. */
+  .dragging:not(.sorting) [data-fills] {
+    opacity: 0.35;
+  }
   .dragging:not(.sorting) [data-drop][data-over] {
     outline: 2px solid var(--color-link);
     background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;

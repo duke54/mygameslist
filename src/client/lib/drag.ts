@@ -243,7 +243,7 @@ export function useReorder(area: RefObject<HTMLElement | null>, onOrder: (id: st
         },
         frame: (m) => {
           const list = item.closest<HTMLElement>("[data-scroll]");
-          const all = [...root.querySelectorAll<HTMLElement>("[data-sort]")];
+          const all = [...root.querySelectorAll<HTMLElement>("[data-sort]")].filter((el) => el.dataset.list === item.dataset.list);
           const rects = all.map((el) => el.getBoundingClientRect());
           // The list is a column on wide screens and a row on small ones.
           const row = rects.length > 1 && rects[1]!.top === rects[0]!.top;

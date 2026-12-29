@@ -1,10 +1,11 @@
-import { useMemo, useState, type FormEvent } from "react";
+import { useMemo, useState } from "react";
 import { Bell, BellRing, Link2, Pencil, Send, Trash2 } from "lucide-react";
-import { LIMITS, type Group } from "../../shared/types";
+import type { Group } from "../../shared/types";
 import { AlertDialog } from "../components/AlertDialog";
 import { Folder } from "../components/Folder";
 import { GroupSummary } from "../components/GroupSummary";
 import { RecommendDialog } from "../components/RecommendDialog";
+import { RenameDialog } from "../components/RenameDialog";
 import { CopyField, Dialog, Link, plural, type Say } from "../components/ui";
 import { alertWords, joinWords } from "../lib/alerts";
 import { navigate } from "../lib/router";
@@ -13,12 +14,10 @@ import type { Library } from "../lib/useLibrary";
 interface Props {
   library: Library;
   group: Group;
-  since: string;
-  onSince: (value: string) => void;
   say: Say;
 }
 
-export function GroupPage({ library, group, since, onSince, say }: Props) {
+export function GroupPage({ library, group, say }: Props) {
   const { entries, money, actions } = library;
   const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | null>(null);
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
@@ -62,8 +61,6 @@ export function GroupPage({ library, group, since, onSince, say }: Props) {
         path={`/groups/${group.id}`}
         current={group.id}
         listed={games}
-        since={since}
-        onSince={onSince}
         say={say}
         empty={
           <>
@@ -78,7 +75,7 @@ export function GroupPage({ library, group, since, onSince, say }: Props) {
 
       {dialog === "alert" && <AlertDialog library={library} group={group} games={games} say={say} onClose={close} />}
       {dialog === "recommend" && <RecommendDialog library={library} appids={group.appids} say={say} onClose={close} />}
-      {dialog === "rename" && <Rename group={group} library={library} onClose={close} />}
+      {dialog === "rename" && <RenameDialog name={group.name} onSave={(name) => actions.updateGroup(group.id, { name })} onClose={close} />}
       {dialog === "share" && <Share group={group} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
@@ -98,27 +95,6 @@ export function GroupPage({ library, group, since, onSince, say }: Props) {
         </Dialog>
       )}
     </>
-  );
-}
-
-function Rename({ group, library, onClose }: { group: Group; library: Library; onClose: () => void }) {
-  const [name, setName] = useState(group.name);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (name.trim() && (await library.actions.updateGroup(group.id, { name }))) onClose();
-  };
-  return (
-    <Dialog title="Rename the group" onClose={onClose}>
-      <form onSubmit={save}>
-        <label className="label" htmlFor="group-name">
-          Group name
-        </label>
-        <input id="group-name" autoFocus className="field" maxLength={LIMITS.nameLength} value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary mt-4 w-full" disabled={!name.trim()}>
-          Save
-        </button>
-      </form>
-    </Dialog>
   );
 }
 

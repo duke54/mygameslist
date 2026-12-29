@@ -38,7 +38,7 @@ export function PickDialog({ title, note, choices, newLabel, initialName = "", m
           {newLabel}
         </label>
         <div className="flex gap-2">
-          <input id="pick-new" autoFocus className="field" maxLength={maxLength} value={name} onChange={(e) => setName(e.target.value)} />
+          <input id="pick-new" data-focus className="field" maxLength={maxLength} value={name} onChange={(e) => setName(e.target.value)} />
           <button className="btn btn-primary" disabled={busy || !name.trim()}>
             <Plus size={18} aria-hidden />
             Create

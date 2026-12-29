@@ -1,10 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LIMITS, type AlertConditions, type Friend, type Game, type Group, type Labels, type Me, type PriceSince, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
+import { LIMITS, type AlertConditions, type DynamicGroup, type Friend, type Game, type Group, type Labels, type Me, type PastLows, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
 import { api, ApiError, explain } from "./api";
-import { startOfDay } from "./dates";
 import { groupOfGames, moveGames, whereAre, type FolderId } from "./folders";
-import { byGame, toEntries } from "./games";
+import { byGame, dynamicPool, filterEntries, toEntries, type Entry } from "./games";
 import { formatLike } from "../../shared/money";
+import { readView } from "./view";
 
 /** Where the browser keeps the games in the collection. */
 export const COLLECTION = "collection";
@@ -21,7 +21,7 @@ function readCollection(): number[] {
 type Status = "loading" | "ready" | "failed";
 
 /** Loads everything the signed-in pages need and keeps it in step with the server. */
-export function useLibrary(me: Me, sinceDate: string, say: (message: string) => void) {
+export function useLibrary(me: Me, say: (message: string) => void) {
   const [status, setStatus] = useState<Status>("loading");
   const [error, setError] = useState("");
   const [wishlist, setWishlist] = useState<WishlistItem[]>([]);
@@ -30,13 +30,14 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
   const [settled, setSettled] = useState(false);
   const [tagNames, setTagNames] = useState<Record<number, string>>({});
   const [groups, setGroups] = useState<Group[]>([]);
+  const [dynamicGroups, setDynamicGroups] = useState<DynamicGroup[]>([]);
   const [labels, setLabels] = useState<Labels>({});
   const [friends, setFriends] = useState<Friend[]>([]);
   const [received, setReceived] = useState<Received[]>([]);
   const [sent, setSent] = useState<Sent[]>([]);
   const [collection, setCollection] = useState(readCollection);
   const requested = useRef(new Set<number>());
-  const [since, setSince] = useState<Record<number, PriceSince>>({});
+  const [lows, setLows] = useState<Record<number, PastLows>>({});
   const [importing, setImporting] = useState(false);
   const [attempt, setAttempt] = useState(0);
 
@@ -45,9 +46,10 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     setStatus("loading");
     setSettled(false);
     (async () => {
-      const [items, groupList, labelMap, friendList, recommendations] = await Promise.all([
+      const [items, groupList, dynamicList, labelMap, friendList, recommendations] = await Promise.all([
         api.wishlist(),
         api.groups(),
+        api.dynamicGroups(),
         api.labels(),
         api.friends(),
         api.recommendations(),
@@ -55,6 +57,7 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
       if (!current) return;
       setWishlist(items);
       setGroups(groupList);
+      setDynamicGroups(dynamicList);
       setLabels(labelMap);
       setFriends(friendList);
       setReceived(recommendations.received);
@@ -82,33 +85,39 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
 
   // Lowest prices are read once all games are in, because loading them also records today's prices.
   useEffect(() => {
-    const from = startOfDay(sinceDate);
-    if (from === null || !settled) {
-      setSince({});
-      return;
-    }
+    if (!settled) return;
     let current = true;
     const ids = [...games.values()].filter((g) => g.price).map((g) => g.appid);
     (async () => {
-      const first = await api.pricesSince(ids, from);
+      const first = await api.pastLows(ids);
       if (!current) return;
-      setSince(first.prices);
+      setLows(first.prices);
       if (!me.canImportPrices || first.missing.length === 0) return;
       setImporting(true);
       await api.importPrices(first.missing);
-      const second = await api.pricesSince(ids, from);
-      if (current) setSince(second.prices);
+      const second = await api.pastLows(ids);
+      if (current) setLows(second.prices);
     })()
       .catch((e) => current && say(`Past prices could not be loaded. ${explain(e)}`))
       .finally(() => current && setImporting(false));
     return () => {
       current = false;
     };
-  }, [sinceDate, settled, games, me.canImportPrices, say]);
+  }, [settled, games, me.canImportPrices, say]);
 
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
-  const entries = useMemo(() => toEntries(games, wishlist, labels, since, recs), [games, wishlist, labels, since, recs]);
+  const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs), [games, wishlist, labels, lows, recs]);
   const folders = useMemo(() => groupOfGames(groups), [groups]);
+  /** The games of each dynamic group, worked out again whenever anything about them changes. */
+  const dynamicGames = useMemo(() => {
+    const all = [...entries.values()];
+    return new Map<string, Entry[]>(
+      dynamicGroups.map((g) => {
+        const { filters, period } = readView(g.query);
+        return [g.id, filterEntries(dynamicPool(all, filters, folders), filters, folders, period)];
+      }),
+    );
+  }, [entries, dynamicGroups, folders]);
   const held = useMemo(() => new Set(collection), [collection]);
   const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid) && !held.has(i.appid)).length, [wishlist, folders, held]);
   const latestGroups = useRef(groups);
@@ -163,10 +172,29 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
       },
       /** Shows the new order at once, and takes it back if it could not be saved. */
       async orderGroups(ids: string[]) {
-        const sort = (list: Group[], order: string[]) => [...list].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
         const before = latestGroups.current.map((g) => g.id);
-        setGroups((list) => sort(list, ids));
-        if (!(await attemptChange(inTurn(() => api.orderGroups(ids).then(() => true))))) setGroups((list) => sort(list, before));
+        setGroups((list) => inOrder(list, ids));
+        if (!(await attemptChange(inTurn(() => api.orderGroups(ids).then(() => true))))) setGroups((list) => inOrder(list, before));
+      },
+      /** `before` is the order to go back to if the new one could not be saved. */
+      async orderDynamic(ids: string[], before: string[]) {
+        setDynamicGroups((list) => inOrder(list, ids));
+        if (!(await attemptChange(inTurn(() => api.orderDynamic(ids).then(() => true))))) setDynamicGroups((list) => inOrder(list, before));
+      },
+      async createDynamic(name: string, query: string) {
+        const group = await attemptChange(api.createDynamic(name, query));
+        if (group) setDynamicGroups((list) => [...list, group]);
+        return group;
+      },
+      async updateDynamic(id: string, change: { name?: string; query?: string }) {
+        const group = await attemptChange(api.updateDynamic(id, change));
+        if (group) setDynamicGroups((list) => list.map((g) => (g.id === id ? group : g)));
+        return group;
+      },
+      async deleteDynamic(id: string) {
+        const done = await attemptChange(api.deleteDynamic(id).then(() => true));
+        if (done) setDynamicGroups((list) => list.filter((g) => g.id !== id));
+        return done;
       },
       /** The games leave the groups that they are in now. */
       async createGroup(name: string, appids: number[]) {
@@ -279,6 +307,8 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     expected,
     tagNames,
     groups,
+    dynamicGroups,
+    dynamicGames,
     labels,
     friends,
     received,
@@ -290,6 +320,8 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     actions,
   };
 }
+
+const inOrder = <T extends { id: string }>(list: T[], ids: string[]) => [...list].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 
 export type Library = ReturnType<typeof useLibrary>;
 

@@ -1,5 +1,8 @@
 const DATE = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", year: "numeric" });
 
+/** In seconds. */
+export const YEAR = 365 * 86_400;
+
 export const formatDate = (seconds: number) => DATE.format(new Date(seconds * 1000));
 
 const MOMENT = new Intl.DateTimeFormat("en-GB", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" });

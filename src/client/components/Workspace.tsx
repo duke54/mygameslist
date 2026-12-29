@@ -15,7 +15,7 @@ export const useArea = () => useContext(Area);
  * The frame around every list. The folders on the left stay in place, and only the middle column changes
  * when another folder is opened, as in a desktop program.
  */
-export function Workspace({ library, current, say, children }: { library: Library; /** A group, "recommended", "budget", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
+export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
   const [naming, setNaming] = useState(false);
   return (

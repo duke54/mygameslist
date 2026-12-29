@@ -1,16 +1,12 @@
 import { Check, ThumbsDown, ThumbsUp } from "lucide-react";
 import type { Reply } from "../../shared/types";
+import { REPLY_TEXT } from "../lib/criteria";
 import { formatDate } from "../lib/dates";
 import { replyOf, type Entry, type Filters } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { nameList, Picture } from "./Person";
 import { plural } from "./ui";
 
-export const REPLY_TEXT: Record<Reply, string> = {
-  interested: "Interested",
-  owned: "Owned",
-  declined: "Not for me",
-};
 const REPLY_ICON = { interested: ThumbsUp, owned: Check, declined: ThumbsDown };
 
 /** Overlapping pictures of the friends who recommended a game. */

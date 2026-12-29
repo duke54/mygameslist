@@ -1,6 +1,6 @@
 import { MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
-import type { Reply } from "../../shared/types";
-import { formatDate } from "../lib/dates";
+import type { Period, Reply } from "../../shared/types";
+import { formatDate, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
 import { plural } from "./ui";
@@ -11,8 +11,8 @@ export interface ItemProps {
   compact: boolean;
   tagNames: Record<number, string>;
   money: (amount: number) => string;
-  /** Unix seconds of the chosen start date, or null when none is set. */
-  since: number | null;
+  /** The time that lowest prices are shown for, or null where they are not shown. */
+  period: Period | null;
   selected: boolean;
   onSelect?: (appid: number, selected: boolean) => void;
   onRemoveLabel?: (label: string, appid: number) => void;
@@ -145,19 +145,18 @@ export function Actions({ entry, onReviews, onRecommend, onRemove, small = false
   );
 }
 
-export function Low({ entry, money, since }: Pick<ItemProps, "entry" | "money" | "since">) {
-  if (since === null || !entry.since) return null;
-  const { low, at, knownFrom } = entry.since;
+export function Low({ entry, money, period }: Pick<ItemProps, "entry" | "money" | "period">) {
+  const found = period && entry.lows?.[period];
+  if (!found) return null;
+  const { knownFrom } = entry.lows!;
+  const { low, at } = found;
   const atLow = entry.price !== null && entry.price.final <= low;
-  // Without records back to the chosen date, the low only covers the time that is known.
-  const complete = knownFrom <= since;
-  if (atLow) {
-    return complete ? (
-      <p className="text-sm text-good">At its low</p>
-    ) : (
-      <p className="text-sm text-soft">Lowest since {formatDate(knownFrom)}</p>
-    );
+  if (period === "sale") {
+    return atLow ? <p className="text-sm text-good">No more than in the last sale</p> : <p className="text-sm text-soft">Last sale {money(low)}, {formatDate(at)}</p>;
   }
+  // Without records for the whole year, the low only covers the time that is known.
+  const complete = period === "year" && knownFrom <= Date.now() / 1000 - YEAR;
+  if (atLow) return <p className={`text-sm ${complete ? "text-good" : "text-soft"}`}>Lowest {complete ? "in a year" : `since ${formatDate(knownFrom)}`}</p>;
   return (
     <p className="text-sm text-soft">
       Low {money(low)}, {formatDate(at)}

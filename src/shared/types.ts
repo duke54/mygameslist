@@ -158,6 +158,34 @@ export interface FoundGame {
   header: string | null;
 }
 
+/** The stretches of time that a lowest price can be looked up for. */
+export const PERIODS = ["sale", "year", "ever"] as const;
+export type Period = (typeof PERIODS)[number];
+
+export interface LowPrice {
+  low: number;
+  /** Unix seconds when the low began, or the start of the period if it was already in effect. */
+  at: number;
+}
+
+/** Lowest prices of a game for which more than one price is known. */
+export interface PastLows {
+  /** Unix seconds of the earliest known price for the game. */
+  knownFrom: number;
+  /** Since the start of the last sale that has ended. Null when no such sale is known. */
+  sale: LowPrice | null;
+  year: LowPrice;
+  ever: LowPrice;
+}
+
+/** Filters and sorting saved under a name. Its games are those that meet the criteria at the moment. */
+export interface DynamicGroup {
+  id: string;
+  name: string;
+  /** The criteria, written as in the address of a list. */
+  query: string;
+}
+
 export interface PriceSince {
   low: number;
   /** Unix seconds when the low began, or the chosen date if it was already in effect. */
@@ -202,6 +230,8 @@ export const LIMITS = {
   reviewsPerPage: 10,
   importsPerRequest: 20,
   groups: 200,
+  dynamicGroups: 50,
+  queryLength: 4000,
   gamesPerGroup: 500,
   nameLength: 60,
   labelLength: 30,

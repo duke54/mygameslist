@@ -3,14 +3,14 @@ import { Miniflare } from "miniflare";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/worker/env";
 import { app } from "../../src/worker/index";
-import { lowestSince, recordPrices, refreshTracked } from "../../src/worker/prices";
+import { lowestSince, pastLows, recordPrices, refreshTracked } from "../../src/worker/prices";
 import { toGame } from "../../src/worker/steam";
 
 const ORIGIN = "https://games.test";
 const STEAM_ID = "76561198000000001";
 const OTHER_ID = "76561198000000002";
 const THIRD_ID = "76561198000000003";
-const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "labels", "users", "price_points", "tracked_games"];
+const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "dynamic_groups", "labels", "users", "price_points", "tracked_games"];
 
 let env: Env;
 const server = new Miniflare({
@@ -316,6 +316,33 @@ describe("groups and tags", () => {
     expect(await names()).toBe("CABD");
   });
 
+  it("saves criteria as dynamic groups", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const make = async (name: string, query: unknown = "sale=1&off=50") => call("POST", "/api/dynamic", { name, query });
+    const a = await make("Half price");
+    expect(a).toMatchObject({ status: 201, body: { name: "Half price", query: "sale=1&off=50" } });
+    const b = (await make("Short", "max=5")).body;
+    for (const bad of [undefined, 5, "", "x".repeat(4001)]) expect((await make("Bad", bad ?? null)).status).toBe(400);
+    expect((await make(" ")).status).toBe(400);
+
+    const path = `/api/dynamic/${a.body.id}`;
+    expect((await call("PATCH", path, { query: "sale=1" })).body).toEqual({ id: a.body.id, name: "Half price", query: "sale=1" });
+    expect((await call("PATCH", path, { name: "Sales" })).body).toEqual({ id: a.body.id, name: "Sales", query: "sale=1" });
+    expect((await call("PATCH", path, { query: "" })).status).toBe(400);
+    expect((await call("PUT", "/api/dynamic/order", { ids: [b.id, a.body.id] })).status).toBe(204);
+    expect((await call("PUT", "/api/dynamic/order", { ids: [b.id] })).status).toBe(409);
+    expect((await call("GET", "/api/dynamic")).body.map((g: any) => g.name)).toEqual(["Short", "Sales"]);
+
+    // They belong to one person.
+    expect((await other("GET", "/api/dynamic")).body).toEqual([]);
+    expect((await other("PATCH", path, { name: "Mine" })).status).toBe(404);
+    expect((await other("DELETE", path)).status).toBe(404);
+    expect((await call("DELETE", path)).status).toBe(204);
+    for (let i = 1; i < 50; i++) await make(`Group ${i}`);
+    expect(await make("One more")).toMatchObject({ status: 409, body: { error: "too_many_dynamic" } });
+  });
+
   it("does not move games when the group has no room", async () => {
     const call = as((await signIn()).cookie);
     const { body: full } = await call("POST", "/api/groups", { name: "Full", appids: Array.from({ length: 500 }, (_, i) => i + 1) });
@@ -396,8 +423,9 @@ describe("groups and tags", () => {
     const call = as(cookie);
     await call("POST", "/api/groups", { name: "Gone", appids: [1] });
     await call("POST", "/api/labels", { label: "Gone", appids: [1] });
+    await call("POST", "/api/dynamic", { name: "Gone", query: "sale=1" });
     expect((await call("DELETE", "/api/account")).status).toBe(204);
-    for (const table of ["users", "groups", "group_games", "labels"]) {
+    for (const table of ["users", "groups", "group_games", "dynamic_groups", "labels"]) {
       const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
       expect(row?.n, table).toBe(0);
     }
@@ -613,6 +641,26 @@ describe("price history", () => {
     expect(await lowestSince(env.DB, [1], "DE", 0)).toEqual({});
   });
 
+  it("finds the lows since the last sale, in the last year and ever", async () => {
+    const now = 1_800_000_000;
+    const ago = (days: number) => now - days * 86_400;
+    const points: [number, number][] = [[1000, 900], [100, 800], [1000, 700], [500, 300], [400, 290], [1000, 280], [300, 200], [1000, 190], [600, 100], [550, 95], [1000, 90]];
+    for (const [cents, days] of points) await recordPrices(env.DB, [game(1, cents)], "US", ago(days));
+    await recordPrices(env.DB, [game(2, 1000)], "US", ago(50));
+    const lows = async () => pastLows(env.DB, [1, 2], "US", now);
+    // Between sales, and for a sale that changed its price on the way.
+    expect(await lows()).toEqual({
+      1: { knownFrom: ago(900), sale: { low: 550, at: ago(95) }, year: { low: 300, at: ago(200) }, ever: { low: 100, at: ago(800) } },
+    });
+    // A sale that is running now is compared with the one before it.
+    await recordPrices(env.DB, [game(1, 700), game(2, 500)], "US", ago(1));
+    expect((await lows())[1]!.sale).toEqual({ low: 550, at: ago(95) });
+    await recordPrices(env.DB, [game(1, 450)], "US", now);
+    expect((await lows())[1]!.sale).toEqual({ low: 450, at: now });
+    // The first sale of a game has none before it.
+    expect((await lows())[2]).toEqual({ knownFrom: ago(50), sale: null, year: { low: 500, at: ago(1) }, ever: { low: 500, at: ago(1) } });
+  });
+
   it("refreshes games that have not been checked recently", async () => {
     const day = 86_400;
     await recordPrices(env.DB, [game(1, 1000), game(2, 1000)], "US", 100);
@@ -637,14 +685,14 @@ describe("price history", () => {
         const deal = { price: { amountInt: 250 }, regular: { amountInt: 1000 }, cut: 75 };
         return [{ timestamp: "2026-06-25T19:00:00+02:00", deal }, { timestamp: "2026-01-01T00:00:00Z", deal: null }];
       });
-      const since = { appids: [1, 2], since: 0 };
-      const before = await request("/api/prices/since", { method: "POST", json: since, headers });
-      expect(await before.json()).toMatchObject({ missing: [1, 2] });
+      const list = { appids: [1, 2] };
+      const before = await request("/api/prices/lows", { method: "POST", json: list, headers });
+      expect(await before.json()).toEqual({ prices: {}, missing: [1, 2] });
       await request("/api/prices/import", { method: "POST", json: { appids: [1, 2] }, headers });
-      const after = await request("/api/prices/since", { method: "POST", json: since, headers });
+      const after = await request("/api/prices/lows", { method: "POST", json: list, headers });
       expect(await after.json()).toMatchObject({
         missing: [],
-        prices: { 1: { low: 250, at: Date.parse("2026-06-25T17:00:00Z") / 1000 }, 2: { low: 1000 } },
+        prices: { 1: { ever: { low: 250, at: Date.parse("2026-06-25T17:00:00Z") / 1000 } } },
       });
       expect(mock).toHaveBeenCalledTimes(2);
     } finally {

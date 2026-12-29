@@ -1,15 +1,15 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
-import { Folder as FolderIcon, FolderInput, FolderPlus, Heart, Inbox, Send, Tag, X } from "lucide-react";
-import { LIMITS, type Reply } from "../../shared/types";
-import { oneYearAgo, startOfDay } from "../lib/dates";
+import { Folder as FolderIcon, FolderInput, FolderPlus, Heart, Inbox, ListFilter, Save, Send, Tag, Undo2, X } from "lucide-react";
+import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
 import { newGroupName, whereAre, type FolderId } from "../lib/folders";
-import { arrange, filterEntries, filterReplies, isSetAside, sortEntries, SORTS, total, type Entry, type SortKey } from "../lib/games";
+import { arrange, countFilters, dynamicPool, filterEntries, filterReplies, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { useView } from "../lib/view";
 import { Collection, DROP_COLLECTION, DROP_LIST } from "./Collection";
 import { DisplaySwitch } from "./DisplaySwitch";
+import { DynamicDialog } from "./DynamicDialog";
 import { GameList } from "./GameList";
 import { DROP_NEW, DROP_WISHLIST } from "./GroupRail";
 import { PickDialog } from "./PickDialog";
@@ -23,38 +23,42 @@ interface Props {
   library: Library;
   /** The address of the page, which also keeps the filters. */
   path: string;
-  /** A group, "recommended", or null for the wishlist. */
+  /** A group, "recommended", "dynamic" with or without an ID, or null for the wishlist. */
   current: string | null;
-  /** The games in the folder. */
+  /** The games in the folder. For a dynamic group, the games that it can choose from. */
   listed: Entry[];
   sortFirst?: SortKey;
-  since: string;
-  onSince: (value: string) => void;
   say: Say;
   /** Shown when the folder holds nothing. */
   empty: ReactNode;
+  /** Makes the list a dynamic group, whose filters and sorting are saved. `group` is null for a new one. */
+  dynamic?: { group: DynamicGroup | null };
+  /** Drawn at the top, from the games that the list shows. */
+  header?: (games: Entry[]) => ReactNode;
 }
 
 interface Pick {
-  kind: "move" | "create" | "tag" | "recommend";
+  kind: "move" | "create" | "tag" | "recommend" | "dynamic";
   appids: number[];
   name?: string;
   /** The games come from the collection, which has done its work once they are in a group. */
   held?: boolean;
 }
 
-/** The contents of the wishlist, a group or the recommended games: filters, sections, selection and dragging. */
-export function Folder({ library, path, current, listed: contents, sortFirst = "discount", since, onSince, say, empty }: Props) {
+/** The contents of the wishlist, a group, a dynamic group or the recommended games: filters, sections, selection and dragging. */
+export function Folder({ library, path, current, listed: contents, sortFirst = "discount", say, empty, dynamic, header }: Props) {
   const { folders, tagNames, money, actions, friends, groups, collection, held } = library;
   const recommended = current === "recommended";
   const group = groups.find((g) => g.id === current);
-  const saved = useView(path, sortFirst);
-  // A saved view can name a friend who has been removed since.
+  const isDynamic = dynamic !== undefined;
+  const saved = useView(path, sortFirst, dynamic?.group?.query);
+  // An address can name a friend who has been removed since. The criteria of a dynamic group stay as they are,
+  // because it would otherwise fill with games that nobody asked for.
   const state = useMemo(() => {
     const { filters } = saved.view;
     const from = filters.from.filter((id) => friends.some((f) => f.id === id));
-    return from.length === filters.from.length ? saved : { ...saved, view: { ...saved.view, filters: { ...filters, from } } };
-  }, [saved, friends]);
+    return isDynamic || from.length === filters.from.length ? saved : { ...saved, view: { ...saved.view, filters: { ...filters, from } } };
+  }, [saved, friends, isDynamic]);
   const { view } = state;
   const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<Pick | null>(null);
@@ -63,14 +67,16 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
 
   // Games in the collection are out of the way until they are taken out of it. Their folder does not change.
   const listed = useMemo(() => contents.filter((e) => !held.has(e.appid)), [contents, held]);
-  const away = contents.length - listed.length;
 
   const { reply } = view.filters;
   const answered = useMemo(() => (recommended ? filterReplies(listed, reply) : listed), [listed, recommended, reply]);
-  const shown = useMemo(
-    () => sortEntries(filterEntries(answered, view.filters, folders), view.sort, view.reversed),
-    [answered, view, folders],
-  );
+  const [shown, away] = useMemo(() => {
+    const { filters, period, sort, reversed } = view;
+    const pool = isDynamic ? dynamicPool(contents, filters, folders) : recommended ? filterReplies(contents, filters.reply) : contents;
+    const all = filterEntries(pool, filters, folders, period);
+    const here = all.filter((e) => !held.has(e.appid));
+    return [sortEntries(here, sort, reversed, period), all.length - here.length];
+  }, [contents, held, view, folders, isDynamic, recommended]);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
   const setAside = recommended && reply === "open" ? listed.filter(isSetAside).length : 0;
@@ -173,13 +179,20 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   const hidden = chosen.length - shownIds.filter((id) => selected.has(id)).length;
   /** Sorts by a column of the grid, or turns the order around when it is already the one in use. */
   const sortBy = (sort: SortKey) => {
-    if ("needsDate" in SORTS[sort] && !since) onSince(oneYearAgo());
     state.change(sort === view.sort ? { reversed: !view.reversed } : { sort, reversed: false });
   };
   const chosenIds = () => shownFirst(chosen, shownIds);
 
+  const saveChanges = async () => {
+    const { id, name } = dynamic!.group!;
+    if (await actions.updateDynamic(id, { query: saved.query })) say(`"${name}" now uses these criteria.`);
+  };
+  const isNew = dynamic?.group === null;
+  const nothingToSave = countFilters(view.filters) === 0 && !view.filters.text.trim();
+
   return (
     <>
+      {header?.(shown)}
       {/* On phones the space inside the list is used instead, so that games appear sooner. */}
       <div className="mt-4 md:my-5">
         <div className="max-md:hidden">
@@ -192,7 +205,31 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
         </div>
       )}
       <div data-still>
-        <Toolbar library={library} entries={listed} recommended={recommended} state={state} since={since} onSince={onSince} />
+        <Toolbar library={library} entries={listed} kind={isDynamic ? "dynamic" : recommended ? "recommended" : "folder"} state={state} startOpen={isNew}>
+          {dynamic?.group && saved.edited && (
+            <>
+              <button className="btn btn-primary" onClick={saveChanges} disabled={nothingToSave}>
+                <Save size={18} aria-hidden />
+                Save changes
+              </button>
+              <button className="btn" onClick={saved.reset}>
+                <Undo2 size={18} aria-hidden />
+                Undo changes
+              </button>
+            </>
+          )}
+          {(!dynamic?.group || saved.edited) && (
+            <button
+              className={`btn ${isNew ? "btn-primary" : "border-dynamic/70"}`}
+              onClick={() => setDialog({ kind: "dynamic", appids: [] })}
+              disabled={nothingToSave}
+              title={nothingToSave ? "Choose at least one filter first" : undefined}
+            >
+              <ListFilter size={18} className={isNew ? "" : "text-dynamic"} aria-hidden />
+              {dynamic?.group ? "Save as new" : "Save as dynamic group"}
+            </button>
+          )}
+        </Toolbar>
         <div className="mt-4">
           <DisplaySwitch display={display} onChange={setDisplay} />
         </div>
@@ -228,10 +265,14 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
 
         {listed.length > 0 && shown.length === 0 && !library.loading && (
           <div className="panel mt-3 p-8 text-center">
-            <p className="text-lg font-semibold">No games match these filters</p>
-            <button className="btn mt-4" onClick={state.clear}>
-              Clear all filters
-            </button>
+            <p className="text-lg font-semibold">{away ? "Every matching game is in the Collection" : dynamic?.group && !saved.edited ? "No game meets the criteria at the moment" : "No games match these filters"}</p>
+            {dynamic?.group && !saved.edited ? (
+              <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the criteria.</p>
+            ) : (
+              <button className="btn mt-4" onClick={state.clear}>
+                Clear all filters
+              </button>
+            )}
           </div>
         )}
         {contents.length > 0 && listed.length === 0 && !library.loading && (
@@ -250,7 +291,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
                 display={display}
                 tagNames={tagNames}
                 money={money}
-                since={startOfDay(since)}
+                period={view.period}
                 selected={selected}
                 onSelect={select}
                 onRemove={group && remove}
@@ -286,6 +327,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
       {drag && <DropTray library={library} current={current} />}
       {drag && <Ghost ref={ghost} drag={drag} library={library} />}
 
+      {dialog?.kind === "dynamic" && <DynamicDialog library={library} view={view} current={current} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
         <PickDialog
@@ -296,7 +338,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
           choices={
             dialog.kind === "move"
               ? [
-                  ...(group ? [{ key: DROP_WISHLIST, name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
+                  ...(dialog.appids.some((id) => folders.has(id)) ? [{ key: DROP_WISHLIST, name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
                   ...groups.filter((g) => g !== group).map((g) => ({ key: g.id, name: g.name, note: plural(g.appids.filter((id) => !held.has(id)).length, "game") })),
                 ]
               : []

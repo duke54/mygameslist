@@ -1,10 +1,13 @@
-import type { Game, PriceSince } from "../shared/types";
+import type { Game, PastLows, Period, PriceSince } from "../shared/types";
 import { itadKey, type Env } from "./env";
 import { fetchGames } from "./steam";
 
 const ITAD = "https://api.isthereanydeal.com";
 const ITAD_STEAM_SHOP = 61;
 const DAY = 86_400;
+const YEAR = 365 * DAY;
+/** Earlier than any price that the service can hold, so an import brings all of them. */
+const FIRST_PRICES = "2003-09-12T00:00:00Z";
 
 interface Point {
   appid: number;
@@ -80,6 +83,50 @@ export async function lowestSince(
   );
 }
 
+/**
+ * Lowest prices since the last sale, in the last year and ever. Games with a single known price are left out,
+ * because there is nothing to compare it with.
+ */
+export async function pastLows(db: D1Database, appids: number[], country: string, now: number): Promise<Record<number, PastLows>> {
+  const year = now - YEAR;
+  const { results } = await db
+    .prepare(
+      `WITH known AS (
+         SELECT p.appid, MIN(p.ts) AS first, MAX(iif(p.discount = 0, p.ts, NULL)) AS last_full
+         FROM json_each(?1) ids JOIN price_points p ON p.appid = ids.value AND p.country = ?2
+         GROUP BY p.appid HAVING COUNT(*) > 1
+       ),
+       -- The last sale price that a full price has followed. A sale that is still running does not count.
+       ended AS (
+         SELECT k.appid, (SELECT MAX(ts) FROM price_points
+                          WHERE appid = k.appid AND country = ?2 AND ts < k.last_full AND discount > 0) AS ts
+         FROM known k
+       ),
+       periods AS (
+         SELECT 'ever' AS period, appid, 0 AS start FROM known
+         UNION ALL
+         SELECT 'year', appid, COALESCE((SELECT MAX(ts) FROM price_points
+                                         WHERE appid = known.appid AND country = ?2 AND ts <= ?3), 0) FROM known
+         UNION ALL
+         -- The sale begins after the full price that came before it, whatever number of steps it had.
+         SELECT 'sale', appid, COALESCE((SELECT MAX(ts) + 1 FROM price_points
+                                         WHERE appid = ended.appid AND country = ?2 AND ts < ended.ts AND discount = 0), 0)
+         FROM ended WHERE ts IS NOT NULL
+       )
+       SELECT s.period, s.appid, MIN(p.price) AS low, p.ts, (SELECT first FROM known WHERE appid = s.appid) AS known
+       FROM periods s JOIN price_points p ON p.appid = s.appid AND p.country = ?2 AND p.ts >= s.start
+       GROUP BY s.appid, s.period`,
+    )
+    .bind(JSON.stringify(appids), country, year)
+    .all<{ period: Period; appid: number; low: number; ts: number; known: number }>();
+  const lows: Record<number, Partial<PastLows>> = {};
+  for (const { period, appid, low, ts, known } of results) {
+    const game = (lows[appid] ??= { knownFrom: known, sale: null });
+    game[period] = { low, at: period === "year" ? Math.max(ts, year) : ts };
+  }
+  return lows as Record<number, PastLows>;
+}
+
 /** Games in the list whose past prices have not been imported yet. */
 export async function notImported(db: D1Database, appids: number[], country: string) {
   const { results } = await db
@@ -93,7 +140,7 @@ export async function notImported(db: D1Database, appids: number[], country: str
   return results.map((r) => r.appid);
 }
 
-/** Imports up to a few years of Steam prices from IsThereAnyDeal for a small set of games. */
+/** Imports all past Steam prices that IsThereAnyDeal has for a small set of games. */
 export async function importHistory(env: Env, appids: number[], country: string, now: number) {
   const key = itadKey(env);
   if (!key) return;
@@ -107,14 +154,13 @@ export async function importHistory(env: Env, appids: number[], country: string,
   if (!lookup.ok) throw new Error(`IsThereAnyDeal lookup answered ${lookup.status}`);
   const ids = (await lookup.json()) as Record<string, string | null>;
 
-  const since = new Date((now - 5 * 365 * DAY) * 1000).toISOString().slice(0, 19) + "Z";
   const done: number[] = [];
   const points: Point[] = [];
   await Promise.all(
     appids.map(async (appid) => {
       const id = ids[`app/${appid}`];
       if (id) {
-        const query = new URLSearchParams({ id, country, shops: String(ITAD_STEAM_SHOP), since });
+        const query = new URLSearchParams({ id, country, shops: String(ITAD_STEAM_SHOP), since: FIRST_PRICES });
         const res = await fetch(`${ITAD}/games/history/v2?${query}`, {
           headers,
           signal: AbortSignal.timeout(15_000),

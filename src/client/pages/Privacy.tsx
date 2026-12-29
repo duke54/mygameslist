@@ -15,7 +15,7 @@ export function Privacy() {
         <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
-        <li>Groups, their names and games, and custom tags.</li>
+        <li>Groups, their names and games, the filters saved as dynamic groups, and custom tags.</li>
         <li>Alerts on groups, the reports they produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
@@ -27,7 +27,7 @@ export function Privacy() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        layout, price date and games in the Collection on the device, and a purchase in progress until the tab is closed.
+        layout and games in the Collection on the device, and a purchase in progress until the tab is closed.
       </p>
 
       <h2>Sharing</h2>
@@ -60,7 +60,7 @@ export function Privacy() {
 
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, alerts, devices, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic groups, alerts, devices, shared links and custom
         tags immediately and permanently.
       </p>
     </article>

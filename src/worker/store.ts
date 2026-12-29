@@ -1,4 +1,4 @@
-import { LIMITS, type Group, type Labels } from "../shared/types";
+import { LIMITS, type DynamicGroup, type Group, type Labels } from "../shared/types";
 
 export async function saveUser(db: D1Database, steamId: string, country: string, now: number) {
   await db
@@ -30,6 +30,7 @@ export async function deleteUser(db: D1Database, steamId: string) {
       .prepare("DELETE FROM group_games WHERE group_id IN (SELECT id FROM groups WHERE steam_id = ?1)")
       .bind(steamId),
     db.prepare("DELETE FROM groups WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM dynamic_groups WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM labels WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM recommendations WHERE ?1 IN (from_id, to_id)").bind(steamId),
     db.prepare("DELETE FROM friendships WHERE ?1 IN (steam_id, friend_id)").bind(steamId),
@@ -103,10 +104,10 @@ export async function createGroup(db: D1Database, steamId: string, name: string,
 }
 
 /** Puts the groups in the order of these IDs. */
-export async function orderGroups(db: D1Database, steamId: string, ids: string[]) {
+export async function orderGroups(db: D1Database, table: "groups" | "dynamic_groups", steamId: string, ids: string[]) {
   await db
     .prepare(
-      `UPDATE groups SET position = (SELECT key FROM json_each(?2) WHERE value = groups.id)
+      `UPDATE ${table} SET position = (SELECT key FROM json_each(?2) WHERE value = ${table}.id)
        WHERE steam_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
     )
     .bind(steamId, JSON.stringify(ids))
@@ -153,6 +154,44 @@ export async function removeFromGroup(db: D1Database, id: string, appids: number
     .prepare("DELETE FROM group_games WHERE group_id = ?1 AND appid IN (SELECT value FROM json_each(?2))")
     .bind(id, JSON.stringify(appids))
     .run();
+}
+
+export async function listDynamicGroups(db: D1Database, steamId: string): Promise<DynamicGroup[]> {
+  const { results } = await db
+    .prepare("SELECT id, name, query FROM dynamic_groups WHERE steam_id = ?1 ORDER BY position, created_at, id")
+    .bind(steamId)
+    .all<DynamicGroup>();
+  return results;
+}
+
+/** Returns null when the limit has been reached. */
+export async function createDynamicGroup(db: D1Database, steamId: string, name: string, query: string, now: number): Promise<DynamicGroup | null> {
+  const id = crypto.randomUUID();
+  const { meta } = await db
+    .prepare(
+      `INSERT INTO dynamic_groups (id, steam_id, name, query, created_at, position)
+       SELECT ?1, ?2, ?3, ?4, ?5, (SELECT COALESCE(MAX(position), -1) + 1 FROM dynamic_groups WHERE steam_id = ?2)
+       WHERE (SELECT COUNT(*) FROM dynamic_groups WHERE steam_id = ?2) < ?6`,
+    )
+    .bind(id, steamId, name, query, now, LIMITS.dynamicGroups)
+    .run();
+  return meta.changes ? { id, name, query } : null;
+}
+
+/** Changes the parts that are not null. Returns null when the user has no such dynamic group. */
+export async function updateDynamicGroup(db: D1Database, steamId: string, id: string, name: string | null, query: string | null) {
+  return db
+    .prepare(
+      `UPDATE dynamic_groups SET name = COALESCE(?3, name), query = COALESCE(?4, query)
+       WHERE steam_id = ?1 AND id = ?2 RETURNING id, name, query`,
+    )
+    .bind(steamId, id, name, query)
+    .first<DynamicGroup>();
+}
+
+export async function deleteDynamicGroup(db: D1Database, steamId: string, id: string): Promise<boolean> {
+  const { meta } = await db.prepare("DELETE FROM dynamic_groups WHERE steam_id = ?1 AND id = ?2").bind(steamId, id).run();
+  return meta.changes > 0;
 }
 
 export async function listLabels(db: D1Database, steamId: string): Promise<Labels> {

@@ -19,7 +19,7 @@ const FEATURES = [
   {
     icon: History,
     title: "Know when a price is good",
-    text: "Choose a date and compare each price with the lowest one recorded since then.",
+    text: "Compare each price with the lowest one since the last sale, in the last year or ever.",
   },
   {
     icon: BellRing,

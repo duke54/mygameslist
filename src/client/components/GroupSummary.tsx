@@ -15,13 +15,15 @@ interface Props {
   games: Game[];
   money: (amount: number) => string;
   say: (message: string) => void;
+  /** Shown over the name. */
+  above?: ReactNode;
   children?: ReactNode;
   /** Draws a box inside a column instead of a band across the page. */
   boxed?: boolean;
 }
 
 /** The top of a group's purchase page: artwork, total price and the buttons that lead to Steam. */
-export function GroupSummary({ name, games, money, say, children, boxed = false }: Props) {
+export function GroupSummary({ name, games, money, say, above, children, boxed = false }: Props) {
   const [confirming, setConfirming] = useState(false);
   const sum = total(games);
   const saved = sum.regular - sum.final;
@@ -52,6 +54,7 @@ export function GroupSummary({ name, games, money, say, children, boxed = false 
       <div className="absolute inset-0 -z-10 bg-linear-to-t from-page via-page/85 to-page/55" />
       <div className={`flex flex-wrap items-end justify-between gap-x-12 gap-y-6 ${boxed ? "p-5 sm:p-7" : "page py-6 sm:min-h-[280px] sm:py-8"}`}>
         <div className="min-w-0 max-w-[760px]">
+          {above}
           <h1 className="break-words text-[clamp(1.9rem,4.2vw,3.1rem)]">{name}</h1>
           <p className="mt-3 text-lg">
             {plural(sum.games, "game")} for <strong className="text-2xl">{money(sum.final)}</strong>
@@ -62,7 +65,8 @@ export function GroupSummary({ name, games, money, say, children, boxed = false 
               </>
             )}
           </p>
-          {sum.unpriced > 0 && <p className="mt-1 text-soft">{plural(sum.unpriced, "game")} without a price not counted.</p>}
+          {/* Where filters change the games, the line keeps its place so that nothing below it moves. */}
+          {(sum.unpriced > 0 || above) && <p className="mt-1 min-h-6 text-soft">{sum.unpriced > 0 && `${plural(sum.unpriced, "game")} without a price not counted.`}</p>}
           {children}
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">

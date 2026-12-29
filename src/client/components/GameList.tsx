@@ -8,7 +8,7 @@ import type { ItemProps } from "./GameParts";
 import { ReviewsDialog } from "./ReviewsDialog";
 import { AdSpace } from "./ui";
 
-interface Props extends Pick<ItemProps, "tagNames" | "money" | "since" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
+interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
   entries: Entry[];
   display: Display;
   selected?: ReadonlySet<number>;
@@ -89,7 +89,7 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
       {layout === "grid" ? (
         <div className="panel overflow-hidden">
           <table className="w-full border-collapse text-sm">
-            <GridHead select={shared.onSelect !== undefined} low={shared.since !== null} sorting={sorting} />
+            <GridHead select={shared.onSelect !== undefined} low={shared.period !== null} sorting={sorting} />
             <tbody data-loose>{items}</tbody>
           </table>
         </div>
@@ -133,7 +133,7 @@ function GridHead({ select, low, sorting }: { select: boolean; low: boolean; sor
         {column("released", "Released", "text-right max-xl:hidden")}
         {column("discount", "Discount", "text-right max-sm:hidden")}
         {column("price", "Price", "text-right")}
-        {low && column("low", "Past low", "text-right max-lg:hidden")}
+        {low && column("low", "Lowest", "text-right max-lg:hidden")}
         <th scope="col" className="max-sm:hidden">
           <span className="sr-only">Actions</span>
         </th>

@@ -1,4 +1,4 @@
-import { useState, type ReactNode } from "react";
+import type { ReactNode } from "react";
 import type { Me } from "../../shared/types";
 import { INVITE } from "../lib/router";
 import { Footer } from "../components/Header";
@@ -8,14 +8,13 @@ import { PRIVACY_SETTINGS_URL } from "../lib/links";
 import { useLibrary } from "../lib/useLibrary";
 import { AlertsPage } from "./AlertsPage";
 import { BudgetPage } from "./BudgetPage";
+import { DynamicPage } from "./DynamicPage";
 import { FriendPage } from "./FriendPage";
 import { FriendsPage } from "./FriendsPage";
 import { GroupPage } from "./GroupPage";
 import { InvitePage } from "./InvitePage";
 import { ProfilePage } from "./ProfilePage";
 import { RecommendedPage, WishlistPage } from "./WishlistPage";
-
-const SINCE_KEY = "since-date";
 
 interface Props {
   me: Me;
@@ -26,12 +25,7 @@ interface Props {
 
 /** Holds the loaded wishlist and groups, so moving between pages does not load them again. */
 export function Library({ me, path, say, onMe }: Props) {
-  const [since, setSince] = useState(() => localStorage.getItem(SINCE_KEY) ?? "");
-  const library = useLibrary(me, since, say);
-  const changeSince = (value: string) => {
-    localStorage.setItem(SINCE_KEY, value);
-    setSince(value);
-  };
+  const library = useLibrary(me, say);
 
   const whole = (page: ReactNode) => (
     <>
@@ -79,7 +73,11 @@ export function Library({ me, path, say, onMe }: Props) {
   );
   const groupId = /^\/groups\/([\w-]+)$/.exec(path)?.[1];
   const group = library.groups.find((g) => g.id === groupId);
-  if (group) return framed(group.id, <GroupPage key={group.id} library={library} group={group} since={since} onSince={changeSince} say={say} />);
+  if (group) return framed(group.id, <GroupPage key={group.id} library={library} group={group} say={say} />);
+  const dynamicId = /^\/dynamic\/([\w-]+)$/.exec(path)?.[1];
+  const dynamic = library.dynamicGroups.find((g) => g.id === dynamicId);
+  if (dynamic) return framed(`dynamic:${dynamic.id}`, <DynamicPage key={dynamic.id} library={library} group={dynamic} say={say} />);
+  if (path === "/dynamic") return framed("dynamic", <DynamicPage key="new" library={library} group={null} say={say} />);
   const invite = INVITE.exec(path)?.[1];
   if (invite) return whole(<InvitePage key={invite} library={library} code={invite} say={say} />);
   if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);
@@ -90,7 +88,7 @@ export function Library({ me, path, say, onMe }: Props) {
   const friend = library.friends.find((f) => f.id === friendId);
   if (friend) return whole(<FriendPage key={friend.id} library={library} friend={friend} say={say} />);
   if (path === "/recommended") {
-    return framed("recommended", <RecommendedPage key={path} library={library} since={since} onSince={changeSince} say={say} onSeen={() => onMe({ newRecommendations: 0 })} />);
+    return framed("recommended", <RecommendedPage key={path} library={library} say={say} onSeen={() => onMe({ newRecommendations: 0 })} />);
   }
   if (path !== "/") {
     return whole(
@@ -132,5 +130,5 @@ export function Library({ me, path, say, onMe }: Props) {
       </main>,
     );
   }
-  return framed(null, <WishlistPage key={path} library={library} since={since} onSince={changeSince} say={say} />);
+  return framed(null, <WishlistPage key={path} library={library} say={say} />);
 }

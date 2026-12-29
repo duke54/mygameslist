@@ -5,9 +5,10 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 ## What it does
 
 - Signs in through Steam and loads the public wishlist with prices, discounts, reviews and tags.
-- Sorts by discount, price, Steam rank, user reviews, release date, sale end, and lowest price since a chosen date.
+- Sorts by discount, price, Steam rank, user reviews, release date, sale end, and lowest price since the last sale, in the last year or ever.
 - Shows written user reviews from Steam for each game, by most helpful, newest or funniest, and positive or negative only.
-- Filters by name, price, discount, review score, Steam tag, custom tag and release status.
+- Filters by name, price, discount, lowest price, review score, Steam tag, custom tag, release status and friends' recommendations.
+- Saves filters and sorting as dynamic groups, which always hold the games that meet the criteria.
 - Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
 - Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Games are dragged from folder to folder, several at once after drawing a box around them.
@@ -69,6 +70,18 @@ With the phone on the same home network as the computer:
 The computer can use the site at the same time at <http://localhost:5173>, with the same groups and tags. Any device on the home network can open the page while this runs, so use it on trusted networks only. If the phone cannot connect, check that the firewall allows Node.js on private networks and that a VPN is not blocking local devices.
 
 This command shows a finished copy of the site. After changing the code, run it again.
+
+## Dynamic groups
+
+A dynamic group is a saved set of filters with its sorting. "Save as dynamic group" is below the filters of every list, and "New dynamic group" is in the left column. Its games are worked out whenever the page is open, so they join and leave by themselves. They stay in the folders they are in, and one game can be in several dynamic groups. Games cannot be dropped on a dynamic group, but can be dragged from it to a folder. Alerts and shared links are for normal groups only.
+
+"Lowest price" sets what a price is compared with:
+
+- **Since last sale**: the lowest price from the start of the last sale that has ended until now. A sale that is running is therefore compared with the one before it.
+- **In the last year**: the lowest price of the last 365 days.
+- **Ever**: the lowest price on record.
+
+A game takes part once more than one price is on record for it. Without imported prices, that is after its price has changed for the first time.
 
 ## Selecting and moving games
 

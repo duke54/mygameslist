@@ -2,6 +2,7 @@ import {
   LIMITS,
   type AlertConditions,
   type AlertInfo,
+  type DynamicGroup,
   type FoundGame,
   type Friend,
   type Game,
@@ -9,7 +10,7 @@ import {
   type Labels,
   type Me,
   type MyProfile,
-  type PriceSince,
+  type PastLows,
   type Profile,
   type QuietHours,
   type Received,
@@ -74,17 +75,14 @@ export const api = {
     await Promise.all([work(), work(), work()]);
   },
 
-  async pricesSince(appids: number[], since: number) {
+  async pastLows(appids: number[]) {
     const parts = await Promise.all(
       batches(appids, LIMITS.pricesPerRequest).map((ids) =>
-        send<{ prices: Record<number, PriceSince>; missing: number[] }>("POST", "/api/prices/since", {
-          appids: ids,
-          since,
-        }),
+        send<{ prices: Record<number, PastLows>; missing: number[] }>("POST", "/api/prices/lows", { appids: ids }),
       ),
     );
     return {
-      prices: Object.assign({}, ...parts.map((p) => p.prices)) as Record<number, PriceSince>,
+      prices: Object.assign({}, ...parts.map((p) => p.prices)) as Record<number, PastLows>,
       missing: parts.flatMap((p) => p.missing),
     };
   },
@@ -103,6 +101,12 @@ export const api = {
   addToGroup: (id: string, appids: number[]) => send<Group>("POST", `/api/groups/${id}/games`, { appids }),
   removeFromGroup: (id: string, appids: number[]) =>
     send<Group>("DELETE", `/api/groups/${id}/games`, { appids }),
+
+  dynamicGroups: () => send<DynamicGroup[]>("GET", "/api/dynamic"),
+  createDynamic: (name: string, query: string) => send<DynamicGroup>("POST", "/api/dynamic", { name, query }),
+  updateDynamic: (id: string, change: { name?: string; query?: string }) => send<DynamicGroup>("PATCH", `/api/dynamic/${id}`, change),
+  deleteDynamic: (id: string) => send<void>("DELETE", `/api/dynamic/${id}`),
+  orderDynamic: (ids: string[]) => send<void>("PUT", "/api/dynamic/order", { ids }),
 
   setAlert: (id: string, alert: AlertConditions) => send<Group>("PUT", `/api/groups/${id}/alert`, alert),
   removeAlert: (id: string) => send<Group>("DELETE", `/api/groups/${id}/alert`),
@@ -143,6 +147,7 @@ export function explain(error: unknown): string {
       signed_out: "The session has ended. Please sign in again.",
       groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
+      too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic groups has been reached.`,
       group_full: `A group can hold up to ${LIMITS.gamesPerGroup} games.`,
       own_invite: "This is the invitation link of the account that is signed in. It works for other people.",
       too_many_friends: `One of the two accounts already has ${LIMITS.friends} friends, which is the limit.`,

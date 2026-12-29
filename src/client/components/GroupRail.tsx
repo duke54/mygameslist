@@ -1,5 +1,5 @@
 import { useRef, type KeyboardEvent } from "react";
-import { BellRing, Folder, FolderPlus, Gift, Heart, Link2, Wallet } from "lucide-react";
+import { BellRing, Folder, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, Wallet } from "lucide-react";
 import { useReorder } from "../lib/drag";
 import { total } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
@@ -10,21 +10,30 @@ export const DROP_WISHLIST = "wishlist";
 export const DROP_NEW = "new";
 
 /**
- * The folders, which are the wishlist and the groups, and two more lists below them.
+ * The folders, which are the wishlist and the groups, then the dynamic groups, and two more lists below them.
  * A column on wide screens, a sideways strip on small ones. Games can be dropped on the folders.
  */
-export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "recommended", "budget", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
+export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item =
     "flex min-h-14 shrink-0 items-center gap-3 rounded-control border px-3 py-2 max-lg:max-w-[240px] transition-colors";
   const state = (active: boolean) =>
     active ? "border-primary bg-primary/25" : "border-line bg-panel hover:border-link/60 lg:border-transparent lg:bg-transparent";
   const page = (active: boolean) => ({ className: `${item} ${state(active)}`, "aria-current": active ? ("page" as const) : undefined });
+  /** Dynamic groups are tinted and carry a coloured edge, which sets them apart from the folders. */
+  const dynamicPage = (active: boolean, more = "") => ({
+    className: `${item} border-l-4 border-l-dynamic ${active ? "border-dynamic bg-dynamic/20" : "border-dynamic/25 bg-dynamic/7 hover:border-dynamic/70"} ${more}`,
+    "aria-current": active ? ("page" as const) : undefined,
+  });
   const nav = useRef<HTMLElement>(null);
-  const ids = library.groups.map((g) => g.id);
+  const groupIds = library.groups.map((g) => g.id);
+  const dynamicIds = library.dynamicGroups.map((g) => g.id);
+  /** Both lists can be put into another order, each on its own. */
+  const listOf = (id: string) => (dynamicIds.includes(id) ? dynamicIds : groupIds);
   const place = (id: string, before: string | null) => {
+    const ids = listOf(id);
     const rest = ids.filter((other) => other !== id);
     rest.splice(before === null ? rest.length : rest.indexOf(before), 0, id);
-    void library.actions.orderGroups(rest);
+    void (ids === dynamicIds ? library.actions.orderDynamic(rest, dynamicIds) : library.actions.orderGroups(rest));
   };
   useReorder(nav, place);
   /** Alt with an arrow key moves a group without a mouse. */
@@ -32,6 +41,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
     const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
     if (!e.altKey || !step) return;
     e.preventDefault();
+    const ids = listOf(id);
     const to = ids.indexOf(id) + step;
     if (to >= 0 && to < ids.length) place(id, ids[step < 0 ? to : to + 1] ?? null);
   };
@@ -73,6 +83,27 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           <FolderPlus size={18} className="shrink-0" aria-hidden />
           <span className="font-semibold">New group</span>
         </button>
+        <div role="group" aria-label="Dynamic groups" className="contents max-lg:[&>a]:order-4">
+          <h2 className="mt-4 mb-1 text-lg max-lg:hidden">Dynamic groups</h2>
+          {library.dynamicGroups.map((g) => {
+            const games = (library.dynamicGames.get(g.id) ?? []).filter((e) => !library.held.has(e.appid));
+            return (
+              <Link key={g.id} to={`/dynamic/${g.id}`} {...dynamicPage(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shift(e, g.id)}>
+                <ListFilter size={18} className="shrink-0 text-dynamic" aria-hidden />
+                <span className="min-w-0">
+                  <span className="block truncate font-semibold">{g.name}</span>
+                  <span className="block text-sm text-soft">
+                    {plural(games.length, "game")}, {library.money(total(games).final)}
+                  </span>
+                </span>
+              </Link>
+            );
+          })}
+          <Link to="/dynamic" {...dynamicPage(current === "dynamic", "border-dashed text-soft hover:text-ink")} data-fills>
+            <ListPlus size={18} className="shrink-0 text-dynamic" aria-hidden />
+            <span className="font-semibold">New dynamic group</span>
+          </Link>
+        </div>
         <div className="contents max-lg:[&>a]:order-1">
           <hr className="my-2 w-full border-line max-lg:hidden" />
           <Link to="/recommended" {...page(current === "recommended")}>
@@ -93,7 +124,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
       </div>
       {hints && (
         <>
-          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden touch:hidden">Drag a game onto a folder to move it. Drag across an empty area to select several. Groups can be dragged into another order.</p>
+          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden touch:hidden">Drag a game onto a folder to move it. Drag across an empty area to select several. Groups can be dragged into another order. Dynamic groups fill themselves from saved filters.</p>
           <p className={`hidden text-sm text-soft touch:block ${library.groups.length ? "touch:max-lg:hidden" : ""}`}>Press and hold a game, then drag it onto a folder.</p>
         </>
       )}

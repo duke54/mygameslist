@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Copy, X } from "lucide-react";
 import { AD_SPACES, SHOW_AD_SPACES } from "../ads";
+import { isTouchDevice } from "../lib/links";
 import { navigate } from "../lib/router";
 
 /** Shows a short message. It can offer one action, such as taking the change back. */
@@ -37,6 +38,8 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    // Without this the focus goes to the close button. A touch screen would open its keyboard, so nothing changes there.
+    if (!isTouchDevice()) ref.current?.querySelector<HTMLElement>("[data-focus]")?.focus();
   }, []);
   return (
     <dialog

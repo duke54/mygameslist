@@ -111,7 +111,7 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
           entry={detail}
           tagNames={tagNames}
           money={money}
-          since={null}
+          period={null}
           onRecommend={(appid) => {
             setOpen(null);
             onRecommend(appid);

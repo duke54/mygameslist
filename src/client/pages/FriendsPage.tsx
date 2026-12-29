@@ -3,7 +3,7 @@ import { RefreshCw, Send, X } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { Picture } from "../components/Person";
 import { RecommendDialog } from "../components/RecommendDialog";
-import { REPLY_TEXT } from "../components/Recommended";
+import { REPLY_TEXT } from "../lib/criteria";
 import { AdSpace, Art, CopyField, Dialog, Link, plural } from "../components/ui";
 import { api, explain } from "../lib/api";
 import type { Library } from "../lib/useLibrary";

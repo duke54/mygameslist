@@ -1,4 +1,4 @@
-import type { Friend, Game, Labels, PriceSince, Received, Reply, WishlistItem } from "../../shared/types";
+import type { Friend, Game, Labels, PastLows, Period, Received, Reply, WishlistItem } from "../../shared/types";
 
 /** A friend's recommendation of one game. */
 export interface Recommendation extends Omit<Received, "appid" | "from"> {
@@ -10,7 +10,8 @@ export interface Entry extends Game {
   /** Null when the game is in a group but no longer on the wishlist. */
   wishlist: WishlistItem | null;
   labels: string[];
-  since: PriceSince | null;
+  /** Null when no earlier price is known to compare the present one with. */
+  lows: PastLows | null;
   /** In the order of the friends' names. */
   recs: Recommendation[];
 }
@@ -36,7 +37,7 @@ export function toEntries(
   games: Map<number, Game>,
   wishlist: WishlistItem[],
   labels: Labels,
-  since: Record<number, PriceSince>,
+  lows: Record<number, PastLows>,
   recs: Map<number, Recommendation[]> = new Map(),
 ): Map<number, Entry> {
   const items = new Map(wishlist.map((i) => [i.appid, i]));
@@ -51,7 +52,7 @@ export function toEntries(
         ...game,
         wishlist: items.get(id) ?? null,
         labels: labelsOf.get(id) ?? [],
-        since: since[id] ?? null,
+        lows: lows[id] ?? null,
         recs: recs.get(id) ?? NO_RECS,
       },
     ]),
@@ -67,8 +68,7 @@ interface SortOption {
   /** The direction people normally want first. */
   first: Direction;
   /** Null values always go last, in either direction. */
-  value: (e: Entry) => number | string | null;
-  needsDate?: true;
+  value: (e: Entry, period: Period) => number | string | null;
   /** Offered only when friends have recommended something. */
   needsFriends?: true;
 }
@@ -91,16 +91,17 @@ export const SORTS = {
   discount: { label: "Discount", first: "desc", value: (e) => e.price?.discount ?? null },
   price: { label: "Current price", first: "asc", value: price },
   low: {
-    label: "Past low price",
+    label: "Lowest price",
     first: "asc",
-    value: (e) => e.since?.low ?? null,
-    needsDate: true,
+    value: (e, period) => e.lows?.[period]?.low ?? null,
   },
   aboveLow: {
-    label: "Closest to that low",
+    label: "Closest to lowest price",
     first: "asc",
-    value: (e) => (e.since && e.price ? (e.price.final - e.since.low) / (e.since.low || 1) : null),
-    needsDate: true,
+    value: (e, period) => {
+      const low = e.lows?.[period]?.low;
+      return low !== undefined && e.price ? (e.price.final - low) / (low || 1) : null;
+    },
   },
   ending: { label: "Sale ending soonest", first: "asc", value: (e) => e.price?.discountEnds ?? null },
   reviews: { label: "User reviews", first: "desc", value: rating },
@@ -124,11 +125,11 @@ export const SORTS = {
 
 export type SortKey = keyof typeof SORTS;
 
-export function sortEntries(entries: Entry[], key: SortKey, reversed: boolean): Entry[] {
+export function sortEntries(entries: Entry[], key: SortKey, reversed: boolean, period: Period = "year"): Entry[] {
   const option: SortOption = SORTS[key];
   const sign = (option.first === "asc") === reversed ? -1 : 1;
   return entries
-    .map((entry) => ({ entry, value: option.value(entry) }))
+    .map((entry) => ({ entry, value: option.value(entry, period) }))
     .sort((a, b) => {
       if (a.value === null || b.value === null) {
         return Number(a.value === null) - Number(b.value === null) || byName(a.entry, b.entry);
@@ -149,6 +150,8 @@ const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
 export interface Filters {
   text: string;
   onSale: boolean;
+  /** On sale for the lowest price of the chosen period, or for less. */
+  atLow: boolean;
   /** Highest price, in whole currency units. */
   maxPrice: number | null;
   minDiscount: number | null;
@@ -156,41 +159,54 @@ export interface Filters {
   tag: number | null;
   label: string | null;
   status: "all" | "released" | "upcoming";
-  ungrouped: boolean;
+  /** The ID of a group, or "wishlist" for games that are in none. */
+  folder: string | null;
   /** Recommended by any friend. */
   recommended: boolean;
   /** Profile IDs of the friends whose recommendations are wanted. Empty means no such condition. */
   from: readonly string[];
   /** True when every friend in `from` must have recommended the game, not just one of them. */
   fromAll: boolean;
-  /** Used on the page of recommended games only. "open" leaves out games that were set aside. */
+  /** Used for recommended games only. "open" leaves out games that were set aside. */
   reply: "open" | "all" | Reply;
 }
 
 export const NO_FILTERS: Filters = {
   text: "",
   onSale: false,
+  atLow: false,
   maxPrice: null,
   minDiscount: null,
   minReviews: null,
   tag: null,
   label: null,
   status: "all",
-  ungrouped: false,
+  folder: null,
   recommended: false,
   from: [],
   fromAll: false,
   reply: "open",
 };
 
-export function filterEntries(entries: Entry[], f: Filters, grouped: { has: (appid: number) => boolean }): Entry[] {
+/** The wishlist in the choice of folders. */
+export const ON_WISHLIST = "wishlist";
+
+/** True for a game on sale that costs no more than its lowest price in the period. */
+export function isAtLow(e: Entry, period: Period): boolean {
+  const low = e.lows?.[period]?.low;
+  return low !== undefined && e.price !== null && e.price.discount > 0 && e.price.final <= low;
+}
+
+/** `folders` holds the group of each game that is in one. */
+export function filterEntries(entries: Entry[], f: Filters, folders: ReadonlyMap<number, string>, period: Period = "year"): Entry[] {
   const words = f.text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return entries.filter((e) => {
     const cost = price(e);
-    const name = e.name.toLocaleLowerCase();
+    const name = words.length ? e.name.toLocaleLowerCase() : "";
     return (
       words.every((w) => name.includes(w)) &&
       (!f.onSale || (e.price?.discount ?? 0) > 0) &&
+      (!f.atLow || isAtLow(e, period)) &&
       (f.maxPrice === null || (cost !== null && cost <= f.maxPrice * 100)) &&
       (f.minDiscount === null || (e.price?.discount ?? 0) >= f.minDiscount) &&
       (f.minReviews === null || (e.reviews?.percent ?? 0) >= f.minReviews) &&
@@ -198,7 +214,7 @@ export function filterEntries(entries: Entry[], f: Filters, grouped: { has: (app
       (f.label === null || e.labels.includes(f.label)) &&
       (f.status === "all" || e.comingSoon === (f.status === "upcoming")) &&
       (!f.recommended || e.recs.length > 0) &&
-      (!f.ungrouped || !grouped.has(e.appid)) &&
+      (f.folder === null || (folders.get(e.appid) ?? ON_WISHLIST) === f.folder) &&
       (f.from.length === 0 || (f.fromAll ? f.from.every(recommends(e)) : f.from.some(recommends(e))))
     );
   });
@@ -213,6 +229,15 @@ export function filterReplies(entries: Entry[], reply: Filters["reply"]): Entry[
   if (reply === "all") return entries;
   return entries.filter((e) => (reply === "open" ? !isSetAside(e) : replyOf(e) === reply));
 }
+
+/** The games that a dynamic group chooses from: the wishlist and all groups, and what friends sent once they are asked for. */
+export function dynamicPool(entries: Iterable<Entry>, f: Filters, folders: ReadonlyMap<number, string>): Entry[] {
+  const fromFriends = asksFriends(f);
+  const pool = [...entries].filter((e) => e.wishlist || folders.has(e.appid) || (fromFriends && e.recs.length > 0));
+  return fromFriends ? filterReplies(pool, f.reply) : pool;
+}
+
+export const asksFriends = (f: Filters) => f.recommended || f.from.length > 0;
 
 export function countFilters(f: Filters): number {
   return (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter(
