@@ -92,4 +92,50 @@
     content-visibility: auto;
     contain-intrinsic-size: auto var(--item);
   }
+
+  /* Selecting and dragging games, see lib/drag.ts. */
+  [data-game] {
+    -webkit-touch-callout: none;
+    @apply touch:select-none;
+  }
+  [data-game]:has(input) {
+    cursor: pointer;
+  }
+  [data-kept] {
+    border-style: dashed;
+    border-color: var(--color-good);
+  }
+  tr[data-kept] {
+    box-shadow: inset 3px 0 var(--color-good);
+  }
+  .dragging * {
+    cursor: grabbing !important;
+  }
+  [data-dragged] {
+    opacity: 0.4;
+  }
+  .dragging:not(.sorting) [data-drop] {
+    outline: 2px dashed var(--color-line);
+    outline-offset: -2px;
+  }
+  .dragging:not(.sorting) [data-drop][data-over] {
+    outline: 2px solid var(--color-link);
+    background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;
+    color: var(--color-ink) !important;
+  }
+  /* The place where a dragged group would go: a line above or below, or beside it in the sideways list. */
+  [data-insert="before"] {
+    box-shadow: 0 -3px var(--color-link);
+  }
+  [data-insert="after"] {
+    box-shadow: 0 3px var(--color-link);
+  }
+  @media (width < 64rem) {
+    [data-insert="before"] {
+      box-shadow: -4px 0 var(--color-link);
+    }
+    [data-insert="after"] {
+      box-shadow: 4px 0 var(--color-link);
+    }
+  }
 }

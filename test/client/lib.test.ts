@@ -121,6 +121,11 @@ describe("recommendations", () => {
   const list = [1, 2, 3, 4].map((id) => entry(id, { recs: recs.get(id) ?? [] }));
   const run = (from: string[], fromAll = false) => ids(filterEntries(list, { ...NO_FILTERS, from, fromAll }, new Set()));
 
+  it("filters by any friend", () => {
+    expect(ids(filterEntries(list, { ...NO_FILTERS, recommended: true }, new Set()))).toEqual([1, 2, 3]);
+    expect(readView(writeView({ ...readView(""), filters: { ...NO_FILTERS, recommended: true } })).filters.recommended).toBe(true);
+  });
+
   it("lists friends by name and leaves out people who are no longer friends", () => {
     expect(list.map((e) => e.recs.map((r) => r.friend.name))).toEqual([["Alex", "Sam"], ["Kim"], ["Sam"], []]);
   });

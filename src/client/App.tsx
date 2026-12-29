@@ -2,9 +2,9 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import type { Me } from "../shared/types";
 import { BuyingGuide } from "./components/BuyingGuide";
 import { Footer, Header } from "./components/Header";
-import { Notice } from "./components/ui";
+import { Notice, type Say } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
-import { INVITE, usePath } from "./lib/router";
+import { INVITE, usePath, useScrollMemory } from "./lib/router";
 import { Library } from "./pages/Library";
 import { Privacy } from "./pages/Privacy";
 import { SharedGroup } from "./pages/SharedGroup";
@@ -12,12 +12,13 @@ import { SignIn } from "./pages/SignIn";
 
 export function App() {
   const path = usePath();
-  const [message, setMessage] = useState({ text: "", id: 0 });
-  const say = useCallback((text: string) => setMessage((m) => ({ text, id: m.id + 1 })), []);
+  useScrollMemory(path);
+  const [message, setMessage] = useState<{ text: string; id: number; action?: Parameters<Say>[1] }>({ text: "", id: 0 });
+  const say = useCallback<Say>((text, action) => setMessage((m) => ({ text, action, id: m.id + 1 })), []);
 
   useEffect(() => {
     if (!message.text) return;
-    const timer = setTimeout(() => setMessage((m) => ({ ...m, text: "" })), 6000);
+    const timer = setTimeout(() => setMessage((m) => ({ ...m, text: "" })), message.action ? 10_000 : 6000);
     return () => clearTimeout(timer);
   }, [message]);
 
@@ -38,7 +39,20 @@ export function App() {
       <BuyingGuide />
       <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
         {message.text && (
-          <p className="rounded-control border border-link bg-raised px-4 py-3 font-semibold shadow-lg">{message.text}</p>
+          <div className="flex items-center gap-3 rounded-control border border-link bg-raised px-4 py-1.5 font-semibold shadow-lg">
+            <p className="py-1.5">{message.text}</p>
+            {message.action && (
+              <button
+                className="btn btn-primary pointer-events-auto shrink-0"
+                onClick={() => {
+                  setMessage((m) => ({ ...m, text: "" }));
+                  message.action!.run();
+                }}
+              >
+                {message.action.label}
+              </button>
+            )}
+          </div>
         )}
       </div>
     </>
@@ -55,7 +69,7 @@ function Frame({ children }: { children: ReactNode }) {
   );
 }
 
-function Member({ path, say }: { path: string; say: (message: string) => void }) {
+function Member({ path, say }: { path: string; say: Say }) {
   const [me, setMe] = useState<Me | null | "loading" | Error>("loading");
   useEffect(() => {
     api.me().then(setMe, (e) => setMe(e instanceof ApiError && e.status === 401 ? null : (e as Error)));
@@ -97,7 +111,6 @@ function Member({ path, say }: { path: string; say: (message: string) => void })
     <>
       <Header me={me} say={say} />
       <Library me={me} path={path} say={say} onMe={(part) => setMe({ ...me, ...part })} />
-      <Footer />
     </>
   );
 }

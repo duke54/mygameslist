@@ -157,6 +157,8 @@ export interface Filters {
   label: string | null;
   status: "all" | "released" | "upcoming";
   ungrouped: boolean;
+  /** Recommended by any friend. */
+  recommended: boolean;
   /** Profile IDs of the friends whose recommendations are wanted. Empty means no such condition. */
   from: readonly string[];
   /** True when every friend in `from` must have recommended the game, not just one of them. */
@@ -175,12 +177,13 @@ export const NO_FILTERS: Filters = {
   label: null,
   status: "all",
   ungrouped: false,
+  recommended: false,
   from: [],
   fromAll: false,
   reply: "open",
 };
 
-export function filterEntries(entries: Entry[], f: Filters, grouped: Set<number>): Entry[] {
+export function filterEntries(entries: Entry[], f: Filters, grouped: { has: (appid: number) => boolean }): Entry[] {
   const words = f.text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return entries.filter((e) => {
     const cost = price(e);
@@ -194,6 +197,7 @@ export function filterEntries(entries: Entry[], f: Filters, grouped: Set<number>
       (f.tag === null || e.tags.includes(f.tag)) &&
       (f.label === null || e.labels.includes(f.label)) &&
       (f.status === "all" || e.comingSoon === (f.status === "upcoming")) &&
+      (!f.recommended || e.recs.length > 0) &&
       (!f.ungrouped || !grouped.has(e.appid)) &&
       (f.from.length === 0 || (f.fromAll ? f.from.every(recommends(e)) : f.from.some(recommends(e))))
     );
@@ -336,6 +340,9 @@ export interface Total {
   /** Games without a price, such as unreleased ones. They are not part of the total. */
   unpriced: number;
 }
+
+/** False for games that Steam does not sell or give away yet. */
+export const isAvailable = (g: Game) => g.price !== null || g.isFree;
 
 export function total(games: Iterable<Game>): Total {
   const sum: Total = { games: 0, final: 0, regular: 0, unpriced: 0 };

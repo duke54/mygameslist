@@ -34,6 +34,7 @@ export function readView(query: string, sortFirst: SortKey = "discount"): View {
       label: q.get("label"),
       status: status === "released" || status === "upcoming" ? status : "all",
       ungrouped: q.has("ungrouped"),
+      recommended: q.has("recommended"),
       from: q.get("from")?.split(",").filter(Boolean) ?? [],
       fromAll: q.has("everyone"),
       reply: answer === "all" || REPLIES.some((r) => r === answer) ? answer : "open",
@@ -55,6 +56,7 @@ export function writeView({ filters: f, ...view }: View, sortFirst: SortKey = "d
   if (f.label !== null) q.set("label", f.label);
   if (f.status !== "all") q.set("status", f.status);
   if (f.ungrouped) q.set("ungrouped", "1");
+  if (f.recommended) q.set("recommended", "1");
   if (f.from.length) q.set("from", f.from.join());
   if (f.fromAll) q.set("everyone", "1");
   if (f.reply !== "open") q.set("answer", f.reply);

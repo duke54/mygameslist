@@ -1,9 +1,22 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import type { AlertConditions, Friend, Game, Group, Labels, Me, PriceSince, Received, Reply, Sent, WishlistItem } from "../../shared/types";
-import { api, explain } from "./api";
+import { LIMITS, type AlertConditions, type Friend, type Game, type Group, type Labels, type Me, type PriceSince, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
+import { api, ApiError, explain } from "./api";
 import { startOfDay } from "./dates";
+import { groupOfGames, moveGames, whereAre, type FolderId } from "./folders";
 import { byGame, toEntries } from "./games";
 import { formatLike } from "../../shared/money";
+
+/** Where the browser keeps the games in the collection. */
+export const COLLECTION = "collection";
+
+function readCollection(): number[] {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(COLLECTION) ?? "[]");
+    return Array.isArray(list) ? list.filter((id) => Number.isSafeInteger(id)) : [];
+  } catch {
+    return [];
+  }
+}
 
 type Status = "loading" | "ready" | "failed";
 
@@ -21,6 +34,7 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
   const [friends, setFriends] = useState<Friend[]>([]);
   const [received, setReceived] = useState<Received[]>([]);
   const [sent, setSent] = useState<Sent[]>([]);
+  const [collection, setCollection] = useState(readCollection);
   const requested = useRef(new Set<number>());
   const [since, setSince] = useState<Record<number, PriceSince>>({});
   const [importing, setImporting] = useState(false);
@@ -94,7 +108,14 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
 
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
   const entries = useMemo(() => toEntries(games, wishlist, labels, since, recs), [games, wishlist, labels, since, recs]);
-  const grouped = useMemo(() => new Set(groups.flatMap((g) => g.appids)), [groups]);
+  const folders = useMemo(() => groupOfGames(groups), [groups]);
+  const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid)).length, [wishlist, folders]);
+  const latestGroups = useRef(groups);
+  useEffect(() => {
+    latestGroups.current = groups;
+  }, [groups]);
+  /** The last change to the contents of groups. Each waits for the one before, so that they arrive in order. */
+  const lastMove = useRef<Promise<unknown>>(Promise.resolve());
 
   const money = useMemo(() => moneyFormatter(games.values()), [games]);
 
@@ -123,24 +144,59 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
 
   const actions = useMemo(() => {
     const replace = (group: Group) => setGroups((list) => list.map((g) => (g.id === group.id ? group : g)));
+    const inTurn = <T,>(work: () => Promise<T>): Promise<T> => {
+      const job = lastMove.current.then(work);
+      lastMove.current = job.catch(() => {});
+      return job;
+    };
+    const tooMany = () => {
+      say(explain(new ApiError(409, "group_full")));
+      return null;
+    };
     return {
+      /** The collection is a short-lived holding place, so it stays in this browser. */
+      setCollection(appids: number[]) {
+        const list = [...new Set(appids)].slice(0, LIMITS.gamesPerGroup);
+        localStorage.setItem(COLLECTION, JSON.stringify(list));
+        setCollection(list);
+      },
+      /** Shows the new order at once, and takes it back if it could not be saved. */
+      async orderGroups(ids: string[]) {
+        const sort = (list: Group[], order: string[]) => [...list].sort((a, b) => order.indexOf(a.id) - order.indexOf(b.id));
+        const before = latestGroups.current.map((g) => g.id);
+        setGroups((list) => sort(list, ids));
+        if (!(await attemptChange(inTurn(() => api.orderGroups(ids).then(() => true))))) setGroups((list) => sort(list, before));
+      },
+      /** The games leave the groups that they are in now. */
       async createGroup(name: string, appids: number[]) {
-        const group = await attemptChange(api.createGroup(name, appids));
-        if (group) setGroups((list) => [...list, group]);
+        if (appids.length > LIMITS.gamesPerGroup) return tooMany();
+        const group = await attemptChange(inTurn(() => api.createGroup(name, appids)));
+        if (group) setGroups((list) => [...moveGames(list, appids, null), group]);
         return group;
+      },
+      /** Moves games to a group or the wishlist. The change shows at once, and is taken back if it fails. */
+      async moveGames(appids: number[], to: FolderId) {
+        const places = whereAre(latestGroups.current, appids);
+        places.delete(to);
+        const moving = [...places.values()].flat();
+        const target = latestGroups.current.find((g) => g.id === to);
+        if (to !== null && (target?.appids.length ?? 0) + moving.length > LIMITS.gamesPerGroup) return tooMany();
+        setGroups((list) => moveGames(list, moving, to));
+        const done = await attemptChange(
+          inTurn(async () => {
+            if (to !== null) await api.addToGroup(to, moving);
+            else for (const [from, ids] of places) await api.removeFromGroup(from!, ids);
+            return true;
+          }),
+        );
+        if (!done) {
+          const saved = await api.groups().catch(() => null);
+          setGroups((list) => saved ?? [...places].reduce((all, [from, ids]) => moveGames(all, ids, from), list));
+        }
+        return done;
       },
       async updateGroup(id: string, change: { name?: string; shared?: boolean }) {
         const group = await attemptChange(api.updateGroup(id, change));
-        if (group) replace(group);
-        return group;
-      },
-      async addToGroup(id: string, appids: number[]) {
-        const group = await attemptChange(api.addToGroup(id, appids));
-        if (group) replace(group);
-        return group;
-      },
-      async removeFromGroup(id: string, appids: number[]) {
-        const group = await attemptChange(api.removeFromGroup(id, appids));
         if (group) replace(group);
         return group;
       },
@@ -198,7 +254,7 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
         return done;
       },
     };
-  }, [attemptChange, load]);
+  }, [attemptChange, load, say]);
 
   return {
     status,
@@ -206,7 +262,12 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
     retry: () => setAttempt((n) => n + 1),
     wishlist,
     entries,
-    grouped,
+    /** The group of each game that is in one. */
+    folders,
+    /** How many games the wishlist folder holds. */
+    onWishlist,
+    /** Games held for a moment. They stay in their folders. */
+    collection,
     loading: status === "ready" && !settled,
     expected,
     tagNames,

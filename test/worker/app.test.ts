@@ -28,12 +28,15 @@ const server = new Miniflare({
 
 beforeAll(async () => {
   env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: "off" };
-  const files = readdirSync("migrations").sort();
-  const sql = files.map((f) => readFileSync(`migrations/${f}`, "utf8")).join("\n").replace(/--.*$/gm, "");
+  for (const file of readdirSync("migrations").sort()) await migrate(file);
+});
+
+async function migrate(file: string) {
+  const sql = readFileSync(`migrations/${file}`, "utf8").replace(/--.*$/gm, "");
   for (const statement of sql.split(";")) {
     if (statement.trim()) await env.DB.prepare(statement).run();
   }
-});
+}
 afterAll(() => server.dispose());
 beforeEach(async () => {
   for (const table of TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
@@ -279,6 +282,67 @@ describe("groups and tags", () => {
     expect((await call("DELETE", `${path}/games`, { appids: [1] })).body.appids.sort()).toEqual([2, 3]);
     expect((await call("DELETE", path)).status).toBe(204);
     expect((await call("GET", "/api/groups")).body).toEqual([]);
+  });
+
+  it("keeps a game in one group at a time", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const { body: theirs } = await other("POST", "/api/groups", { name: "Theirs", appids: [1, 2] });
+    const { body: a } = await call("POST", "/api/groups", { name: "A", appids: [1, 2, 3] });
+    const { body: b } = await call("POST", "/api/groups", { name: "B", appids: [2] });
+    const contents = async () => Object.fromEntries((await call("GET", "/api/groups")).body.map((g: any) => [g.name, g.appids.sort()]));
+    expect(await contents()).toEqual({ A: [1, 3], B: [2] });
+    expect((await call("POST", `/api/groups/${b.id}/games`, { appids: [2, 3] })).body.appids.sort()).toEqual([2, 3]);
+    expect(await contents()).toEqual({ A: [1], B: [2, 3] });
+    await call("DELETE", `/api/groups/${a.id}/games`, { appids: [1, 2] });
+    expect(await contents()).toEqual({ A: [], B: [2, 3] });
+    expect((await other("GET", "/api/groups")).body).toMatchObject([{ id: theirs.id, appids: [1, 2] }]);
+  });
+
+  it("keeps the order that the person gives the groups", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const ids: string[] = [];
+    for (const name of ["A", "B", "C"]) ids.push((await call("POST", "/api/groups", { name })).body.id);
+    const theirs = (await other("POST", "/api/groups", { name: "Theirs" })).body.id;
+    const names = async () => (await call("GET", "/api/groups")).body.map((g: any) => g.name).join("");
+    expect(await names()).toBe("ABC");
+    expect((await call("PUT", "/api/groups/order", { ids: [ids[2], ids[0], ids[1]] })).status).toBe(204);
+    expect(await names()).toBe("CAB");
+    for (const bad of [undefined, "x", [ids[0]], [ids[0], ids[0], ids[1]], [ids[0], ids[1], theirs]]) {
+      expect((await call("PUT", "/api/groups/order", { ids: bad })).status).toBe(409);
+    }
+    await call("POST", "/api/groups", { name: "D" });
+    expect(await names()).toBe("CABD");
+  });
+
+  it("does not move games when the group has no room", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: full } = await call("POST", "/api/groups", { name: "Full", appids: Array.from({ length: 500 }, (_, i) => i + 1) });
+    await call("POST", "/api/groups", { name: "Other", appids: [501] });
+    expect((await call("POST", `/api/groups/${full.id}/games`, { appids: [501] })).status).toBe(409);
+    expect((await call("GET", "/api/groups")).body.find((g: any) => g.name === "Other").appids).toEqual([501]);
+  });
+
+  it("turns older groups that share games into folders", async () => {
+    const cookies = [(await signIn()).cookie, (await signIn(OTHER_ID)).cookie];
+    const call = as(cookies[0]!);
+    const ids: Record<string, string> = {};
+    for (const name of ["Old", "Middle", "New"]) ids[name] = (await call("POST", "/api/groups", { name })).body.id;
+    const theirs = (await as(cookies[1]!)("POST", "/api/groups", { name: "Theirs", appids: [1] })).body;
+    const put = (name: string, appid: number, at: number) =>
+      env.DB.prepare("INSERT INTO group_games (group_id, appid, added_at) VALUES (?1, ?2, ?3)").bind(ids[name]!, appid, at).run();
+    await put("Old", 1, 10);
+    await put("Middle", 1, 20);
+    await put("New", 1, 30);
+    await put("Old", 2, 50);
+    await put("New", 2, 40);
+    await put("Middle", 3, 10);
+    await migrate("0004_folders.sql");
+
+    const groups = (await call("GET", "/api/groups")).body;
+    expect(Object.fromEntries(groups.map((g: any) => [g.name, g.appids]))).toEqual({ Old: [2], Middle: [3], New: [1] });
+    expect((await as(cookies[1]!)("GET", "/api/groups")).body).toMatchObject([{ id: theirs.id, appids: [1] }]);
   });
 
   it("refuses unusable names and too many games", async () => {

@@ -64,7 +64,7 @@ function toGroup(row: GroupRow): Group {
 
 export async function listGroups(db: D1Database, steamId: string): Promise<Group[]> {
   const { results } = await db
-    .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 ORDER BY g.created_at, g.id`)
+    .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 ORDER BY g.position, g.created_at, g.id`)
     .bind(steamId)
     .all<GroupRow>();
   return results.map(toGroup);
@@ -93,12 +93,24 @@ export async function createGroup(db: D1Database, steamId: string, name: string,
   const id = crypto.randomUUID();
   const { meta } = await db
     .prepare(
-      `INSERT INTO groups (id, steam_id, name, created_at)
-       SELECT ?1, ?2, ?3, ?4 WHERE (SELECT COUNT(*) FROM groups WHERE steam_id = ?2) < ?5`,
+      `INSERT INTO groups (id, steam_id, name, created_at, position)
+       SELECT ?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(position), -1) + 1 FROM groups WHERE steam_id = ?2)
+       WHERE (SELECT COUNT(*) FROM groups WHERE steam_id = ?2) < ?5`,
     )
     .bind(id, steamId, name, now, LIMITS.groups)
     .run();
   return meta.changes ? id : null;
+}
+
+/** Puts the groups in the order of these IDs. */
+export async function orderGroups(db: D1Database, steamId: string, ids: string[]) {
+  await db
+    .prepare(
+      `UPDATE groups SET position = (SELECT key FROM json_each(?2) WHERE value = groups.id)
+       WHERE steam_id = ?1 AND id IN (SELECT value FROM json_each(?2))`,
+    )
+    .bind(steamId, JSON.stringify(ids))
+    .run();
 }
 
 export async function renameGroup(db: D1Database, id: string, name: string) {
@@ -117,14 +129,23 @@ export async function deleteGroup(db: D1Database, id: string) {
   ]);
 }
 
-export async function addToGroup(db: D1Database, id: string, appids: number[], now: number) {
-  await db
-    .prepare(
-      `INSERT OR IGNORE INTO group_games (group_id, appid, added_at)
-       SELECT ?1, value, ?3 FROM json_each(?2)`,
-    )
-    .bind(id, JSON.stringify(appids), now)
-    .run();
+/** Moves games into a group. A game is in one group at a time, so it leaves the one it was in. */
+export async function moveToGroup(db: D1Database, steamId: string, id: string, appids: number[], now: number) {
+  const list = JSON.stringify(appids);
+  await db.batch([
+    db
+      .prepare(
+        `DELETE FROM group_games WHERE appid IN (SELECT value FROM json_each(?3))
+         AND group_id IN (SELECT id FROM groups WHERE steam_id = ?1 AND id <> ?2)`,
+      )
+      .bind(steamId, id, list),
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO group_games (group_id, appid, added_at)
+         SELECT ?1, value, ?3 FROM json_each(?2)`,
+      )
+      .bind(id, list, now),
+  ]);
 }
 
 export async function removeFromGroup(db: D1Database, id: string, appids: number[]) {

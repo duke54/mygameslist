@@ -1,9 +1,11 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Plus } from "lucide-react";
 import { Dialog } from "./ui";
 
 interface Props {
   title: string;
+  /** Something to know before choosing. */
+  note?: ReactNode;
   /** Existing groups or tags to choose from. */
   choices: { key: string; name: string; note: string }[];
   newLabel: string;
@@ -15,7 +17,7 @@ interface Props {
 }
 
 /** Puts the selected games into an existing group or tag, or into a new one. */
-export function PickDialog({ title, choices, newLabel, initialName = "", maxLength, onPick, onCreate, onClose }: Props) {
+export function PickDialog({ title, note, choices, newLabel, initialName = "", maxLength, onPick, onCreate, onClose }: Props) {
   const [name, setName] = useState(initialName);
   const [busy, setBusy] = useState(false);
   const run = async (work: Promise<unknown>) => {
@@ -30,6 +32,7 @@ export function PickDialog({ title, choices, newLabel, initialName = "", maxLeng
   };
   return (
     <Dialog title={title} onClose={onClose}>
+      {note && <p className="mb-3 text-soft">{note}</p>}
       <form onSubmit={create}>
         <label className="label" htmlFor="pick-new">
           {newLabel}

@@ -1,5 +1,5 @@
 import { memo } from "react";
-import { Actions, Facts, Low, releaseText, Score, SelectBox, StoreName, TagChips, type ItemProps } from "./GameParts";
+import { Actions, Facts, Low, releaseText, Score, SelectBox, TagChips, type ItemProps } from "./GameParts";
 import { PriceTag, ShortPrice } from "./PriceTag";
 import { RecommendedLine, RecommendedMark } from "./Recommended";
 import { Art } from "./ui";
@@ -18,8 +18,9 @@ function DetailsName({ entry, onDetails, className = "" }: Pick<ItemProps, "entr
   );
 }
 
-/** Artwork that opens the details window. The name beside it does the same, so screen readers skip this one. */
-function DetailsArt({ entry, onDetails, src, className }: Pick<ItemProps, "entry" | "onDetails"> & { src: string | null; className: string }) {
+/** Artwork of a card or tile. A click selects the game, or opens the details in lists without a selection. */
+function ItemArt({ entry, onDetails, onSelect, src, className }: Pick<ItemProps, "entry" | "onDetails" | "onSelect"> & { src: string | null; className: string }) {
+  if (onSelect) return <Art src={src} name={entry.name} className={`w-full ${className}`} />;
   return (
     <button className="block w-full" tabIndex={-1} aria-hidden onClick={() => onDetails(entry.appid)}>
       <Art src={src} name={entry.name} className={`w-full ${className}`} />
@@ -33,7 +34,7 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
   const { entry, compact, selected, onSelect } = props;
   if (compact) {
     return (
-      <li className={`item panel flex items-center gap-3 py-1 pr-2 transition-colors [--item:54px] ${onSelect ? "" : "pl-2"} ${chosen(selected)}`}>
+      <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel flex items-center gap-3 py-1 pr-2 transition-colors [--item:54px] ${onSelect ? "" : "pl-2"} ${chosen(selected)}`}>
         <div className="flex shrink-0 items-center">
           <SelectBox {...props} />
           <div className="relative">
@@ -66,13 +67,13 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
     );
   }
   return (
-    <li className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] sm:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
+    <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] sm:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
       <div className="flex items-center gap-3 self-start sm:self-center">
         <SelectBox {...props} className="-m-2" />
         <Art src={entry.header} name={entry.name} className={`${HEADER} w-[116px] rounded-control sm:w-[196px] lg:max-xl:w-[140px]`} />
       </div>
       <div className="min-w-0">
-        <StoreName entry={entry} className="text-lg" />
+        <DetailsName {...props} className="text-lg font-bold" />
         <Facts entry={entry} />
         <TagChips {...props} className="mt-1.5" />
         <RecommendedLine {...props} className="mt-1.5 max-sm:hidden" />
@@ -93,8 +94,8 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
 export const CardItem = memo(function CardItem(props: ItemProps) {
   const { entry, compact, selected } = props;
   return (
-    <li className={`item panel relative flex flex-col overflow-hidden transition-colors ${compact ? "[--item:150px]" : "[--item:300px]"} ${chosen(selected)}`}>
-      <DetailsArt {...props} src={entry.header} className={HEADER} />
+    <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel relative flex flex-col overflow-hidden transition-colors ${compact ? "[--item:150px]" : "[--item:300px]"} ${chosen(selected)}`}>
+      <ItemArt {...props} src={entry.header} className={HEADER} />
       <SelectBox {...props} className={CORNER} />
       {compact ? (
         <div className="grid gap-1 p-2.5">
@@ -109,7 +110,7 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
         </div>
       ) : (
         <div className="flex flex-1 flex-col gap-2 p-3">
-          <StoreName entry={entry} className="text-lg" />
+          <DetailsName {...props} className="text-lg font-bold" />
           <Facts entry={entry} />
           <TagChips {...props} />
           <RecommendedLine {...props} />
@@ -129,15 +130,13 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
 export const TileItem = memo(function TileItem(props: ItemProps) {
   const { entry, compact, selected } = props;
   return (
-    <li className={`item panel relative overflow-hidden transition-colors ${compact ? "[--item:180px]" : "[--item:330px]"} ${chosen(selected)}`}>
-      <DetailsArt {...props} src={entry.capsule} className="aspect-[2/3]" />
+    <li data-game={entry.appid} data-kept={props.held || undefined} className={`item panel relative overflow-hidden transition-colors ${compact ? "[--item:180px]" : "[--item:330px]"} ${chosen(selected)}`}>
+      <ItemArt {...props} src={entry.capsule} className="aspect-[2/3]" />
       <SelectBox {...props} className={CORNER} />
       {compact ? (
         <>
-          <h3 className="sr-only">
-            <button onClick={() => props.onDetails(entry.appid)}>{entry.name}</button>
-          </h3>
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 bg-page/85 px-1.5 py-1 text-center text-sm">
+          <div className="absolute inset-x-0 bottom-0 bg-page/85 px-1.5 py-1 text-center text-sm">
+            <DetailsName {...props} className="text-center text-xs" />
             <ShortPrice game={entry} />
           </div>
           {entry.recs.length > 0 && (
@@ -165,7 +164,7 @@ export const TileItem = memo(function TileItem(props: ItemProps) {
 export const ChipItem = memo(function ChipItem(props: ItemProps) {
   const { entry, compact, selected, onSelect } = props;
   return (
-    <li className={`flex max-w-full items-center rounded-full border border-line bg-panel pr-3 text-sm transition-colors ${onSelect ? "" : "pl-3"} ${chosen(selected)}`}>
+    <li data-game={entry.appid} data-kept={props.held || undefined} className={`flex max-w-full items-center rounded-full border border-line bg-panel pr-3 text-sm transition-colors ${onSelect ? "" : "pl-3"} ${chosen(selected)}`}>
       <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />
       {!compact && <Art src={entry.header} name="" className={`mr-2.5 ${HEADER} w-16 shrink-0 rounded-control`} />}
       <DetailsName {...props} className={compact ? "min-h-9 touch:min-h-11" : "min-h-11"} />
@@ -182,7 +181,7 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
   const { entry, compact, selected, onSelect, since } = props;
   const cell = compact ? "px-2 py-0.5" : "px-2 py-2";
   return (
-    <tr className={`border-t border-line ${selected ? "bg-raised" : "hover:bg-raised/50"}`}>
+    <tr data-game={entry.appid} data-kept={props.held || undefined} className={`border-t border-line ${selected ? "bg-raised" : "hover:bg-raised/50"}`}>
       {onSelect && (
         <td className="w-11">
           <SelectBox {...props} className={compact ? "min-h-9! touch:min-h-11!" : ""} />

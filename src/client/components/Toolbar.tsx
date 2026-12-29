@@ -144,7 +144,9 @@ function FilterPanel({ library, entries, recommended, state }: Pick<Props, "libr
         />
       )}
       <Check label="On sale only" checked={f.onSale} onChange={(onSale) => filter({ onSale })} />
-      <Check label="Not in any group" checked={f.ungrouped} onChange={(ungrouped) => filter({ ungrouped })} />
+      {!recommended && <Check label="Recommended by friends" checked={f.recommended} onChange={(value) => filter({ recommended: value })} />}
+      {/* Elsewhere it is known: the wishlist holds no game that is in a group. */}
+      {recommended && <Check label="Not in any group" checked={f.ungrouped} onChange={(ungrouped) => filter({ ungrouped })} />}
       {!recommended && entries.some((e) => e.recs.length > 0) && (
         <div className="min-w-0 sm:col-span-full">
           <FriendFilter library={library} entries={entries} filters={f} onChange={filter} />

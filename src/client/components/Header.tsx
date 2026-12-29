@@ -3,6 +3,7 @@ import { Bell, LogOut, Pencil, Trash2, Users } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
+import { COLLECTION } from "../lib/useLibrary";
 import { Picture } from "./Person";
 import { Dialog, Link, plural } from "./ui";
 
@@ -85,7 +86,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
             <p>The profile, friends, recommendations, groups, alerts, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
-            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount))}>
+            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => localStorage.removeItem(COLLECTION)))}>
               Permanently delete stored data
             </button>
           </div>

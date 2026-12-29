@@ -1,10 +1,10 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { ExternalLink, FolderPlus, Pin, X } from "lucide-react";
 import { LIMITS } from "../../shared/types";
-import { GroupRail } from "../components/GroupRail";
+import { DROP_WISHLIST } from "../components/GroupRail";
 import { PickDialog } from "../components/PickDialog";
 import { PriceTag } from "../components/PriceTag";
-import { AdSpace, Art, Link, plural } from "../components/ui";
+import { Art, Link, plural } from "../components/ui";
 import { GOALS, isBuyable, planBudget, type Goal } from "../lib/budget";
 import { total, type Entry } from "../lib/games";
 import { storeUrl } from "../lib/links";
@@ -31,7 +31,7 @@ function readSettings(): Settings {
 
 /** Suggests the set of games that makes the most of an amount of money. */
 export function BudgetPage({ library, say }: { library: Library; say: (message: string) => void }) {
-  const { entries, groups, money, actions } = library;
+  const { entries, groups, folders, money, actions } = library;
   const [settings, setSettings] = useState(readSettings);
   const [source, setSource] = useState("");
   const [pinned, setPinned] = useState<ReadonlySet<number>>(new Set());
@@ -53,9 +53,11 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
 
   const pool = useMemo(() => {
     const group = groups.find((g) => g.id === source);
-    const list = group ? group.appids.flatMap((id) => entries.get(id) ?? []) : [...entries.values()].filter((e) => e.wishlist);
+    const list = group
+      ? group.appids.flatMap((id) => entries.get(id) ?? [])
+      : [...entries.values()].filter((e) => (folders.has(e.appid) ? source !== DROP_WISHLIST : e.wishlist));
     return list.filter(isBuyable);
-  }, [entries, groups, source]);
+  }, [entries, groups, folders, source]);
   const candidates = useMemo(
     () => pool.filter((e) => !skipped.has(e.appid) && (!onSale || e.price!.discount > 0 || pinned.has(e.appid))),
     [pool, skipped, onSale, pinned],
@@ -66,136 +68,135 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
 
   const sum = total(plan.games);
   const limit = Math.round(wanted * 100);
+  const inGroups = plan.games.filter((e) => folders.has(e.appid)).length;
   const saved = sum.regular - sum.final;
   const skippedHere = pool.filter((e) => skipped.has(e.appid)).length;
   const top = Math.max(100, Math.ceil(amount / 50) * 50);
 
   return (
-    <main>
-      <section className="border-b border-line bg-panel">
-        <div className="page py-5 sm:py-8">
+    <>
+      <section className="panel">
+        <div className="p-5 sm:p-7">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Budget planner</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Set an amount to see the best set of games it can buy today.</p>
         </div>
       </section>
-      <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-4 py-4 md:gap-6 md:py-6 lg:grid-cols-[230px_minmax(0,1fr)] 3xl:grid-cols-[230px_minmax(0,1fr)_300px]">
-        <GroupRail library={library} current="budget" />
-        <div className="min-w-0">
-          <div className="panel grid grid-cols-2 gap-x-3 gap-y-3 p-4 sm:gap-x-6">
-            <div className="col-span-2">
-              <label className="label" htmlFor="budget-amount">
-                Budget
-              </label>
-              <div className="flex items-center gap-4">
-                <input id="budget-amount" type="number" inputMode="decimal" min={1} step={1} className="field max-w-[120px] text-lg font-bold" value={amount || ""} onChange={(e) => change({ amount: Math.max(0, Number(e.target.value)) })} />
-                <input type="range" aria-label="Budget slider" min={5} max={top} step={5} className="h-11 min-w-0 flex-1 accent-primary" value={amount} onChange={(e) => change({ amount: Number(e.target.value) })} />
-              </div>
-            </div>
-            <div>
-              <label className="label" htmlFor="budget-goal">
-                Choose games by
-              </label>
-              <select id="budget-goal" className="field" value={goal} onChange={(e) => change({ goal: e.target.value as Goal })}>
-                {Object.entries(GOALS).map(([key, { label }]) => (
-                  <option key={key} value={key}>
-                    {label}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <div>
-              <label className="label" htmlFor="budget-source">
-                Choose from
-              </label>
-              <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
-                <option value="">Whole wishlist</option>
-                {groups.map((g) => (
-                  <option key={g.id} value={g.id}>
-                    {g.name}
-                  </option>
-                ))}
-              </select>
-            </div>
-            <p className="text-sm text-soft max-sm:col-span-2">{GOALS[goal].text}</p>
-            <label className="flex min-h-11 cursor-pointer items-center gap-3 max-sm:col-span-2 sm:-mt-2">
-              <input type="checkbox" className="size-5 accent-primary" checked={onSale} onChange={(e) => change({ onSale: e.target.checked })} />
-              Only games on sale
+      <div className="mt-4 min-w-0 md:mt-6">
+        <div className="panel grid grid-cols-2 gap-x-3 gap-y-3 p-4 sm:gap-x-6">
+          <div className="col-span-2">
+            <label className="label" htmlFor="budget-amount">
+              Budget
             </label>
-          </div>
-
-          <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
-            <div role="status">
-              {library.loading ? (
-                <p className="text-soft">Loading games…</p>
-              ) : (
-                <>
-                  <p className="text-lg">
-                    {plural(sum.games, "game")} for <strong className="text-2xl">{money(sum.final)}</strong>
-                    {saved > 0 && <span className="text-soft">, saves {money(saved)}</span>}
-                  </p>
-                  <p className="text-soft">
-                    {plan.over ? `The kept games cost ${money(sum.final - limit)} more than the budget.` : `${money(limit - sum.final)} left over, from ${plural(candidates.length, "possible game")}`}
-                  </p>
-                </>
-              )}
+            <div className="flex items-center gap-4">
+              <input id="budget-amount" type="number" inputMode="decimal" min={1} step={1} className="field max-w-[120px] text-lg font-bold" value={amount || ""} onChange={(e) => change({ amount: Math.max(0, Number(e.target.value)) })} />
+              <input type="range" aria-label="Budget slider" min={5} max={top} step={5} className="h-11 min-w-0 flex-1 accent-primary" value={amount} onChange={(e) => change({ amount: Number(e.target.value) })} />
             </div>
-            <button className="btn btn-primary max-sm:w-full" disabled={plan.games.length === 0} onClick={() => setSaving(true)}>
-              <FolderPlus size={18} aria-hidden />
-              Save as group
-            </button>
           </div>
-
-          <ul className="mt-4 grid gap-2">
-            {plan.games.map((e) => (
-              <PlanRow
-                key={e.appid}
-                entry={e}
-                pinned={pinned.has(e.appid)}
-                onPin={(on) => setPinned(toggle(pinned, e.appid, on))}
-                onSkip={() => {
-                  setPinned(toggle(pinned, e.appid, false));
-                  setSkipped(toggle(skipped, e.appid, true));
-                }}
-              />
-            ))}
-          </ul>
-          {!library.loading && plan.games.length === 0 && (
-            <div className="panel p-8 text-center">
-              <p className="text-lg font-semibold">No game fits yet</p>
-              <p className="mt-2 text-soft">
-                {candidates.length > 0
-                  ? "A higher budget would help. The least expensive game costs " + money(Math.min(...candidates.map((e) => e.price!.final))) + "."
-                  : onSale
-                    ? 'None of these games is on sale. Turning off "Only games on sale" shows the others.'
-                    : "None of these games can be bought at the moment."}
-              </p>
-            </div>
-          )}
-          {skippedHere > 0 && (
-            <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-soft">
-              {plural(skippedHere, "game")} skipped.
-              <button className="min-h-11 font-semibold text-link underline" onClick={() => setSkipped(new Set())}>
-                Bring back
-              </button>
-            </p>
-          )}
-          {plan.games.length > 0 && (
-            <p className="mt-4 text-sm text-soft">
-              Kept games stay in the plan while the rest is chosen around them. A saved group can carry a sale alert.{" "}
-              {groups.length > 0 && (
-                <Link to="/alerts" className="font-semibold text-link underline">
-                  See all alerts
-                </Link>
-              )}
-            </p>
-          )}
+          <div>
+            <label className="label" htmlFor="budget-goal">
+              Choose games by
+            </label>
+            <select id="budget-goal" className="field" value={goal} onChange={(e) => change({ goal: e.target.value as Goal })}>
+              {Object.entries(GOALS).map(([key, { label }]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </div>
+          <div>
+            <label className="label" htmlFor="budget-source">
+              Choose from
+            </label>
+            <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
+              <option value="">Wishlist and all groups</option>
+              <option value={DROP_WISHLIST}>Wishlist</option>
+              {groups.map((g) => (
+                <option key={g.id} value={g.id}>
+                  {g.name}
+                </option>
+              ))}
+            </select>
+          </div>
+          <p className="text-sm text-soft max-sm:col-span-2">{GOALS[goal].text}</p>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 max-sm:col-span-2 sm:-mt-2">
+            <input type="checkbox" className="size-5 accent-primary" checked={onSale} onChange={(e) => change({ onSale: e.target.checked })} />
+            Only games on sale
+          </label>
         </div>
-        <AdSpace place="side" />
+
+        <div className="mt-6 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
+          <div role="status">
+            {library.loading ? (
+              <p className="text-soft">Loading games…</p>
+            ) : (
+              <>
+                <p className="text-lg">
+                  {plural(sum.games, "game")} for <strong className="text-2xl">{money(sum.final)}</strong>
+                  {saved > 0 && <span className="text-soft">, saves {money(saved)}</span>}
+                </p>
+                <p className="text-soft">
+                  {plan.over ? `The kept games cost ${money(sum.final - limit)} more than the budget.` : `${money(limit - sum.final)} left over, from ${plural(candidates.length, "possible game")}`}
+                </p>
+              </>
+            )}
+          </div>
+          <button className="btn btn-primary max-sm:w-full" disabled={plan.games.length === 0} onClick={() => setSaving(true)}>
+            <FolderPlus size={18} aria-hidden />
+            Save as group
+          </button>
+        </div>
+
+        <ul className="mt-4 grid gap-2">
+          {plan.games.map((e) => (
+            <PlanRow
+              key={e.appid}
+              entry={e}
+              pinned={pinned.has(e.appid)}
+              onPin={(on) => setPinned(toggle(pinned, e.appid, on))}
+              onSkip={() => {
+                setPinned(toggle(pinned, e.appid, false));
+                setSkipped(toggle(skipped, e.appid, true));
+              }}
+            />
+          ))}
+        </ul>
+        {!library.loading && plan.games.length === 0 && (
+          <div className="panel p-8 text-center">
+            <p className="text-lg font-semibold">No game fits yet</p>
+            <p className="mt-2 text-soft">
+              {candidates.length > 0
+                ? "A higher budget would help. The least expensive game costs " + money(Math.min(...candidates.map((e) => e.price!.final))) + "."
+                : onSale
+                  ? 'None of these games is on sale. Turning off "Only games on sale" shows the others.'
+                  : "None of these games can be bought at the moment."}
+            </p>
+          </div>
+        )}
+        {skippedHere > 0 && (
+          <p className="mt-3 flex flex-wrap items-center gap-x-2 text-sm text-soft">
+            {plural(skippedHere, "game")} skipped.
+            <button className="min-h-11 font-semibold text-link underline" onClick={() => setSkipped(new Set())}>
+              Bring back
+            </button>
+          </p>
+        )}
+        {plan.games.length > 0 && (
+          <p className="mt-4 text-sm text-soft">
+            Kept games stay in the plan while the rest is chosen around them. A saved group can carry a sale alert.{" "}
+            {groups.length > 0 && (
+              <Link to="/alerts" className="font-semibold text-link underline">
+                See all alerts
+              </Link>
+            )}
+          </p>
+        )}
       </div>
 
       {saving && (
         <PickDialog
           title={`Save ${plural(plan.games.length, "game")} as a group`}
+          note={inGroups > 0 && `${plural(inGroups, "game")} will move out of ${inGroups === 1 ? "its present group" : "their present groups"}.`}
           newLabel="New group"
           initialName={`Plan for ${money(limit)}`}
           maxLength={LIMITS.nameLength}
@@ -212,7 +213,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
           onClose={() => setSaving(false)}
         />
       )}
-    </main>
+    </>
   );
 }
 

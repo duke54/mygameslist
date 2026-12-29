@@ -27,7 +27,7 @@ export function Privacy() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        layout and price date on the device, and a purchase in progress until the tab is closed.
+        layout, price date and games in the Collection on the device, and a purchase in progress until the tab is closed.
       </p>
 
       <h2>Sharing</h2>

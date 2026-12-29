@@ -14,6 +14,8 @@ export interface ItemProps {
   /** Unix seconds of the chosen start date, or null when none is set. */
   since: number | null;
   selected: boolean;
+  /** True while the collection holds the game. */
+  held: boolean;
   onSelect?: (appid: number, selected: boolean) => void;
   onRemoveLabel?: (label: string, appid: number) => void;
   onRemove?: (appid: number) => void;
@@ -27,7 +29,7 @@ export interface ItemProps {
   onDetails: (appid: number) => void;
 }
 
-export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<ItemProps, "entry" | "selected" | "onSelect"> & { className?: string }) {
+export function SelectBox({ entry, selected, held, onSelect, className = "" }: Pick<ItemProps, "entry" | "selected" | "held" | "onSelect"> & { className?: string }) {
   if (!onSelect) return null;
   return (
     <label className={`flex min-h-11 min-w-11 cursor-pointer items-center justify-center ${className}`}>
@@ -35,20 +37,10 @@ export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<It
         type="checkbox"
         checked={selected}
         onChange={(e) => onSelect(entry.appid, e.target.checked)}
-        aria-label={`Select ${entry.name}`}
+        aria-label={`Select ${entry.name}${held ? ", in the collection" : ""}`}
         className="size-5 accent-primary"
       />
     </label>
-  );
-}
-
-export function StoreName({ entry, className = "" }: { entry: Entry; className?: string }) {
-  return (
-    <h3 className={`font-body font-bold leading-snug ${className}`}>
-      <a href={storeUrl(entry.appid)} target="_blank" rel="noopener" className="hover:text-link hover:underline">
-        {entry.name}
-      </a>
-    </h3>
   );
 }
 
@@ -117,7 +109,7 @@ export function Actions({ entry, onReviews, onRecommend, onRemove, small = false
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
   const text = (label: string) => words && <span>{label}</span>;
   return (
-    <div className={words ? "grid gap-2 sm:grid-cols-2" : "flex shrink-0 gap-1.5"}>
+    <div data-still className={words ? "grid gap-2 sm:grid-cols-2" : "flex shrink-0 gap-1.5"}>
       {entry.reviews &&
         (onReviews ? (
           <button className={button} onClick={() => onReviews(appid)} title="Read user reviews" aria-label={`Read user reviews of ${name}`}>

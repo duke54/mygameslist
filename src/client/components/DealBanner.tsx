@@ -20,7 +20,7 @@ export function DealBanner({ entries, money }: { entries: Entry[]; money: (amoun
   const sum = total(entries);
   const onSale = entries.filter((e) => (e.price?.discount ?? 0) > 0).length;
   return (
-    <section className="relative isolate overflow-hidden border-b border-line bg-panel">
+    <section className="panel relative isolate overflow-hidden">
       {deal && (
         <>
           <Art src={deal.hero ?? deal.header} name="" className="absolute inset-0 -z-10 size-full" />
@@ -28,10 +28,10 @@ export function DealBanner({ entries, money }: { entries: Entry[]; money: (amoun
           <div className="absolute inset-x-0 bottom-0 -z-10 h-24 bg-linear-to-t from-page/90 to-transparent" />
         </>
       )}
-      <div className="page flex flex-wrap items-end justify-between gap-x-12 gap-y-4 py-5 sm:min-h-[300px] sm:gap-y-8 sm:py-8 lg:min-h-[360px]">
+      <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-4 p-5 sm:min-h-[230px] sm:gap-y-8 sm:p-7">
         <div className="max-w-[640px]">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">
-            {onSale ? `${plural(onSale, "wishlist game")} on sale` : "No wishlist games on sale today"}
+            {onSale ? `${plural(onSale, "wishlist game")} on sale` : entries.length ? "No wishlist games on sale today" : "Wishlist"}
           </h1>
           <p className="mt-2 text-ink/90 sm:mt-3 sm:text-lg">
             {plural(entries.length, "game")} for {money(sum.final)} in total

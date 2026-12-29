@@ -1,10 +1,13 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Copy, X } from "lucide-react";
 import { AD_SPACES, SHOW_AD_SPACES } from "../ads";
 import { navigate } from "../lib/router";
 
+/** Shows a short message. It can offer one action, such as taking the change back. */
+export type Say = (message: string, action?: { label: string; run: () => void }) => void;
+
 /** A link inside the site. Modified clicks keep the browser's own behaviour. */
-export function Link({ to, className, onGo, children, ...rest }: { to: string; className?: string; onGo?: () => void; children: ReactNode; "aria-current"?: "page" | undefined }) {
+export function Link({ to, className, onGo, children, ...rest }: { to: string; className?: string; onGo?: () => void; children: ReactNode; "aria-current"?: "page" | undefined; "data-drop"?: string; "data-name"?: string; "data-sort"?: string; onKeyDown?: (e: KeyboardEvent) => void; title?: string }) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -94,6 +97,7 @@ export function Art({ src, name, className = "" }: { src: string | null; name: s
     return (
       <span
         aria-hidden
+        data-art
         className={`flex items-center justify-center bg-linear-135 from-primary/50 to-raised p-2 text-center font-display text-xs leading-tight text-ink/80 ${className}`}
       >
         <span className="line-clamp-2">{name}</span>
@@ -101,7 +105,7 @@ export function Art({ src, name, className = "" }: { src: string | null; name: s
     );
   }
   return (
-    <img src={src} alt="" loading="lazy" decoding="async" className={`object-cover ${className}`} onError={() => setFailed(src)} />
+    <img data-art src={src} alt="" loading="lazy" decoding="async" className={`object-cover ${className}`} onError={() => setFailed(src)} />
   );
 }
 

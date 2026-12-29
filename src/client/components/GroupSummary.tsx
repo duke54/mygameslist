@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ExternalLink, PanelRight, ShoppingCart } from "lucide-react";
 import type { Game } from "../../shared/types";
 import { hasExtension, startExtension } from "../lib/extension";
-import { total } from "../lib/games";
+import { isAvailable, total } from "../lib/games";
 import { startGuide } from "../lib/guideWindows";
 import { isTouchDevice, openStorePages } from "../lib/links";
 import { Art, Dialog, plural } from "./ui";
@@ -16,14 +16,16 @@ interface Props {
   money: (amount: number) => string;
   say: (message: string) => void;
   children?: ReactNode;
+  /** Draws a box inside a column instead of a band across the page. */
+  boxed?: boolean;
 }
 
 /** The top of a group's purchase page: artwork, total price and the buttons that lead to Steam. */
-export function GroupSummary({ name, games, money, say, children }: Props) {
+export function GroupSummary({ name, games, money, say, children, boxed = false }: Props) {
   const [confirming, setConfirming] = useState(false);
   const sum = total(games);
   const saved = sum.regular - sum.final;
-  const buyable = games.filter((g) => g.price || g.isFree);
+  const buyable = games.filter((g) => isAvailable(g));
   const useExtension = async () => {
     if (!(await startExtension(name, buyable))) say("The extension did not answer. Reload this page and try again.");
   };
@@ -39,7 +41,7 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
   const art = games.filter((g) => g.header).slice(0, 5);
 
   return (
-    <section className="relative isolate overflow-hidden border-b border-line bg-panel">
+    <section className={`relative isolate overflow-hidden ${boxed ? "panel" : "border-b border-line bg-panel"}`}>
       <div aria-hidden className="absolute inset-0 -z-10 flex">
         {art.map((g) => (
           <div key={g.appid} className="h-full flex-1 -skew-x-6 scale-x-110 overflow-hidden border-r-4 border-page">
@@ -48,7 +50,7 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
         ))}
       </div>
       <div className="absolute inset-0 -z-10 bg-linear-to-t from-page via-page/85 to-page/55" />
-      <div className="page flex flex-wrap items-end justify-between gap-x-12 gap-y-6 py-6 sm:min-h-[280px] sm:py-8">
+      <div className={`flex flex-wrap items-end justify-between gap-x-12 gap-y-6 ${boxed ? "p-5 sm:p-7" : "page py-6 sm:min-h-[280px] sm:py-8"}`}>
         <div className="min-w-0 max-w-[760px]">
           <h1 className="break-words text-[clamp(1.9rem,4.2vw,3.1rem)]">{name}</h1>
           <p className="mt-3 text-lg">

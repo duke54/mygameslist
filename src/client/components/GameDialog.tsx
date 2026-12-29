@@ -3,7 +3,7 @@ import { RecommendationPanel } from "./Recommended";
 import { PriceTag } from "./PriceTag";
 import { Art, Dialog } from "./ui";
 
-type Props = Omit<ItemProps, "compact" | "selected" | "onSelect" | "onDetails"> & { onClose: () => void };
+type Props = Omit<ItemProps, "compact" | "selected" | "held" | "onSelect" | "onDetails"> & { onClose: () => void };
 
 /** Everything known about one game, opened from the layouts that show only part of it. */
 export function GameDialog({ onClose, ...props }: Props) {

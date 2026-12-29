@@ -10,6 +10,8 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Filters by name, price, discount, review score, Steam tag, custom tag and release status.
 - Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
+- Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Games are dragged from folder to folder, several at once after drawing a box around them.
+- Holds games in a "Collection" box above every list, which can be bought at once or saved as a group.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
@@ -67,6 +69,20 @@ With the phone on the same home network as the computer:
 The computer can use the site at the same time at <http://localhost:5173>, with the same groups and tags. Any device on the home network can open the page while this runs, so use it on trusted networks only. If the phone cannot connect, check that the firewall allows Node.js on private networks and that a VPN is not blocking local devices.
 
 This command shows a finished copy of the site. After changing the code, run it again.
+
+## Selecting and moving games
+
+| Action | Mouse and keyboard | Phone |
+| --- | --- | --- |
+| Select a game | Click its image or background | Tap its image or background |
+| Open its details | Click its title | Tap its title |
+| Select several | Drag a box from an empty area, or Shift-click the last one | Tap each one |
+| Select all, or none | Ctrl+A, Escape | "Select all shown", the X in the bar |
+| Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
+| Hold games | Drag them onto the Collection, or "Collect" | "Collect" |
+| Change the order of groups | Drag a group, or Alt with an arrow key | Press and hold, then drag |
+
+A move can be undone for ten seconds. Deleting a group returns its games to the wishlist, and the wishlist itself cannot be deleted. Games in the Collection stay in their folders. The Collection is kept in the browser, so each device has its own.
 
 ## Buying a group
 

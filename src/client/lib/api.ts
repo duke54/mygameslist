@@ -99,6 +99,7 @@ export const api = {
   updateGroup: (id: string, change: { name?: string; shared?: boolean }) =>
     send<Group>("PATCH", `/api/groups/${id}`, change),
   deleteGroup: (id: string) => send<void>("DELETE", `/api/groups/${id}`),
+  orderGroups: (ids: string[]) => send<void>("PUT", "/api/groups/order", { ids }),
   addToGroup: (id: string, appids: number[]) => send<Group>("POST", `/api/groups/${id}/games`, { appids }),
   removeFromGroup: (id: string, appids: number[]) =>
     send<Group>("DELETE", `/api/groups/${id}/games`, { appids }),
@@ -140,6 +141,7 @@ export function explain(error: unknown): string {
     {
       steam_unavailable: "Steam is not answering at the moment. Please try again shortly.",
       signed_out: "The session has ended. Please sign in again.",
+      groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
       group_full: `A group can hold up to ${LIMITS.gamesPerGroup} games.`,
       own_invite: "This is the invitation link of the account that is signed in. It works for other people.",
