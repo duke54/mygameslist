@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import type { Me } from "../shared/types";
 import { BuyingGuide } from "./components/BuyingGuide";
 import { Footer, Header } from "./components/Header";
 import { Notice, type Say } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
+import { useGameShown } from "./lib/gameWindow";
 import { INVITE, usePath, useScrollMemory } from "./lib/router";
 import { Library } from "./pages/Library";
 import { Privacy } from "./pages/Privacy";
@@ -13,7 +15,7 @@ import { SignIn } from "./pages/SignIn";
 export function App() {
   const path = usePath();
   useScrollMemory(path);
-  const [message, setMessage] = useState<{ text: string; id: number; action?: Parameters<Say>[1] }>({ text: "", id: 0 });
+  const [message, setMessage] = useState<Shown>({ text: "", id: 0 });
   const say = useCallback<Say>((text, action) => setMessage((m) => ({ text, action, id: m.id + 1 })), []);
 
   useEffect(() => {
@@ -37,26 +39,43 @@ export function App() {
         <Member path={path} say={say} />
       )}
       <BuyingGuide />
-      <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
-        {message.text && (
-          <div className="flex items-center gap-3 rounded-control border border-link bg-raised px-4 py-1.5 font-semibold shadow-lg">
-            <p className="py-1.5">{message.text}</p>
-            {message.action && (
-              <button
-                className="btn btn-primary pointer-events-auto shrink-0"
-                onClick={() => {
-                  setMessage((m) => ({ ...m, text: "" }));
-                  message.action!.run();
-                }}
-              >
-                {message.action.label}
-              </button>
-            )}
-          </div>
-        )}
-      </div>
+      <Message message={message} onDone={() => setMessage((m) => ({ ...m, text: "" }))} />
     </>
   );
+}
+
+interface Shown {
+  text: string;
+  id: number;
+  action?: Parameters<Say>[1];
+}
+
+/** While the game window is open, the message has to be inside it to be seen and used. */
+function Message({ message, onDone }: { message: Shown; onDone: () => void }) {
+  const inWindow = useGameShown() !== null;
+  const [host, setHost] = useState<Element | null>(null);
+  useEffect(() => setHost(inWindow ? document.querySelector("dialog[data-window]") : null), [inWindow, message.id]);
+  const box = (
+    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
+      {message.text && (
+        <div className="flex items-center gap-3 rounded-control border border-link bg-raised px-4 py-1.5 font-semibold shadow-lg">
+          <p className="py-1.5">{message.text}</p>
+          {message.action && (
+            <button
+              className="btn btn-primary pointer-events-auto shrink-0"
+              onClick={() => {
+                onDone();
+                message.action!.run();
+              }}
+            >
+              {message.action.label}
+            </button>
+          )}
+        </div>
+      )}
+    </div>
+  );
+  return inWindow && host ? createPortal(box, host) : box;
 }
 
 function Frame({ children }: { children: ReactNode }) {

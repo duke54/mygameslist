@@ -3,9 +3,10 @@ import type { Me } from "../../shared/types";
 import { INVITE } from "../lib/router";
 import { Footer } from "../components/Header";
 import { Link, Notice, type Say } from "../components/ui";
+import { GameWindow } from "../components/GameWindow";
 import { Workspace } from "../components/Workspace";
 import { PRIVACY_SETTINGS_URL } from "../lib/links";
-import { useLibrary } from "../lib/useLibrary";
+import { useLibrary, type Library as Loaded } from "../lib/useLibrary";
 import { AlertsPage } from "./AlertsPage";
 import { BudgetPage } from "./BudgetPage";
 import { DynamicPage } from "./DynamicPage";
@@ -25,9 +26,17 @@ interface Props {
 }
 
 /** Holds the loaded wishlist and groups, so moving between pages does not load them again. */
-export function Library({ me, path, say, onMe }: Props) {
-  const library = useLibrary(me, say);
+export function Library(props: Props) {
+  const library = useLibrary(props.me, props.say);
+  return (
+    <>
+      <Pages {...props} library={library} />
+      {library.status === "ready" && <GameWindow library={library} say={props.say} />}
+    </>
+  );
+}
 
+function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   const whole = (page: ReactNode) => (
     <>
       {page}

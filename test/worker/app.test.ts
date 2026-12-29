@@ -236,6 +236,93 @@ describe("Steam data", () => {
     expect((await request("/api/reviews/620")).status).toBe(401);
   });
 
+  it("puts a game's page together from Steam's answers", async () => {
+    const { cookie } = await signIn();
+    const asked: string[] = [];
+    stubFetch((url) => {
+      asked.push(url.pathname);
+      if (url.pathname.includes("GetStoreCategories")) return { response: { categories: [{ categoryid: 9, display_name: "Co-op" }] } };
+      if (url.pathname.includes("GetNumberOfCurrentPlayers")) return { response: { player_count: 1234 } };
+      if (url.hostname === "store.steampowered.com") {
+        return { 620: { success: true, data: { dlc: [7], pc_requirements: { minimum: "<strong>Minimum:</strong><br><ul><li><strong>OS:</strong> Windows 10<br></li></ul>" }, mac_requirements: [], reviews: "&quot;Great&quot;<br>9/10", metacritic: { score: 95, url: "javascript:alert(1)" }, website: "https://game.test/", legal_notice: "&copy; Maker" } } };
+      }
+      return {
+        response: {
+          store_items: [
+            {
+              appid: 620,
+              name: "Portal 2",
+              basic_info: { short_description: "Fun", developers: [{ name: "Valve" }] },
+              full_description_bbcode: "[b]Hi[/b]",
+              screenshots: { all_ages_screenshots: [{ filename: "steam/apps/620/b.jpg?t=1", ordinal: 1 }, { filename: "steam/apps/620/a.jpg?t=1", ordinal: 0 }], mature_content_screenshots: [{ filename: "steam/apps/620/c.jpg" }] },
+              trailers: { highlights: [{ trailer_name: "One", trailer_url_format: "steam/apps/${FILENAME}?t=2", screenshot_full: "9/movie.jpg", adaptive_trailers: [{ cdn_path: "620/x/dash.mpd", encoding: "dash_h264" }, { cdn_path: "620/x/hls.m3u8", encoding: "hls_h264" }], microtrailer: [{ filename: "620/x/micro.mp4", type: "video/mp4" }], all_ages: true }] },
+              supported_languages: [{ elanguage: 0, eadditionallanguage: -1, supported: true, full_audio: true }, { elanguage: 99 }],
+              platforms: { windows: true, steamos_linux: true, steam_deck_compat_category: 3 },
+              categories: { supported_player_categoryids: [9, 1000] },
+              game_rating: { rating: "t", descriptors: ["Mild Violence"], image_url: "public/shared/images/game_ratings/ESRB/t.png" },
+              purchase_options: [{ purchase_option_name: "Portal 2", formatted_final_price: "$1.99", formatted_original_price: "$9.99", discount_pct: 80 }],
+              links: [{ link_type: 1, url: "https://www.youtube.com/valve" }, { link_type: 3, url: "ftp://bad.test" }],
+            },
+          ],
+        },
+      };
+    });
+    const res = await request("/api/games/620/details", { headers: { Cookie: cookie } });
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=600");
+    const assets = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
+    expect(await res.json()).toMatchObject({
+      summary: "Fun", description: "[b]Hi[/b]", developers: ["Valve"], publishers: [], adultsOnly: false, players: 1234, baseGame: null,
+      images: [
+        { small: `${assets}/620/a.600x338.jpg?t=1`, large: `${assets}/620/a.1920x1080.jpg?t=1`, mature: false },
+        { small: `${assets}/620/b.600x338.jpg?t=1`, mature: false },
+        { small: `${assets}/620/c.600x338.jpg`, mature: true },
+      ],
+      videos: [{ name: "One", poster: `${assets}/9/movie.jpg?t=2`, stream: "https://video.akamai.steamstatic.com/store_trailers/620/x/hls.m3u8", preview: "https://video.akamai.steamstatic.com/store_trailers/620/x/micro.mp4", mature: false }],
+      languages: [{ name: "English", interface: true, audio: true, subtitles: false }],
+      systems: ["Windows", "Linux"], deck: "verified", features: ["Co-op"],
+      editions: [{ name: "Portal 2", text: "$1.99", regularText: "$9.99", discount: 80 }],
+      rating: { agency: "ESRB", name: "Teen", reasons: ["Mild Violence"] },
+      links: [{ name: "YouTube", url: "https://www.youtube.com/valve" }],
+      store: { dlc: [7], requirements: [{ system: "Windows", minimum: "OS: Windows 10", recommended: "" }], press: '"Great"\n9/10', metacritic: null, legal: "© Maker", website: "https://game.test/" },
+    });
+    expect(asked).toHaveLength(4);
+  });
+
+  it("shows a game's page without the parts that Steam does not answer", async () => {
+    const { cookie } = await signIn();
+    const get = (path = "620/details") => request(`/api/games/${path}`, { headers: { Cookie: cookie } });
+    stubFetch((url) => (url.pathname.includes("GetItems") ? { response: { store_items: [{ appid: 620, name: "Portal 2" }] } } : new Response("", { status: 429 })));
+    expect(await (await get()).json()).toMatchObject({ images: [], videos: [], editions: [], features: [], players: null, store: null, rating: null });
+    stubFetch(() => ({ response: { store_items: [{ appid: 620, success: 15 }] } }));
+    expect((await get()).status).toBe(404);
+    stubFetch(() => new Response("", { status: 500 }));
+    expect((await get()).status).toBe(502);
+    for (const path of ["x/details", "0/news", "-1/achievements", "620/news?before=x"]) expect((await get(path)).status, path).toBe(400);
+    for (const part of ["details", "news", "achievements"]) expect((await request(`/api/games/620/${part}`)).status).toBe(401);
+  });
+
+  it("lists the developer's news and the achievements of a game", async () => {
+    const { cookie } = await signIn();
+    const get = async (path: string) => (await request(`/api/games/620/${path}`, { headers: { Cookie: cookie } })).json();
+    const news = (gid: number) => ({ gid: String(gid), title: "A &amp; B", url: `https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/${gid}`, contents: "[p]Hi[/p]", date: 1000 - gid, feedname: "steam_community_announcements", tags: gid === 1 ? ["patchnotes"] : undefined });
+    const mock = stubFetch(() => ({ appnews: { newsitems: Array.from({ length: 10 }, (_, i) => news(i + 1)) } }));
+    const page = (await get("news?before=999")) as { items: unknown[]; next: number };
+    expect(page.items[0]).toEqual({ id: "1", title: "A & B", at: 999, url: "https://store.steampowered.com/news/externalpost/steam_community_announcements/1", text: "[p]Hi[/p]", update: true });
+    expect(page.next).toBe(989);
+    expect(String(mock.mock.calls[0]![0])).toContain("enddate=999");
+    stubFetch(() => new Response("", { status: 403 }));
+    expect(await get("news")).toEqual({ items: [], next: null });
+    stubFetch(() => ({ response: { achievements: [
+      { localized_name: "Rare", localized_desc: "", icon: "../x.jpg", hidden: true, player_percent_unlocked: "1.5" },
+      { localized_name: "Common", localized_desc: "Start", icon: "ab12.jpg", player_percent_unlocked: "80.1" },
+      { localized_name: "Old", archived: true },
+    ] } }));
+    expect(await get("achievements")).toEqual([
+      { name: "Common", text: "Start", icon: "https://shared.akamai.steamstatic.com/community_assets/images/apps/620/ab12.jpg", percent: 80.1, hidden: false },
+      { name: "Rare", text: "", icon: null, percent: 1.5, hidden: true },
+    ]);
+  });
+
   it("ends the reviews when Steam has no more, and reports when Steam refuses", async () => {
     const { cookie } = await signIn();
     const get = () => request("/api/reviews/620?cursor=same", { headers: { Cookie: cookie } });

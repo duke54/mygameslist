@@ -6,7 +6,7 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 
 - Signs in through Steam and loads the public wishlist with prices, discounts, reviews and tags.
 - Sorts by discount, price, Steam rank, user reviews, release date, sale end, and lowest price since the last sale, in the last year or ever.
-- Shows written user reviews from Steam for each game, by most helpful, newest or funniest, and positive or negative only.
+- Shows a game's whole page in a window above the list: videos, images, description, user reviews, price history, news, editions, add-ons, achievements and system requirements. A small panel leads through its discussions and guides on Steam and back.
 - Filters by name, price, discount, lowest price, review score, Steam tag, custom tag, release status and friends' recommendations.
 - Saves filters and sorting as dynamic groups, which always hold the games that meet the criteria.
 - Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
@@ -114,6 +114,26 @@ A game takes part once more than one price is on record for it. Without imported
 | Change the order of groups | Drag a group, or Alt with an arrow key | Press and hold, then drag |
 
 Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. Deleting a group returns its games to the wishlist, and the wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
+
+## The page of a game
+
+A click on a game's title opens its page above the list. The list keeps its place, filters and selection, and the arrows at the top leaf through its games. The window is an entry in the browser's history, so the Back button of a phone closes it. It is loaded only when it is opened.
+
+| Tab | Contents | Source |
+| --- | --- | --- |
+| Overview | Videos, images, description, price, purchase and moving | `IStoreBrowseService/GetItems` |
+| Reviews | Written reviews | `IUserReviewsService/GetAppReviews` |
+| Prices | Price history and other shops | See above |
+| News | Announcements and update notes by the developer | `ISteamNews/GetNewsForApp` |
+| Details | Editions, add-ons, achievements, system requirements, features, languages, age rating, press reviews | The same, `IPlayerService/GetGameAchievements` and `appdetails` |
+| Community | Discussions, guides, community hub, players' pictures and videos, workshop, curators | Steam's own pages |
+
+- System requirements, add-ons and press reviews come only from `store.steampowered.com/api/appdetails`, which Steam does not document and which allows few requests. The page works without it.
+- No official way to read Steam's discussions from another site was found, and Steam forbids showing its pages in a frame. A floating panel therefore moves one Steam tab from page to page and leads back to the site. It works like the buying guide and shares its Steam tab. Browsers without floating panels open Steam in a window beside the site, and phones open a new tab.
+- Images and videos that a developer marks as not suitable for all ages appear only on request. For games with adult-only content they are left to Steam.
+- Steam's texts are never put into the page as HTML. `src/client/lib/richText.ts` turns them into a small tree, and loads pictures only from Steam's servers.
+- Videos are HLS streams. The library for them (hls.js) loads when a video is started.
+- Descriptions, pictures and videos belong to the games' publishers. Ask Valve before advertisements are shown beside them.
 
 ## Buying a group
 

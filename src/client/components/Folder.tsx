@@ -1,10 +1,11 @@
-import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import { Folder as FolderIcon, FolderInput, FolderPlus, Heart, Inbox, ListFilter, Save, Send, Tag, Undo2, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
 import { newGroupName, whereAre, type FolderId } from "../lib/folders";
 import { arrange, countFilters, dynamicPool, filterEntries, filterReplies, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
+import { openGame, type GameTab } from "../lib/gameWindow";
 import type { Library } from "../lib/useLibrary";
 import { useView } from "../lib/view";
 import { Collection, DROP_COLLECTION, DROP_LIST } from "./Collection";
@@ -79,6 +80,10 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   }, [contents, held, view, folders, isDynamic, recommended]);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
+  /** The list in its present order, through which the game window can leaf. */
+  const order = useRef<number[]>([]);
+  order.current = [...new Set(sections.flatMap((s) => s.entries.map((e) => e.appid)))];
+  const open = useCallback((appid: number, tab: GameTab) => openGame(appid, tab, order.current), []);
   const setAside = recommended && reply === "open" ? listed.filter(isSetAside).length : 0;
 
   // Games that have left the folder are no longer selected.
@@ -234,7 +239,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
           <DisplaySwitch display={display} onChange={setDisplay} />
         </div>
       </div>
-      <Collection library={library} say={say} onRecommend={recommend} onSave={(appids) => setDialog({ kind: "create", appids, held: true })} />
+      <Collection library={library} say={say} onSave={(appids) => setDialog({ kind: "create", appids, held: true })} />
       <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh] rounded-card">
         <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-3">
           <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-3">
@@ -300,7 +305,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
                 onReply={answer}
                 sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
                 ad={s === 0}
-                reviews
+                onOpen={open}
               />
             </div>
           </div>

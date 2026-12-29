@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Check, ChevronRight, CircleHelp, ExternalLink, PiggyBank, RefreshCw, Trash2, X } from "lucide-react";
+import { Check, ChevronRight, CircleHelp, PiggyBank, RefreshCw, Trash2, X } from "lucide-react";
 import type { Purchase, PurchaseGame } from "../../shared/types";
 import { percentOff } from "../../shared/money";
 import { Art, Dialog, Link, plural, type Say } from "../components/ui";
 import { formatDate } from "../lib/dates";
-import { storeUrl } from "../lib/links";
+import { openGame } from "../lib/gameWindow";
 import { boughtIn, savingOf, savingsOf, type Saving } from "../lib/purchases";
 import type { Library } from "../lib/useLibrary";
 
@@ -223,10 +223,9 @@ function GameLine({ game: g, art, children }: { game: PurchaseGame; art: string 
     <li className="flex flex-wrap items-center gap-x-3 gap-y-2 rounded-control border border-line bg-raised/50 p-2">
       <Art src={art} name="" className="aspect-[460/215] w-[92px] shrink-0 rounded-control" />
       <div className="min-w-0 flex-1 basis-[150px]">
-        <a href={storeUrl(g.appid)} target="_blank" rel="noopener" className="inline-flex max-w-full items-center gap-1.5 font-semibold hover:text-link touch:min-h-11">
+        <button className="max-w-full text-left font-semibold hover:text-link touch:min-h-11" onClick={() => openGame(g.appid)}>
           <span className="line-clamp-2 break-words">{g.name}</span>
-          <ExternalLink size={14} className="shrink-0 text-soft" aria-label="Opens Steam" />
-        </a>
+        </button>
         <p className="text-sm text-soft">
           {saved > 0 && (
             <s className="mr-1.5">

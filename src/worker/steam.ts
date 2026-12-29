@@ -12,19 +12,22 @@ import {
 } from "../shared/types";
 
 const API = "https://api.steampowered.com";
-const ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets";
+export const ASSETS = "https://shared.akamai.steamstatic.com/store_item_assets";
 
 export class SteamError extends Error {}
 
-async function call<T>(path: string, params: Record<string, string>): Promise<T> {
+/** `keep` is how many seconds Cloudflare may reuse the answer, for data that is the same for everybody. */
+export async function call<T>(path: string, params: Record<string, string>, keep = 0): Promise<T> {
   const url = `${API}/${path}/v1/?${new URLSearchParams(params)}`;
-  const res = await fetch(url, { signal: AbortSignal.timeout(15_000) }).catch((cause) => {
+  const res = await fetch(url, { signal: AbortSignal.timeout(15_000), ...reuse(keep) }).catch((cause) => {
     throw new SteamError(`${path} could not be reached`, { cause });
   });
   if (!res.ok) throw new SteamError(`${path} answered ${res.status}`);
   const body = (await res.json()) as { response?: T };
   return body.response ?? ({} as T);
 }
+
+export const reuse = (keep: number) => (keep > 0 ? { cf: { cacheTtl: keep, cacheEverything: true } } : {});
 
 /** Steam answers a private wishlist and an empty wishlist in the same way: with nothing. */
 export async function fetchWishlist(steamId: string): Promise<WishlistItem[]> {

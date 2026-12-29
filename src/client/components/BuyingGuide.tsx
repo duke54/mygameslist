@@ -1,11 +1,13 @@
 import { createPortal } from "react-dom";
 import { PictureInPicture2, X } from "lucide-react";
-import { canFloat, endGuide, floatPanel, saveGuide, showSteam, useGuide } from "../lib/guideWindows";
+import { canFloat, endGuide, endTour, floatPanel, saveGuide, showSteam, turnTo, useGuide } from "../lib/guideWindows";
 import { GuidePanel } from "./GuidePanel";
+import { SteamPagesPanel } from "./SteamPagesPanel";
 
-/** Leads through a group on Steam, in a floating panel where the browser has one. */
+/** Leads through a group on Steam, or through the pages of one game, in a floating panel where the browser has one. */
 export function BuyingGuide() {
-  const { guide, panel } = useGuide();
+  const { guide, panel, tour } = useGuide();
+  if (tour && panel) return createPortal(<SteamPagesPanel key={tour.appid} tour={tour} onTurn={turnTo} onEnd={endTour} buying={guide !== null} />, panel.document.body);
   if (!guide) return null;
   const actions = { guide, onSave: saveGuide, onOpen: showSteam, onEnd: endGuide };
   if (panel) return createPortal(<GuidePanel {...actions} />, panel.document.body);

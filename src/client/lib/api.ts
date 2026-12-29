@@ -1,15 +1,18 @@
 import {
   LIMITS,
+  type Achievement,
   type AlertConditions,
   type AlertInfo,
   type DynamicGroup,
   type FoundGame,
   type Friend,
   type Game,
+  type GameDetails,
   type Group,
   type Labels,
   type Me,
   type MyProfile,
+  type NewsPage,
   type PastLows,
   type PriceHistory,
   type Profile,
@@ -64,6 +67,9 @@ export const api = {
   tags: () => send<Record<number, string>>("GET", "/api/tags"),
   reviews: (appid: number, order: ReviewOrder, kind: ReviewKind, cursor: string) =>
     send<ReviewPage>("GET", `/api/reviews/${appid}?${new URLSearchParams({ order, kind, cursor })}`),
+  details: (appid: number) => send<GameDetails>("GET", `/api/games/${appid}/details`),
+  news: (appid: number, before: number | null) => send<NewsPage>("GET", `/api/games/${appid}/news${before === null ? "" : `?before=${before}`}`),
+  achievements: (appid: number) => send<Achievement[]>("GET", `/api/games/${appid}/achievements`),
   shared: (slug: string) =>
     send<{ name: string; country: string; games: Game[] }>("GET", `/api/shared/${encodeURIComponent(slug)}`),
 
@@ -155,6 +161,7 @@ export function explain(error: unknown): string {
   return (
     {
       steam_unavailable: "Steam is not answering at the moment. Please try again shortly.",
+      not_found: "Steam has no page for this game in the chosen country.",
       signed_out: "The session has ended. Please sign in again.",
       groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,

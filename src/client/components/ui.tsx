@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Copy, X } from "lucide-react";
 import { AD_SPACES, SHOW_AD_SPACES } from "../ads";
+import { explain } from "../lib/api";
 import { isTouchDevice } from "../lib/links";
 import { navigate } from "../lib/router";
 
@@ -34,7 +35,7 @@ export function AdSpace({ place }: { place: keyof typeof AD_SPACES }) {
   );
 }
 
-export function Dialog({ title, onClose, wide = false, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+export function Dialog({ title, onClose, children }: { title: string; onClose: () => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -47,7 +48,7 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby="dialog-title"
-      className={`panel overscroll-contain text-ink ${wide ? "w-[min(760px,calc(100vw-16px))] max-w-none" : "w-[min(460px,calc(100vw-32px))]"}`}
+      className="panel w-[min(460px,calc(100vw-32px))] overscroll-contain text-ink"
     >
       <div className="p-5">
         <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-panel px-5 pt-5 pb-2">
@@ -119,6 +120,17 @@ export function Notice({ title, children, action }: { title: string; children: R
       <div className="mt-3 text-soft">{children}</div>
       {action && <div className="mt-6 flex flex-wrap justify-center gap-3">{action}</div>}
     </section>
+  );
+}
+
+export function Failed({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-line p-3">
+      <p>{explain(error)}</p>
+      <button className="btn" onClick={retry}>
+        Try again
+      </button>
+    </div>
   );
 }
 

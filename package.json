@@ -24,6 +24,7 @@
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.1",
     "@fontsource/russo-one": "^6.0.0",
+    "hls.js": "^1.7.5",
     "hono": "^5.0.6",
     "lucide-react": "^1.96.0",
     "react": "^19.3.1",

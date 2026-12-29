@@ -1,7 +1,12 @@
 import { useLayoutEffect, useRef, useSyncExternalStore } from "react";
 
 const listeners = new Set<() => void>();
-const notify = () => listeners.forEach((listener) => listener());
+/** Runs after every change of the address or of the state kept with it. */
+export function listen(listener: () => void) {
+  listeners.add(listener);
+  return () => void listeners.delete(listener);
+}
+export const notify = () => listeners.forEach((listener) => listener());
 
 interface Position {
   y: number;
@@ -36,10 +41,7 @@ export const INVITE = /^\/invite\/(\w+)$/;
 
 export function usePath(): string {
   return useSyncExternalStore(
-    (listener) => {
-      listeners.add(listener);
-      return () => listeners.delete(listener);
-    },
+    listen,
     () => location.pathname,
   );
 }

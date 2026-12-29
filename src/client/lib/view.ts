@@ -87,7 +87,8 @@ export function useView(path: string, sortFirst: SortKey, base = "") {
     const address = edited ? query || NOTHING : "";
     if (edited) last[path] = address;
     else forgetView(path);
-    history.replaceState(null, "", address ? `${path}?${address}` : path);
+    // The state holds the open game window, see gameWindow.ts.
+    history.replaceState(history.state, "", address ? `${path}?${address}` : path);
   }, [query, edited, path]);
   return {
     view,

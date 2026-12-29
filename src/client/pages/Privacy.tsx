@@ -45,8 +45,8 @@ export function Privacy() {
         is no public list of people. Names typed into the game search are sent to Steam.
       </p>
       <p className="mt-3">
-        Steam receives the IDs of the games being viewed so that it can return prices, artwork and
-        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork and Steam profile pictures load directly
+        Steam receives the IDs of the games being viewed so that it can return prices, descriptions, news and
+        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork, videos and Steam profile pictures load directly
         from Steam's servers. If price history import is enabled, IsThereAnyDeal receives game IDs and a country, and
         nothing about the visitor.
       </p>

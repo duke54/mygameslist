@@ -213,6 +213,102 @@ export interface ShopPrices {
   low: { price: number; currency: string; at: number | null } | null;
 }
 
+/** What the game window shows beyond the data of the lists. */
+export interface GameDetails {
+  summary: string;
+  /** In Steam's own formatting marks, see lib/richText.ts. */
+  description: string;
+  developers: string[];
+  publishers: string[];
+  franchises: string[];
+  images: GameImage[];
+  videos: GameVideo[];
+  /** True when the game is for adults only. Its marked images are then left to Steam. */
+  adultsOnly: boolean;
+  languages: { name: string; interface: boolean; audio: boolean; subtitles: boolean }[];
+  /** Such as "Windows". */
+  systems: string[];
+  /** Steam's test result for the Steam Deck. */
+  deck: "verified" | "playable" | "unsupported" | null;
+  /** Such as "Online co-op", in Steam's words. */
+  features: string[];
+  editions: Edition[];
+  rating: { agency: string | null; name: string; reasons: string[] } | null;
+  links: { name: string; url: string }[];
+  /** The game that an add-on belongs to. */
+  baseGame: number | null;
+  /** People playing at the moment. */
+  players: number | null;
+  /** Null when Steam's store does not answer. Its address for this has no official documentation. */
+  store: StoreDetails | null;
+}
+
+export interface GameImage {
+  small: string;
+  large: string;
+  /** Marked by the developer as not suitable for all ages. */
+  mature: boolean;
+}
+
+export interface GameVideo {
+  name: string;
+  poster: string | null;
+  /** The whole video, as an HLS stream. */
+  stream: string | null;
+  /** A few seconds without sound. */
+  preview: string | null;
+  mature: boolean;
+}
+
+export interface Edition {
+  name: string;
+  text: string;
+  /** The standard price, while it is higher. */
+  regularText: string | null;
+  discount: number;
+}
+
+export interface StoreDetails {
+  /** Add-ons, as game IDs. */
+  dlc: number[];
+  /** Plain text, one line for each part. */
+  requirements: { system: string; minimum: string; recommended: string }[];
+  /** Reviews in the press, as chosen by the developer. Plain text. */
+  press: string;
+  metacritic: { score: number; url: string } | null;
+  /** The developer's own words about mature content. */
+  mature: string;
+  legal: string;
+  website: string | null;
+}
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  /** Unix seconds. */
+  at: number;
+  url: string;
+  /** In Steam's own formatting marks. */
+  text: string;
+  update: boolean;
+}
+
+export interface NewsPage {
+  items: NewsItem[];
+  /** The moment to continue from, or null when there is nothing older. */
+  next: number | null;
+}
+
+export interface Achievement {
+  name: string;
+  /** Empty for a hidden one without a public description. */
+  text: string;
+  icon: string | null;
+  /** The share of players who have it. */
+  percent: number;
+  hidden: boolean;
+}
+
 /** Games that the buying guide led through together. */
 export interface Purchase {
   id: string;

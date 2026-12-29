@@ -1,12 +1,12 @@
 import { useEffect, useState } from "react";
-import { ExternalLink, ThumbsDown, ThumbsUp } from "lucide-react";
+import { ThumbsDown, ThumbsUp } from "lucide-react";
 import type { Review, ReviewKind, ReviewOrder } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { formatDate } from "../lib/dates";
 import type { Entry } from "../lib/games";
-import { reviewsUrl } from "../lib/links";
 import { hours, reviewParts } from "../lib/reviews";
-import { Dialog, plural } from "./ui";
+import { Spoiler } from "./RichText";
+import { plural } from "./ui";
 
 const ORDERS: Record<ReviewOrder, string> = { helpful: "Most helpful", newest: "Newest", funny: "Funniest" };
 const KINDS: Record<ReviewKind, string> = { all: "All reviews", positive: "Positive only", negative: "Negative only" };
@@ -14,11 +14,11 @@ const KINDS: Record<ReviewKind, string> = { all: "All reviews", positive: "Posit
 /** Reviews longer than this are shortened until the reader asks for the rest. */
 const LONG = { letters: 500, lines: 8 };
 
-export function ReviewsDialog({ game, onClose }: { game: Entry; onClose: () => void }) {
+export function ReviewsTab({ game }: { game: Entry }) {
   const [order, setOrder] = useState<ReviewOrder>("helpful");
   const [kind, setKind] = useState<ReviewKind>("all");
   return (
-    <Dialog title={game.name} onClose={onClose} wide>
+    <>
       {game.reviews && (
         <>
           <p>
@@ -37,11 +37,7 @@ export function ReviewsDialog({ game, onClose }: { game: Entry; onClose: () => v
         <Choice id="review-kind" label="Show" value={kind} options={KINDS} onChange={setKind} />
       </div>
       <ReviewList key={`${order} ${kind}`} appid={game.appid} order={order} kind={kind} />
-      <a href={reviewsUrl(game.appid)} target="_blank" rel="noopener" className="btn btn-quiet mt-2 w-full">
-        <ExternalLink size={18} aria-hidden />
-        All reviews on Steam
-      </a>
-    </Dialog>
+    </>
   );
 }
 
@@ -123,7 +119,7 @@ function ReviewItem({ review }: { review: Review }) {
         </span>
       </p>
       <p className={`mt-2 whitespace-pre-line [overflow-wrap:anywhere] ${open ? "" : "line-clamp-6"}`}>
-        {parts.map((part, i) => (part.spoiler ? <Spoiler key={i} text={part.text} /> : part.text))}
+        {parts.map((part, i) => (part.spoiler ? <Spoiler key={i}>{part.text}</Spoiler> : part.text))}
       </p>
       {long && (
         <button className="btn btn-quiet -ml-4 text-link" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -132,17 +128,6 @@ function ReviewItem({ review }: { review: Review }) {
       )}
       {notes.length > 0 && <p className="mt-2 text-sm text-soft">{notes.join(". ")}.</p>}
     </li>
-  );
-}
-
-function Spoiler({ text }: { text: string }) {
-  const [shown, setShown] = useState(false);
-  return shown ? (
-    <span className="rounded bg-raised px-1">{text}</span>
-  ) : (
-    <button className="rounded border border-line bg-raised px-2 py-1 text-sm text-link" onClick={() => setShown(true)}>
-      Show spoiler
-    </button>
   );
 }
 

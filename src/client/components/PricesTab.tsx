@@ -1,16 +1,17 @@
-import { useEffect, useMemo, useState } from "react";
+import { useMemo, useState } from "react";
 import { ChevronRight, ExternalLink } from "lucide-react";
 import type { PriceHistory, ShopPrices } from "../../shared/types";
 import { percentOff } from "../../shared/money";
-import { api, explain } from "../lib/api";
+import { api } from "../lib/api";
 import { formatDate, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { between, summarize } from "../lib/history";
 import { storeUrl } from "../lib/links";
 import { byPrice, readHidden, saveHidden, shopPrices, STEAM, writeMoney } from "../lib/shops";
+import { useLoaded } from "../lib/useLoaded";
 import { PriceChart, type Series } from "./PriceChart";
 import { PriceTag } from "./PriceTag";
-import { Dialog, plural } from "./ui";
+import { Failed, plural } from "./ui";
 
 const RANGES = { quarter: ["3 months", YEAR / 4], year: ["1 year", YEAR], all: ["All", Infinity] } as const;
 type Range = keyof typeof RANGES;
@@ -23,45 +24,16 @@ const COLORS: [name: RegExp, color: string][] = [
 ];
 
 /** How the price of a game has changed, and what it costs in other shops today. */
-export function PricesDialog({ game, money, onClose }: { game: Entry; money: (amount: number) => string; onClose: () => void }) {
+export function PricesTab({ game, money }: { game: Entry; money: (amount: number) => string }) {
   return (
-    <Dialog title={game.name} onClose={onClose} wide>
+    <>
       <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
         <span className="text-soft">Steam price today</span>
         <PriceTag game={game} line />
       </div>
       <History game={game} money={money} />
       <Shops game={game} />
-    </Dialog>
-  );
-}
-
-function useLoaded<T>(load: () => Promise<T>) {
-  const [state, setState] = useState<{ data?: T; error?: unknown }>({});
-  const [attempt, setAttempt] = useState(0);
-  useEffect(() => {
-    let current = true;
-    setState({});
-    load().then(
-      (data) => current && setState({ data }),
-      (error: unknown) => current && setState({ error }),
-    );
-    return () => {
-      current = false;
-    };
-    // The game stays the same for as long as the window is open.
-  }, [attempt]);
-  return { ...state, retry: () => setAttempt((n) => n + 1) };
-}
-
-function Failed({ error, retry }: { error: unknown; retry: () => void }) {
-  return (
-    <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-line p-3">
-      <p>{explain(error)}</p>
-      <button className="btn" onClick={retry}>
-        Try again
-      </button>
-    </div>
+    </>
   );
 }
 

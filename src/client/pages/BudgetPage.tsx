@@ -1,5 +1,5 @@
 import { useDeferredValue, useMemo, useState } from "react";
-import { ExternalLink, FolderPlus, Pin, X } from "lucide-react";
+import { FolderPlus, Pin, X } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { DROP_WISHLIST } from "../components/GroupRail";
 import { PickDialog } from "../components/PickDialog";
@@ -7,7 +7,7 @@ import { PriceTag } from "../components/PriceTag";
 import { Art, Link, plural } from "../components/ui";
 import { GOALS, isBuyable, planBudget, type Goal } from "../lib/budget";
 import { total, type Entry } from "../lib/games";
-import { storeUrl } from "../lib/links";
+import { openGame } from "../lib/gameWindow";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
@@ -222,10 +222,9 @@ function PlanRow({ entry: e, pinned, onPin, onSkip }: { entry: Entry; pinned: bo
     <li className={`flex flex-wrap items-center gap-x-4 gap-y-2 rounded-card border bg-panel p-2.5 ${pinned ? "border-link" : "border-line"}`}>
       <Art src={e.header} name="" className="aspect-[460/215] w-[92px] shrink-0 rounded-control sm:w-[138px]" />
       <div className="min-w-0 flex-1 basis-[140px]">
-        <a href={storeUrl(e.appid)} target="_blank" rel="noopener" className="inline-flex max-w-full items-center gap-1.5 font-semibold hover:text-link">
+        <button className="max-w-full text-left font-semibold hover:text-link" onClick={() => openGame(e.appid)}>
           <span className="line-clamp-2 break-words">{e.name}</span>
-          <ExternalLink size={14} className="shrink-0 text-soft" aria-label="Opens Steam" />
-        </a>
+        </button>
         <p className="text-sm text-soft">
           {[e.wishlist?.priority ? `Steam rank ${e.wishlist.priority}` : null, e.reviews ? `${e.reviews.percent}% positive` : null].filter(Boolean).join(", ")}
         </p>

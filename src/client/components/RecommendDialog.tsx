@@ -10,6 +10,8 @@ interface Props {
   library: Library;
   /** Games to recommend. When empty, the window starts with a search. */
   appids?: number[];
+  /** Names of games that are in none of the lists. */
+  names?: Record<number, string>;
   /** Profile IDs of friends who are ticked at the start. */
   to?: string[];
   say: (message: string) => void;
@@ -18,9 +20,9 @@ interface Props {
 }
 
 /** Recommends one or more games to one or more friends. */
-export function RecommendDialog({ library, appids = [], to = [], say, onDone, onClose }: Props) {
+export function RecommendDialog({ library, appids = [], names = {}, to = [], say, onDone, onClose }: Props) {
   const { friends, entries, sent, actions } = library;
-  const [games, setGames] = useState(() => appids.map((appid) => ({ appid, name: entries.get(appid)?.name ?? `Game ${appid}` })));
+  const [games, setGames] = useState(() => appids.map((appid) => ({ appid, name: entries.get(appid)?.name ?? names[appid] ?? `Game ${appid}` })));
   const [chosen, setChosen] = useState<ReadonlySet<string>>(new Set(to.length ? to : friends.length === 1 ? [friends[0]!.id] : []));
   const [note, setNote] = useState("");
   const [busy, setBusy] = useState(false);

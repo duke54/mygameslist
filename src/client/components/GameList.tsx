@@ -1,12 +1,11 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { Display, Layout } from "../lib/display";
+import type { GameTab } from "../lib/gameWindow";
 import { SORTS, type Entry, type SortKey } from "../lib/games";
 import { GameDialog } from "./GameDialog";
 import { CardItem, ChipItem, GridItem, RowItem, TileItem } from "./GameItems";
 import type { ItemProps } from "./GameParts";
-import { PricesDialog } from "./PricesDialog";
-import { ReviewsDialog } from "./ReviewsDialog";
 import { AdSpace } from "./ui";
 
 interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
@@ -15,8 +14,8 @@ interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSel
   selected?: ReadonlySet<number>;
   /** Adds an advertisement space among the games. */
   ad?: boolean;
-  /** Shows written reviews and price histories on this site. Needs a signed-in visitor. */
-  reviews?: boolean;
+  /** Opens the game window. Without it, for visitors who are not signed in, a small window shows what the list knows. */
+  onOpen?: (appid: number, tab: GameTab) => void;
   /** Lets the grid's column titles sort the list. */
   sorting?: Sorting;
 }
@@ -46,20 +45,23 @@ const BOXES: Record<Exclude<Layout, "grid">, [string, string]> = {
 /** Games shown before the advertisement space: [full, compact]. */
 const BEFORE_AD: Record<Layout, [number, number]> = { rows: [8, 14], cards: [8, 12], tiles: [12, 24], grid: [12, 20], chips: [30, 40] };
 
-export function GameList({ entries, display, selected, ad = false, reviews = false, sorting, ...shared }: Props) {
-  const [open, setOpen] = useState<{ appid: number; show: "details" | "reviews" | "prices" } | null>(null);
-  const [showDetails] = useState(() => (appid: number) => setOpen({ appid, show: "details" }));
-  const [showReviews] = useState(() => (appid: number) => setOpen({ appid, show: "reviews" }));
-  const [showPrices] = useState(() => (appid: number) => setOpen({ appid, show: "prices" }));
+export function GameList({ entries, display, selected, ad = false, onOpen, sorting, ...shared }: Props) {
+  const [open, setOpen] = useState<number | null>(null);
+  const { onDetails, onReviews, onPrices } = useMemo(
+    () => ({
+      onDetails: (appid: number) => (onOpen ? onOpen(appid, "overview") : setOpen(appid)),
+      onReviews: onOpen && ((appid: number) => onOpen(appid, "reviews")),
+      onPrices: onOpen && ((appid: number) => onOpen(appid, "prices")),
+    }),
+    [onOpen],
+  );
   if (entries.length === 0) return null;
   const { layout, compact } = display;
   const size = compact ? 1 : 0;
   const Item = ITEMS[layout];
-  const onReviews = reviews ? showReviews : undefined;
-  const onPrices = reviews ? showPrices : undefined;
 
   const items: ReactNode[] = entries.map((entry) => (
-    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={showDetails} />
+    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={onDetails} />
   ));
   if (ad && items.length > 0) {
     const space = <AdSpace place="inline" />;
@@ -80,13 +82,7 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
     );
   }
 
-  const game = open && entries.find((e) => e.appid === open.appid);
-  const close = () => setOpen(null);
-  // One window at a time: the details make way for the recommendation.
-  const recommend = (appid: number) => {
-    close();
-    shared.onRecommend?.(appid);
-  };
+  const game = open !== null && entries.find((e) => e.appid === open);
   return (
     <>
       {layout === "grid" ? (
@@ -99,9 +95,7 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
       ) : (
         <ul data-loose={layout === "rows" || undefined} className={BOXES[layout][size]}>{items}</ul>
       )}
-      {game && open.show === "reviews" && <ReviewsDialog game={game} onClose={close} />}
-      {game && open.show === "prices" && <PricesDialog game={game} money={shared.money} onClose={close} />}
-      {game && open.show === "details" && <GameDialog {...shared} onRecommend={shared.onRecommend && recommend} entry={game} onReviews={onReviews} onPrices={onPrices} onClose={close} />}
+      {game && <GameDialog {...shared} entry={game} onClose={() => setOpen(null)} />}
     </>
   );
 }

@@ -5,7 +5,7 @@ import { ProfileHead } from "../components/ProfileHead";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { AdSpace, Art, Dialog, Link, plural } from "../components/ui";
 import { formatDate } from "../lib/dates";
-import { storeUrl } from "../lib/links";
+import { openGame } from "../lib/gameWindow";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 import { SentList } from "./FriendsPage";
@@ -48,10 +48,10 @@ export function FriendPage({ library, friend, say }: { library: Library; friend:
               const game = entries.get(id);
               return (
                 <li key={id}>
-                  <a href={storeUrl(id)} target="_blank" rel="noopener" className="panel block overflow-hidden hover:border-link">
+                  <button className="panel block w-full overflow-hidden text-left hover:border-link" onClick={() => openGame(id, "overview", friend.favorites)}>
                     <Art src={game?.header ?? null} name="" className="aspect-[460/215] w-full" />
                     <span className="block truncate p-2.5 font-semibold">{game?.name ?? `Game ${id}`}</span>
-                  </a>
+                  </button>
                 </li>
               );
             })}

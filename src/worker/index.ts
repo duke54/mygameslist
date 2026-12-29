@@ -18,6 +18,7 @@ import * as alerts from "./alerts";
 import { itadKey, steamKey, type Env } from "./env";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
+import { fetchAchievements, fetchDetails, fetchNews } from "./gamePage";
 import { importHistory, notImported, pastLows, recordPrices, refreshTracked, steamHistory } from "./prices";
 import { areBrowserKeys, isPushAddress } from "./push";
 import { fetchGames, fetchOwned, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
@@ -189,6 +190,32 @@ app.get("/api/reviews/:appid", async (c) => {
   const page = await fetchReviews(ids[0]!, order as ReviewOrder, kind as ReviewKind, cursor);
   c.header("Cache-Control", "private, max-age=600");
   return c.json(page);
+});
+
+app.get("/api/games/:appid/details", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  const details = await fetchDetails(ids[0]!, c.var.country);
+  if (!details) return c.json({ error: "not_found" }, 404);
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(details);
+});
+
+app.get("/api/games/:appid/news", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const before = c.req.query("before");
+  if (!ids || (before !== undefined && !/^\d{1,10}$/.test(before))) return c.json({ error: "bad_request" }, 400);
+  const page = await fetchNews(ids[0]!, before === undefined ? null : Number(before));
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(page);
+});
+
+app.get("/api/games/:appid/achievements", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  const list = await fetchAchievements(ids[0]!);
+  c.header("Cache-Control", "private, max-age=3600");
+  return c.json(list);
 });
 
 app.post("/api/prices/lows", async (c) => {

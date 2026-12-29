@@ -3,6 +3,7 @@ import type { Game } from "../../shared/types";
 import { addedGames, begin, toRequest, type Guide } from "./guide";
 import { isTouchDevice } from "./links";
 import { recordPurchase, reportAdded } from "./purchases";
+import { STEAM_PAGES, type SteamPage } from "./steamPages";
 
 /**
  * Steam does not allow its pages inside another site, so the guide works with two windows:
@@ -21,9 +22,20 @@ interface State {
   guide: Guide | null;
   /** The floating panel, or null while the panel is shown on this site. */
   panel: Window | null;
+  /** Steam pages of one game that are being read. The panel shows this first, and returns to the purchase afterwards. */
+  tour: Tour | null;
 }
 
-let state: State = { guide: read(), panel: null };
+export interface Tour {
+  appid: number;
+  name: string;
+  art: string | null;
+  page: SteamPage;
+  /** False until Steam has been opened from the panel. */
+  started: boolean;
+}
+
+let state: State = { guide: read(), panel: null, tour: null };
 let steam: Window | null = null;
 /** The entry in the purchase history, while the server is still making it. */
 let record: Promise<string | null> = Promise.resolve(null);
@@ -69,14 +81,14 @@ export function endGuide() {
   if (state.guide) report(state.guide);
   sessionStorage.removeItem(SAVED);
   state.panel?.close();
-  change({ guide: null, panel: null });
+  change({ guide: null, panel: null, tour: null });
 }
 
 /** Floating panels exist in desktop browsers only, and only on a secure address or localhost. */
 export const canFloat = () => "documentPictureInPicture" in window && !isTouchDevice();
 
 /** Shows the panel in a small window that stays above all others. Must follow a click. */
-export async function floatPanel(): Promise<boolean> {
+export async function floatPanel(title = "Buying guide"): Promise<boolean> {
   if (!canFloat()) return false;
   try {
     const panel = await window.documentPictureInPicture.requestWindow(PANEL);
@@ -91,8 +103,8 @@ export async function floatPanel(): Promise<boolean> {
       return done;
     });
     panel.document.documentElement.lang = "en";
-    panel.document.title = "Buying guide";
-    panel.addEventListener("pagehide", () => state.panel === panel && change({ panel: null }));
+    panel.document.title = title;
+    panel.addEventListener("pagehide", () => state.panel === panel && change({ panel: null, tour: null }));
     await Promise.race([Promise.all(loading), new Promise((resolve) => setTimeout(resolve, 1000))]);
     if (!panel.closed) change({ panel });
     return true;
@@ -134,6 +146,39 @@ export async function startGuide(name: string, games: Game[]) {
   const mine = recordPurchase(name, games);
   record = mine;
   void mine.then((purchase) => record === mine && state.guide && saveGuide({ ...state.guide, purchase }));
+  // A panel that is open for reading becomes the purchase.
+  change({ tour: null });
   saveGuide(begin(toRequest(name, games)));
   if (!state.panel) await floatPanel();
+}
+
+/**
+ * Shows a Steam page about a game. The panel lists the other pages and leads back to the site.
+ * Where panels cannot float, the page opens in the Steam window, or on phones in a new tab.
+ * Returns false if the browser blocked it.
+ */
+export async function visitSteam(game: Omit<Tour, "page" | "started">, page: SteamPage): Promise<boolean> {
+  const url = STEAM_PAGES[page].url(game.appid);
+  if (!canFloat()) return showSteam(url);
+  // A click opens one window only. A new panel therefore opens Steam with its own button.
+  const started = state.panel !== null && steam !== null && !steam.closed;
+  change({ tour: { ...game, page, started } });
+  if (started) return showSteam(url);
+  if (state.panel || (await floatPanel("Steam pages"))) return true;
+  change({ tour: null });
+  return showSteam(url);
+}
+
+export function turnTo(page: SteamPage): boolean {
+  if (!state.tour) return false;
+  change({ tour: { ...state.tour, page, started: true } });
+  return showSteam(STEAM_PAGES[page].url(state.tour.appid));
+}
+
+/** Leads back to the site. The Steam tab stays open for the next visit. */
+export function endTour() {
+  window.focus();
+  const { panel, guide } = state;
+  change({ tour: null });
+  if (!guide) panel?.close();
 }
