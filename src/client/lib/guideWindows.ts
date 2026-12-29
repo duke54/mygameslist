@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 import type { Game } from "../../shared/types";
 import { begin, type Guide } from "./guide";
-import { isTouchDevice, storeUrl } from "./links";
+import { isTouchDevice } from "./links";
 
 /**
  * Steam does not allow its pages inside another site, so the guide works with two windows:
@@ -69,13 +69,21 @@ export async function floatPanel(): Promise<boolean> {
   if (!canFloat()) return false;
   try {
     const panel = await window.documentPictureInPicture.requestWindow(PANEL);
-    for (const node of document.head.querySelectorAll("link[rel=stylesheet], style")) {
-      panel.document.head.append(panel.document.importNode(node, true));
-    }
+    // The panel starts as an empty page, so it needs the site's address and style sheets.
+    const base = panel.document.createElement("base");
+    base.href = location.origin;
+    panel.document.head.append(base);
+    const loading = [...document.head.querySelectorAll("link[rel=stylesheet], style")].map((node) => {
+      const copy = panel.document.importNode(node, true);
+      const done = new Promise((resolve) => copy.addEventListener("load", resolve));
+      panel.document.head.append(copy);
+      return done;
+    });
     panel.document.documentElement.lang = "en";
     panel.document.title = "Buying guide";
     panel.addEventListener("pagehide", () => state.panel === panel && change({ panel: null }));
-    change({ panel });
+    await Promise.race([Promise.all(loading), new Promise((resolve) => setTimeout(resolve, 1000))]);
+    if (!panel.closed) change({ panel });
     return true;
   } catch {
     return false;
@@ -106,10 +114,12 @@ function besidePanel(): string {
   return `popup,left=${window.screenX + DOCKED},top=0,width=${Math.max(600, Math.min(1200, availWidth - DOCKED))},height=${availHeight}`;
 }
 
-/** Starts a purchase. Returns false if the browser blocked Steam's page. */
-export async function startGuide(name: string, games: Game[]): Promise<boolean> {
-  const guide = begin(name, games);
+/**
+ * Starts a purchase. Browsers allow one new window for each click, and here that is the floating panel,
+ * so Steam opens from the panel's own button.
+ */
+export async function startGuide(name: string, games: Game[]) {
+  steam = null;
+  saveGuide(begin(name, games));
   if (!state.panel) await floatPanel();
-  saveGuide(guide);
-  return guide.current === null || showSteam(storeUrl(guide.current));
 }

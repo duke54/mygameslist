@@ -23,10 +23,6 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
   const sum = total(games);
   const saved = sum.regular - sum.final;
   const buyable = games.filter((g) => g.price || g.isFree);
-  const buy = async () => {
-    const opened = await startGuide(name, buyable);
-    if (!opened) say("The browser blocked Steam's page. Pop-ups need to be allowed for this site.");
-  };
   const openAll = () => {
     setConfirming(false);
     const blocked = openStorePages(buyable.map((g) => g.appid));
@@ -64,7 +60,7 @@ export function GroupSummary({ name, games, money, say, children }: Props) {
           {children}
         </div>
         <div className="flex flex-wrap gap-2 max-sm:w-full">
-          <button className="btn btn-primary min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={() => void buy()}>
+          <button className="btn btn-primary min-h-13 px-6 text-lg max-sm:w-full" disabled={buyable.length === 0} onClick={() => void startGuide(name, buyable)}>
             <ShoppingCart size={20} aria-hidden />
             Start buying
           </button>

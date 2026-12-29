@@ -18,6 +18,8 @@ export interface Guide {
   answers: Record<number, Answer>;
   /** The game whose store page is open, or null once every game has an answer. */
   current: number | null;
+  /** False until the first store page has been opened. */
+  started: boolean;
 }
 
 export function begin(name: string, games: Game[]): Guide {
@@ -26,6 +28,7 @@ export function begin(name: string, games: Game[]): Guide {
     games: games.map((g) => ({ appid: g.appid, name: g.name, final: g.price?.final ?? null, text: g.price?.text ?? "Free" })),
     answers: {},
     current: games[0]?.appid ?? null,
+    started: false,
   };
 }
 

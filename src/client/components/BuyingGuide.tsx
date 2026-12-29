@@ -34,6 +34,10 @@ function Panel({ guide, floating }: { guide: Guide; floating: boolean }) {
   useEffect(() => heading.current?.focus(), [guide.current]);
 
   const open = (url: string) => setBlocked(!showSteam(url));
+  const goToGame = (appid: number) => {
+    saveGuide({ ...goTo(guide, appid), started: true });
+    open(storeUrl(appid));
+  };
   const choose = (choice: Answer) => {
     const next = answer(guide, choice);
     saveGuide(next);
@@ -93,20 +97,29 @@ function Panel({ guide, floating }: { guide: Guide; floating: boolean }) {
             <p className="mt-1 text-soft">
               {game.final === null ? "Free games go to the Steam library, not the cart." : "Press Add to Cart on Steam at this price."}
             </p>
-            <button className="btn btn-primary mt-4 w-full" onClick={() => choose("added")}>
-              <Check size={18} aria-hidden />
-              Added, continue
-            </button>
-            <div className="mt-2 grid grid-cols-2 gap-2">
-              <button className="btn px-2" onClick={() => choose("skipped")}>
-                <SkipForward size={18} aria-hidden />
-                Skip
-              </button>
-              <button className="btn px-2" onClick={() => open(storeUrl(game.appid))}>
+            {guide.started ? (
+              <>
+                <button className="btn btn-primary mt-4 w-full" onClick={() => choose("added")}>
+                  <Check size={18} aria-hidden />
+                  Added, continue
+                </button>
+                <div className="mt-2 grid grid-cols-2 gap-2">
+                  <button className="btn px-2" onClick={() => choose("skipped")}>
+                    <SkipForward size={18} aria-hidden />
+                    Skip
+                  </button>
+                  <button className="btn px-2" onClick={() => open(storeUrl(game.appid))}>
+                    <ExternalLink size={18} aria-hidden />
+                    Show page
+                  </button>
+                </div>
+              </>
+            ) : (
+              <button className="btn btn-primary mt-4 w-full" onClick={() => goToGame(game.appid)}>
                 <ExternalLink size={18} aria-hidden />
-                Show page
+                Open the first game on Steam
               </button>
-            </div>
+            )}
           </>
         ) : (
           <>
@@ -131,7 +144,7 @@ function Panel({ guide, floating }: { guide: Guide; floating: boolean }) {
         )}
         {blocked && (
           <p role="alert" className="mt-3 text-negative">
-            The browser blocked Steam's page. Allow pop-ups for this site, then choose "Show page".
+            The browser blocked Steam's page. Allow pop-ups for this site, then try again.
           </p>
         )}
       </section>
@@ -140,16 +153,12 @@ function Panel({ guide, floating }: { guide: Guide; floating: boolean }) {
         {guide.games.map((g) => {
           const state = guide.answers[g.appid];
           const here = g.appid === guide.current;
-          const show = () => {
-            saveGuide(goTo(guide, g.appid));
-            open(storeUrl(g.appid));
-          };
           return (
             <li key={g.appid}>
               <button
                 className={`flex min-h-11 w-full items-center gap-3 border-b border-line/60 px-4 py-2 text-left hover:bg-raised ${here ? "bg-raised" : ""}`}
                 aria-current={here ? "step" : undefined}
-                onClick={show}
+                onClick={() => goToGame(g.appid)}
               >
                 <span className={`min-w-0 flex-1 break-words ${state ? "text-soft" : ""} ${here ? "font-semibold" : ""}`}>{g.name}</span>
                 <span className="shrink-0 text-sm text-soft">{state === "skipped" ? "Skipped" : g.text}</span>

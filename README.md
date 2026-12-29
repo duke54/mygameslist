@@ -70,7 +70,7 @@ This command shows a finished copy of the site. After changing the code, run it 
 
 ## Buying a group
 
-"Start buying" on a group page opens the first game on Steam and a small panel that stays above it. The panel shows the current game, its expected price, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
+"Start buying" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its expected price, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
 
 Steam does not allow its pages inside another site, so Steam always has its own tab. The site cannot see that tab or press anything in it: progress follows the answers given in the panel, and the cart is the final check.
 
