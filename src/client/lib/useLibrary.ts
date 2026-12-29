@@ -212,6 +212,11 @@ export function useLibrary(me: Me, sinceDate: string, say: (message: string) => 
         if (done) setGroups((list) => list.filter((g) => g.id !== id));
         return done;
       },
+      /** Takes back a group that was made by dropping games, unless it has been filled or opened since. */
+      async deleteIfUnused(id: string) {
+        const group = latestGroups.current.find((g) => g.id === id);
+        if (group?.appids.length === 0 && location.pathname !== `/groups/${id}`) await this.deleteGroup(id);
+      },
       async addLabel(label: string, appids: number[]) {
         const map = await attemptChange(api.addLabel(label, appids));
         if (map) setLabels(map);

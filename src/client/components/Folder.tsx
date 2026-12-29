@@ -4,7 +4,7 @@ import { LIMITS, type Reply } from "../../shared/types";
 import { oneYearAgo, startOfDay } from "../lib/dates";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
-import { whereAre, type FolderId } from "../lib/folders";
+import { newGroupName, whereAre, type FolderId } from "../lib/folders";
 import { arrange, filterEntries, filterReplies, isSetAside, sortEntries, SORTS, total, type Entry, type SortKey } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import { useView } from "../lib/view";
@@ -98,13 +98,14 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   );
 
   const { entries } = library;
-  /** Reports a move, with a button that puts every game back where it was. */
+  /** Reports a move, with a button that puts every game back where it was. `made` is a group that the move created. */
   const report = useCallback(
-    (message: string, places: Map<FolderId, number[]>) =>
+    (message: string, places: Map<FolderId, number[]>, made?: string) =>
       say(message, {
         label: "Undo",
         run: async () => {
           for (const [folder, appids] of places) if (!(await actions.moveGames(appids, folder))) return;
+          if (made) await actions.deleteIfUnused(made);
           say("The move was undone.");
         },
       }),
@@ -129,6 +130,15 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
     },
     [actions, entries, groups, report],
   );
+  /** Puts dropped games into a new group at once. It can be renamed on its own page. */
+  const dropIntoNew = async (appids: number[], fromCollection: boolean) => {
+    const places = whereAre(groups, appids);
+    const made = await actions.createGroup(newGroupName(groups), appids);
+    if (!made) return;
+    setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
+    if (fromCollection) letGo(appids);
+    report(`"${made.name}" created with ${plural(appids.length, "game")}.`, places, made.id);
+  };
   const remove = useCallback((appid: number) => void move([appid], null), [move]);
 
   const letGo = (appids: number[]) => actions.setCollection(collection.filter((id) => !appids.includes(id)));
@@ -148,7 +158,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
         actions.setCollection([...collection, ...appids]);
         setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
       } else if (key === DROP_LIST) letGo(appids);
-      else if (key === DROP_NEW) setDialog({ kind: "create", appids, held: fromCollection });
+      else if (key === DROP_NEW) void dropIntoNew(appids, fromCollection);
       else {
         const to = key === DROP_WISHLIST ? null : key;
         // Dropped on the folder that it belongs to, a held game only goes back.

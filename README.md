@@ -82,7 +82,7 @@ This command shows a finished copy of the site. After changing the code, run it 
 | Hold games | Drag them onto the Collection, or "Collect" | "Collect" |
 | Change the order of groups | Drag a group, or Alt with an arrow key | Press and hold, then drag |
 
-A move can be undone for ten seconds. Deleting a group returns its games to the wishlist, and the wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
+Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. Deleting a group returns its games to the wishlist, and the wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
 
 ## Buying a group
 
