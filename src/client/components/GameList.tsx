@@ -5,6 +5,7 @@ import { SORTS, type Entry, type SortKey } from "../lib/games";
 import { GameDialog } from "./GameDialog";
 import { CardItem, ChipItem, GridItem, RowItem, TileItem } from "./GameItems";
 import type { ItemProps } from "./GameParts";
+import { PricesDialog } from "./PricesDialog";
 import { ReviewsDialog } from "./ReviewsDialog";
 import { AdSpace } from "./ui";
 
@@ -14,7 +15,7 @@ interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSel
   selected?: ReadonlySet<number>;
   /** Adds an advertisement space among the games. */
   ad?: boolean;
-  /** Shows written reviews on this site. Needs a signed-in visitor. */
+  /** Shows written reviews and price histories on this site. Needs a signed-in visitor. */
   reviews?: boolean;
   /** Lets the grid's column titles sort the list. */
   sorting?: Sorting;
@@ -46,17 +47,19 @@ const BOXES: Record<Exclude<Layout, "grid">, [string, string]> = {
 const BEFORE_AD: Record<Layout, [number, number]> = { rows: [8, 14], cards: [8, 12], tiles: [12, 24], grid: [12, 20], chips: [30, 40] };
 
 export function GameList({ entries, display, selected, ad = false, reviews = false, sorting, ...shared }: Props) {
-  const [open, setOpen] = useState<{ appid: number; reviews: boolean } | null>(null);
-  const [showDetails] = useState(() => (appid: number) => setOpen({ appid, reviews: false }));
-  const [showReviews] = useState(() => (appid: number) => setOpen({ appid, reviews: true }));
+  const [open, setOpen] = useState<{ appid: number; show: "details" | "reviews" | "prices" } | null>(null);
+  const [showDetails] = useState(() => (appid: number) => setOpen({ appid, show: "details" }));
+  const [showReviews] = useState(() => (appid: number) => setOpen({ appid, show: "reviews" }));
+  const [showPrices] = useState(() => (appid: number) => setOpen({ appid, show: "prices" }));
   if (entries.length === 0) return null;
   const { layout, compact } = display;
   const size = compact ? 1 : 0;
   const Item = ITEMS[layout];
   const onReviews = reviews ? showReviews : undefined;
+  const onPrices = reviews ? showPrices : undefined;
 
   const items: ReactNode[] = entries.map((entry) => (
-    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onDetails={showDetails} />
+    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={showDetails} />
   ));
   if (ad && items.length > 0) {
     const space = <AdSpace place="inline" />;
@@ -96,8 +99,9 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
       ) : (
         <ul data-loose={layout === "rows" || undefined} className={BOXES[layout][size]}>{items}</ul>
       )}
-      {game && open.reviews && <ReviewsDialog game={game} onClose={close} />}
-      {game && !open.reviews && <GameDialog {...shared} onRecommend={shared.onRecommend && recommend} entry={game} onReviews={onReviews} onClose={close} />}
+      {game && open.show === "reviews" && <ReviewsDialog game={game} onClose={close} />}
+      {game && open.show === "prices" && <PricesDialog game={game} money={shared.money} onClose={close} />}
+      {game && open.show === "details" && <GameDialog {...shared} onRecommend={shared.onRecommend && recommend} entry={game} onReviews={onReviews} onPrices={onPrices} onClose={close} />}
     </>
   );
 }

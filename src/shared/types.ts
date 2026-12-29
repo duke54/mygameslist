@@ -178,6 +178,41 @@ export interface PurchaseGame {
   wished: boolean;
 }
 
+/** A price that was in effect from a moment until the next one. */
+export interface PricePoint {
+  /** Unix seconds. */
+  at: number;
+  /** In the smallest currency unit, or null while the game was not sold there. */
+  price: number | null;
+  regular: number | null;
+}
+
+export interface PriceHistory {
+  /** Steam's prices, oldest first. */
+  points: PricePoint[];
+  /** Other shops with prices in the same currency. Empty without an IsThereAnyDeal key. */
+  shops: { name: string; points: PricePoint[] }[];
+}
+
+/** What one shop asks for a game today. */
+export interface ShopOffer {
+  shop: string;
+  price: number;
+  regular: number;
+  /** ISO code, such as "USD". */
+  currency: string;
+  url: string;
+}
+
+export interface ShopPrices {
+  source: "IsThereAnyDeal" | "CheapShark";
+  offers: ShopOffer[];
+  /** Every shop that was asked, including those without a price for the game. Null when that is not known. */
+  shops: string[] | null;
+  /** The lowest price that the source has seen in any shop. */
+  low: { price: number; currency: string; at: number | null } | null;
+}
+
 /** Games that the buying guide led through together. */
 export interface Purchase {
   id: string;

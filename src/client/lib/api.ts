@@ -11,6 +11,7 @@ import {
   type Me,
   type MyProfile,
   type PastLows,
+  type PriceHistory,
   type Profile,
   type Purchase,
   type QuietHours,
@@ -20,6 +21,7 @@ import {
   type ReviewOrder,
   type ReviewPage,
   type Sent,
+  type ShopPrices,
   type WishlistItem,
 } from "../../shared/types";
 
@@ -87,6 +89,8 @@ export const api = {
       missing: parts.flatMap((p) => p.missing),
     };
   },
+  priceHistory: (appid: number) => send<PriceHistory>("GET", `/api/prices/${appid}/history`),
+  shopPrices: (appid: number) => send<ShopPrices | null>("GET", `/api/prices/${appid}/shops`),
   async importPrices(appids: number[]) {
     for (const ids of batches(appids, LIMITS.importsPerRequest)) {
       await send<void>("POST", "/api/prices/import", { appids: ids });
@@ -155,6 +159,8 @@ export function explain(error: unknown): string {
       groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
       too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic groups has been reached.`,
+      shops_busy: "The price service has been asked too often. Please try again in a few minutes.",
+      shops_unavailable: "The price service is not answering at the moment. Please try again shortly.",
       group_full: `A group can hold up to ${LIMITS.gamesPerGroup} games.`,
       own_invite: "This is the invitation link of the account that is signed in. It works for other people.",
       too_many_friends: `One of the two accounts already has ${LIMITS.friends} friends, which is the limit.`,

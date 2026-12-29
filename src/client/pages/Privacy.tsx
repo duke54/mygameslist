@@ -50,6 +50,11 @@ export function Privacy() {
         from Steam's servers. If price history import is enabled, IsThereAnyDeal receives game IDs and a country, and
         nothing about the visitor.
       </p>
+      <p className="mt-3">
+        Opening the prices of a game asks a price service what it costs in other shops. This is either IsThereAnyDeal, as above, or
+        CheapShark. CheapShark is asked directly by the browser, so it receives the game's ID and, as with any website, the
+        visitor's internet address. The browser remembers which shops were turned off.
+      </p>
 
       <p className="mt-3">
         A notification travels through the delivery service of the browser's maker, such as Google, Apple, Mozilla or

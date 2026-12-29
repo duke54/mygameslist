@@ -45,7 +45,7 @@ export function DealBanner({ entries, money }: { entries: Entry[]; money: (amoun
               Best deal today{ends && <span className="sm:hidden">, until {ends}</span>}
             </p>
             <p className="mt-0.5 max-w-[300px] text-xl font-bold leading-snug">{deal.name}</p>
-            <div className="mt-2 flex items-center justify-between gap-3 sm:mt-3 sm:gap-5">
+            <div className="mt-2 flex items-center justify-between gap-3 max-[359px]:flex-wrap sm:mt-3 sm:gap-5">
               <PriceTag game={deal} />
               <a href={storeUrl(deal.appid)} target="_blank" rel="noopener" className="btn btn-primary max-sm:px-3">
                 <ShoppingCart size={18} aria-hidden />

@@ -5,6 +5,7 @@ import { isAvailable, total } from "../lib/games";
 import { startGuide } from "../lib/guideWindows";
 import type { Library } from "../lib/useLibrary";
 import { GameDialog } from "./GameDialog";
+import { PricesDialog } from "./PricesDialog";
 import { Art, plural, type Say } from "./ui";
 
 export const DROP_COLLECTION = "collection";
@@ -20,6 +21,7 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
   // Small screens need the room for the list, so there the games are hidden at first.
   const [closed, setClosed] = useState(() => matchMedia("(width < 64rem)").matches);
   const [open, setOpen] = useState<number | null>(null);
+  const [prices, setPrices] = useState(false);
   const games = collection.flatMap((id) => entries.get(id) ?? []);
   const sum = total(games);
   const buyable = games.filter(isAvailable);
@@ -87,7 +89,10 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
                 {games.map((g) => (
                   <li key={g.appid} data-held={g.appid} className="relative w-[92px] shrink-0 overflow-hidden rounded-control border border-line bg-raised lg:w-[116px]">
                     <Art src={g.header} name={g.name} className="aspect-[460/215] w-full cursor-grab" />
-                    <button className="block w-full truncate px-1.5 py-0.5 text-left text-xs font-semibold hover:text-link hover:underline touch:py-2" title={g.name} onClick={() => setOpen(g.appid)}>
+                    <button className="block w-full truncate px-1.5 py-0.5 text-left text-xs font-semibold hover:text-link hover:underline touch:py-2" title={g.name} onClick={() => {
+                        setPrices(false);
+                        setOpen(g.appid);
+                      }}>
                       {g.name}
                     </button>
                     <button
@@ -106,12 +111,14 @@ export function Collection({ library, onSave, onRecommend, say }: { library: Lib
           </>
         )}
       </section>
-      {detail && (
+      {detail && prices && <PricesDialog game={detail} money={money} onClose={() => setOpen(null)} />}
+      {detail && !prices && (
         <GameDialog
           entry={detail}
           tagNames={tagNames}
           money={money}
           period={null}
+          onPrices={() => setPrices(true)}
           onRecommend={(appid) => {
             setOpen(null);
             onRecommend(appid);

@@ -1,8 +1,9 @@
-import { MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
+import { ChartLine, MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
 import type { Period, Reply } from "../../shared/types";
 import { formatDate, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
+import { PriceTag, ShortPrice } from "./PriceTag";
 import { plural } from "./ui";
 
 /** What every layout receives for one game. */
@@ -19,6 +20,8 @@ export interface ItemProps {
   onRemove?: (appid: number) => void;
   /** Opens the written reviews. Without it, the reviews link to Steam. */
   onReviews?: (appid: number) => void;
+  /** Opens the price history and the comparison with other shops. Without it, prices are plain text. */
+  onPrices?: (appid: number) => void;
   /** Opens the window that recommends the game to friends. */
   onRecommend?: (appid: number) => void;
   /** Answers the friends who recommended the game. */
@@ -101,13 +104,33 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
   );
 }
 
+/** The price, which opens its history. */
+export function PriceButton({ entry, onPrices, short = false, line, plain = false }: Pick<ItemProps, "entry" | "onPrices"> & { short?: boolean; line?: boolean; /** Leaves out the chart icon, for the narrowest layout. */ plain?: boolean }) {
+  const tag = short ? <ShortPrice game={entry} /> : <PriceTag game={entry} line={line} />;
+  if (!onPrices || !entry.price) return tag;
+  return (
+    <button className="group/price inline-flex items-center gap-1.5 rounded-control hover:text-link touch:min-h-11" onClick={() => onPrices(entry.appid)} title="Price history and other shops">
+      {tag}
+      {!plain && <ChartLine size={short ? 14 : 16} className="shrink-0 text-soft group-hover/price:text-link max-[379px]:hidden" aria-hidden />}
+      <span className="sr-only">, price history of {entry.name} and prices in other shops</span>
+    </button>
+  );
+}
+
 /** Buttons for one game. `words` shows their names beside the icons. */
-export function Actions({ entry, onReviews, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
+export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
   const { appid, name } = entry;
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
   const text = (label: string) => words && <span>{label}</span>;
   return (
     <div data-still className={words ? "grid gap-2 sm:grid-cols-2" : "flex shrink-0 gap-1.5"}>
+      {/* In lists the price itself opens this. */}
+      {words && onPrices && (
+        <button className={button} onClick={() => onPrices(appid)}>
+          <ChartLine size={18} aria-hidden />
+          Price history
+        </button>
+      )}
       {entry.reviews &&
         (onReviews ? (
           <button className={button} onClick={() => onReviews(appid)} title="Read user reviews" aria-label={`Read user reviews of ${name}`}>

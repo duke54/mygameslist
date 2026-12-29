@@ -21,6 +21,7 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
 - Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page. The panel shows the standard price, the expected price and the savings of each game and of the whole purchase.
 - Keeps a purchase history with the money saved on each game, on each group and in total.
+- Shows the price history of a game as a chart, and today's price in other shops such as Epic Games Store and GOG. A click on any price opens both.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
 ## Run it on a computer
@@ -38,7 +39,19 @@ The Steam wishlist must be visible: in the Steam privacy settings, "Game details
 
 ### Import past prices (optional)
 
-Without a key, price history starts on the day a game is first loaded. To import older prices, register an app with [IsThereAnyDeal](https://docs.isthereanydeal.com/), then put its API key in `.dev.vars` as `ITAD_API_KEY` and restart.
+Without a key, price history starts on the day a game is first loaded. To import older prices, register an app with [IsThereAnyDeal](https://docs.isthereanydeal.com/), then put its API key in `.dev.vars` as `ITAD_API_KEY` and restart. On 29 December 2026 its documentation reported that new registrations were paused, with a restart expected in early 2027. Keys that exist already keep working.
+
+### Prices in other shops
+
+| | CheapShark | IsThereAnyDeal |
+| --- | --- | --- |
+| Used | Without a key | When `ITAD_API_KEY` is set |
+| Currency | US dollars only | That of the visitor's country |
+| Past prices of other shops | Lowest price ever | Full history of Epic Games Store, GOG and Humble Store, drawn in the chart |
+| Asked by | The visitor's browser, one game at a time | The server |
+| Rules | Shops must be opened through its links. The site may not use its own affiliate links for these shops. Advertisements are allowed. | Its documentation does not mention advertisements. Ask before showing them. |
+
+[CheapShark](https://apidocs.cheapshark.com/) can block sites that collect its prices in bulk. Because of this, other shops are asked only when the prices of one game are opened, and a list cannot be sorted by them. The code is in `src/client/lib/shops.ts` and `src/worker/shops.ts`.
 
 ### Check purchases against the Steam library (optional)
 

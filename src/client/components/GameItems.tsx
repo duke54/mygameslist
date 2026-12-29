@@ -1,6 +1,6 @@
 import { memo } from "react";
-import { Actions, Facts, Low, releaseText, Score, SelectBox, TagChips, type ItemProps } from "./GameParts";
-import { PriceTag, ShortPrice } from "./PriceTag";
+import { ChartLine } from "lucide-react";
+import { Actions, Facts, Low, PriceButton, releaseText, Score, SelectBox, TagChips, type ItemProps } from "./GameParts";
 import { RecommendedLine, RecommendedMark } from "./Recommended";
 import { Art } from "./ui";
 
@@ -55,10 +55,10 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
               <RecommendedMark entry={entry} />
             </span>
             <span className="sm:hidden">
-              <ShortPrice game={entry} />
+              <PriceButton {...props} short />
             </span>
             <span className="min-w-[164px] max-sm:hidden">
-              <PriceTag game={entry} line />
+              <PriceButton {...props} line />
             </span>
           </div>
         </div>
@@ -80,9 +80,9 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
       </div>
       {/* On phones the note takes the whole width. */}
       <RecommendedLine {...props} className="col-span-2 sm:hidden" />
-      <div className="col-span-2 flex items-center justify-between gap-4 sm:col-span-1 sm:justify-end">
+      <div className="col-span-2 flex items-center justify-between gap-4 max-[359px]:flex-wrap max-[359px]:gap-y-2 sm:col-span-1 sm:justify-end">
         <div className="text-right max-sm:text-left">
-          <PriceTag game={entry} />
+          <PriceButton {...props} />
           <Low {...props} />
         </div>
         <Actions {...props} />
@@ -101,7 +101,7 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
         <div className="grid gap-1 p-2.5">
           <DetailsName {...props} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
-            <ShortPrice game={entry} />
+            <PriceButton {...props} short />
             <RecommendedMark entry={entry} />
             <span className="text-soft">
               <Score entry={entry} short />
@@ -116,7 +116,7 @@ export const CardItem = memo(function CardItem(props: ItemProps) {
           <RecommendedLine {...props} />
           <div className="mt-auto pt-1">
             <div className="flex flex-wrap items-center justify-between gap-2">
-              <PriceTag game={entry} />
+              <PriceButton {...props} />
               <Actions {...props} />
             </div>
             <Low {...props} />
@@ -137,7 +137,7 @@ export const TileItem = memo(function TileItem(props: ItemProps) {
         <>
           <div className="absolute inset-x-0 bottom-0 bg-page/85 px-1.5 py-1 text-center text-sm">
             <DetailsName {...props} className="text-center text-xs" />
-            <ShortPrice game={entry} />
+            <PriceButton {...props} short plain />
           </div>
           {entry.recs.length > 0 && (
             <div className="pointer-events-none absolute right-1.5 top-1.5">
@@ -149,7 +149,7 @@ export const TileItem = memo(function TileItem(props: ItemProps) {
         <div className="grid gap-1 p-2.5">
           <DetailsName {...props} />
           <div className="flex flex-wrap items-center justify-between gap-x-2 text-sm">
-            <ShortPrice game={entry} />
+            <PriceButton {...props} short />
             <RecommendedMark entry={entry} />
             <span className="text-soft">
               <Score entry={entry} short />
@@ -170,11 +170,22 @@ export const ChipItem = memo(function ChipItem(props: ItemProps) {
       <DetailsName {...props} className={compact ? "min-h-9 touch:min-h-11" : "min-h-11"} />
       <span className="ml-2.5 flex shrink-0 items-center gap-2.5">
         <RecommendedMark entry={entry} />
-        <ShortPrice game={entry} />
+        <PriceButton {...props} short />
       </span>
     </li>
   );
 });
+
+/** The price alone, because the discount has its own column. */
+function PriceText({ entry, onPrices }: Pick<ItemProps, "entry" | "onPrices">) {
+  return (
+    <button className="inline-flex items-center gap-1.5 hover:text-link touch:min-h-11" onClick={() => onPrices!(entry.appid)} title="Price history and other shops">
+      {entry.price!.text}
+      <ChartLine size={14} className="text-soft" aria-hidden />
+      <span className="sr-only">, price history of {entry.name} and prices in other shops</span>
+    </button>
+  );
+}
 
 /** One line of the grid. Its columns match those named in GameList. */
 export const GridItem = memo(function GridItem(props: ItemProps) {
@@ -214,11 +225,11 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
         {/* Phones have no discount column, so the full size shows the discount here. */}
         {!compact && (
           <span className="sm:hidden">
-            <ShortPrice game={entry} />
+            <PriceButton {...props} short />
           </span>
         )}
         <span className={compact ? "" : "max-sm:hidden"}>
-          {entry.price?.text ?? <span className="font-medium text-soft">{entry.isFree ? "Free" : "None"}</span>}
+          {entry.price && props.onPrices ? <PriceText {...props} /> : entry.price?.text ?? <span className="font-medium text-soft">{entry.isFree ? "Free" : "None"}</span>}
         </span>
       </td>
       {period !== null && <td className={`${cell} whitespace-nowrap text-right text-soft max-lg:hidden`}>{entry.lows?.[period] && props.money(entry.lows[period].low)}</td>}

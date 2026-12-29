@@ -18,10 +18,11 @@ import * as alerts from "./alerts";
 import { itadKey, steamKey, type Env } from "./env";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
-import { importHistory, notImported, pastLows, recordPrices, refreshTracked } from "./prices";
+import { importHistory, notImported, pastLows, recordPrices, refreshTracked, steamHistory } from "./prices";
 import { areBrowserKeys, isPushAddress } from "./push";
 import { fetchGames, fetchOwned, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
 import * as purchases from "./purchases";
+import { shopHistories, shopPrices } from "./shops";
 import * as store from "./store";
 
 type App = { Bindings: Env; Variables: { steamId: string; country: string } };
@@ -198,6 +199,35 @@ app.post("/api/prices/lows", async (c) => {
     itadKey(c.env) ? notImported(c.env.DB, appids, c.var.country) : [],
   ]);
   return c.json({ prices, missing });
+});
+
+app.get("/api/prices/:appid/history", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  const key = itadKey(c.env);
+  const [points, shops] = await Promise.all([
+    steamHistory(c.env.DB, ids[0]!, c.var.country),
+    // Steam's own history is worth showing even when the other shops cannot be read.
+    key
+      ? shopHistories(key, ids[0]!, c.var.country).catch((error) => {
+          console.warn(error);
+          return [];
+        })
+      : [],
+  ]);
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json({ points, shops });
+});
+
+/** Null without a key. Then the browser asks CheapShark itself, as that service prefers. */
+app.get("/api/prices/:appid/shops", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const key = itadKey(c.env);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  if (!key) return c.json(null);
+  const prices = await shopPrices(key, ids[0]!, c.var.country);
+  c.header("Cache-Control", "private, max-age=1800");
+  return c.json(prices);
 });
 
 app.post("/api/prices/import", async (c) => {

@@ -778,6 +778,46 @@ describe("price history", () => {
     expect(mock).toHaveBeenCalledTimes(1);
   });
 
+  it("shows the history of one game, and other shops only with a key", async () => {
+    const call = as((await signIn()).cookie);
+    await recordPrices(env.DB, [game(1, 1000)], "US", 100);
+    await recordPrices(env.DB, [game(1, 400)], "US", 200);
+    await recordPrices(env.DB, [game(1, 300)], "DE", 300);
+    stubFetch(() => expect.unreachable("no outside request without a key"));
+    expect((await call("GET", "/api/prices/1/history")).body).toEqual({ points: [{ at: 100, price: 1000, regular: 1000 }, { at: 200, price: 400, regular: 1000 }], shops: [] });
+    expect(await call("GET", "/api/prices/1/shops")).toEqual({ status: 200, body: null });
+    expect((await call("GET", "/api/prices/x/history")).status).toBe(400);
+
+    env.ITAD_API_KEY = "test-key";
+    try {
+      const usd = (amount: number) => ({ amount, currency: "USD" });
+      const steam = { id: 61, name: "Steam" };
+      const epic = { id: 16, name: "Epic Game Store" };
+      stubFetch((url, init) => {
+        if (url.pathname.startsWith("/lookup")) return { "app/1": "uuid-1" };
+        if (url.pathname === "/games/history/v2") {
+          expect(url.searchParams.get("shops")).toBe("61,16,35,37");
+          return [
+            { timestamp: "2026-03-01T00:00:00Z", shop: epic, deal: null },
+            { timestamp: "2026-02-01T00:00:00Z", shop: epic, deal: { price: usd(5.99), regular: usd(9.99), cut: 40 } },
+            { timestamp: "2026-01-01T00:00:00Z", shop: steam, deal: { price: usd(10), regular: usd(10), cut: 0 } },
+            { timestamp: "2026-01-01T00:00:00Z", shop: { id: 35, name: "GOG" }, deal: { price: { amount: 9, currency: "EUR" }, regular: { amount: 9, currency: "EUR" }, cut: 0 } },
+          ];
+        }
+        expect(url.pathname).toBe("/games/prices/v3");
+        expect(init?.body).toBe('["uuid-1"]');
+        return [{ id: "uuid-1", historyLow: { all: usd(2.5) }, deals: [{ shop: epic, price: usd(4.99), regular: usd(9.99), url: "https://example.com/a" }, { shop: steam, price: usd(1), regular: usd(1), url: "javascript:alert(1)" }] }];
+      });
+      const { shops } = (await call("GET", "/api/prices/1/history")).body;
+      expect(shops).toEqual([{ name: "Epic Game Store", points: [{ at: Date.parse("2026-02-01") / 1000, price: 599, regular: 999 }, { at: Date.parse("2026-03-01") / 1000, price: null, regular: null }] }]);
+      expect((await call("GET", "/api/prices/1/shops")).body).toEqual({ source: "IsThereAnyDeal", shops: null, low: { price: 250, currency: "USD", at: null }, offers: [{ shop: "Epic Game Store", price: 499, regular: 999, currency: "USD", url: "https://example.com/a" }] });
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+      expect((await call("GET", "/api/prices/1/history")).body).toMatchObject({ points: [{}, {}], shops: [] });
+    } finally {
+      env.ITAD_API_KEY = "off";
+    }
+  });
+
   it("imports past prices from IsThereAnyDeal when a key is set", async () => {
     const { cookie } = await signIn();
     const headers = { Cookie: cookie };
@@ -789,7 +829,7 @@ describe("price history", () => {
         if (url.pathname === "/lookup/id/shop/61/v1") return { "app/1": "uuid-1", "app/2": null };
         expect(url.pathname).toBe("/games/history/v2");
         expect(url.searchParams.get("id")).toBe("uuid-1");
-        const deal = { price: { amountInt: 250 }, regular: { amountInt: 1000 }, cut: 75 };
+        const deal = { price: { amount: 2.5, currency: "USD" }, regular: { amount: 10, currency: "USD" }, cut: 75 };
         return [{ timestamp: "2026-06-25T19:00:00+02:00", deal }, { timestamp: "2026-01-01T00:00:00Z", deal: null }];
       });
       const list = { appids: [1, 2] };

@@ -1,13 +1,13 @@
-import type { Game, PastLows, Period, PriceSince } from "../shared/types";
+import type { Game, PastLows, Period, PricePoint, PriceSince } from "../shared/types";
 import { itadKey, type Env } from "./env";
 import { fetchGames } from "./steam";
 
-const ITAD = "https://api.isthereanydeal.com";
-const ITAD_STEAM_SHOP = 61;
+export const ITAD = "https://api.isthereanydeal.com";
+export const ITAD_STEAM_SHOP = 61;
 const DAY = 86_400;
 const YEAR = 365 * DAY;
 /** Earlier than any price that the service can hold, so an import brings all of them. */
-const FIRST_PRICES = "2003-09-12T00:00:00Z";
+export const FIRST_PRICES = "2003-09-12T00:00:00Z";
 
 interface Point {
   appid: number;
@@ -130,6 +130,15 @@ export async function pastLows(db: D1Database, appids: number[], country: string
   return lows as Record<number, PastLows>;
 }
 
+/** Every known Steam price of one game, oldest first. */
+export async function steamHistory(db: D1Database, appid: number, country: string): Promise<PricePoint[]> {
+  const { results } = await db
+    .prepare("SELECT ts AS at, price, regular FROM price_points WHERE appid = ?1 AND country = ?2 ORDER BY ts DESC LIMIT 1000")
+    .bind(appid, country)
+    .all<PricePoint>();
+  return results.reverse();
+}
+
 /** Games in the list whose past prices have not been imported yet. */
 export async function notImported(db: D1Database, appids: number[], country: string) {
   const { results } = await db
@@ -143,19 +152,26 @@ export async function notImported(db: D1Database, appids: number[], country: str
   return results.map((r) => r.appid);
 }
 
-/** Imports all past Steam prices that IsThereAnyDeal has for a small set of games. */
-export async function importHistory(env: Env, appids: number[], country: string, now: number) {
-  const key = itadKey(env);
-  if (!key) return;
-  const headers = { "ITAD-API-Key": key, "Content-Type": "application/json" };
+export const itadHeaders = (key: string) => ({ "ITAD-API-Key": key, "Content-Type": "application/json" });
+
+/** IsThereAnyDeal has its own game IDs. The answer is sorted by names such as "app/620". */
+export async function itadIds(key: string, appids: number[]): Promise<Record<string, string | null>> {
   const lookup = await fetch(`${ITAD}/lookup/id/shop/${ITAD_STEAM_SHOP}/v1`, {
     method: "POST",
-    headers,
+    headers: itadHeaders(key),
     body: JSON.stringify(appids.map((id) => `app/${id}`)),
     signal: AbortSignal.timeout(15_000),
   });
   if (!lookup.ok) throw new Error(`IsThereAnyDeal lookup answered ${lookup.status}`);
-  const ids = (await lookup.json()) as Record<string, string | null>;
+  return (await lookup.json()) as Record<string, string | null>;
+}
+
+/** Imports all past Steam prices that IsThereAnyDeal has for a small set of games. */
+export async function importHistory(env: Env, appids: number[], country: string, now: number) {
+  const key = itadKey(env);
+  if (!key) return;
+  const headers = itadHeaders(key);
+  const ids = await itadIds(key, appids);
 
   const done: number[] = [];
   const points: Point[] = [];
@@ -193,8 +209,16 @@ export async function importHistory(env: Env, appids: number[], country: string,
 
 interface ItadEntry {
   timestamp: string;
-  deal: { price: { amountInt: number }; regular: { amountInt: number }; cut: number } | null;
+  deal: { price: ItadMoney; regular: ItadMoney; cut: number } | null;
 }
+
+export interface ItadMoney {
+  amount: number;
+  currency: string;
+}
+
+/** Hundredths in every currency, which is how Steam counts, even for the yen. */
+export const toCents = (money: ItadMoney) => Math.round(money.amount * 100);
 
 function toPoints(appid: number, entries: ItadEntry[]): Point[] {
   return entries.flatMap((e) =>
@@ -202,8 +226,8 @@ function toPoints(appid: number, entries: ItadEntry[]): Point[] {
       ? {
           appid,
           ts: Math.floor(Date.parse(e.timestamp) / 1000),
-          price: e.deal.price.amountInt,
-          regular: e.deal.regular.amountInt,
+          price: toCents(e.deal.price),
+          regular: toCents(e.deal.regular),
           discount: e.deal.cut,
         }
       : [],
