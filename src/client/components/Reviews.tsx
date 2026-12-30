@@ -45,7 +45,7 @@ export function Reviews({ game, ready, onSteam }: { game: Entry; /** What stands
         User reviews
       </h3>
       <ReviewBar appid={game.appid} filter={filter} display={display} onChange={change} />
-      <div className="mt-4 flex flex-wrap items-center gap-2">
+      <div className="mt-4 flex min-h-9 flex-wrap items-center gap-2 touch:min-h-11">
         <span id="review-filters" className="text-soft">
           Filters
         </span>
@@ -77,7 +77,7 @@ function Lists({ appid, kept: { display, filter } }: { appid: number; kept: Kept
   const first = useReviews(appid, display === "summary" ? "helpful" : display, filter);
   return (
     <>
-      <Headline page={first.page} busy={first.busy} funny={display === "funny"} />
+      <Headline page={first.page} busy={first.busy} funny={display === "funny"} filtered={usedFilters(filter).length > 0} />
       {display === "summary" ? (
         <div className="mt-5 grid gap-x-6 gap-y-8 lg:grid-cols-[minmax(0,1fr)_320px]">
           <Column title="Most helpful reviews" list={first} languages={filter.languages} />
@@ -97,13 +97,13 @@ function RecentColumn({ appid, filter }: { appid: number; filter: ReviewFilter }
 }
 
 /** Says how many reviews there are, and how good they are where Steam has a word for it. */
-function Headline({ page, busy, funny }: { page: ReviewPage | null; busy: boolean; funny: boolean }) {
+function Headline({ page, busy, funny, filtered }: { page: ReviewPage | null; busy: boolean; funny: boolean; filtered: boolean }) {
   return (
     <p role="status" className="mt-4 min-h-6">
       {page ? (
         <>
           Showing <strong>{page.total.toLocaleString("en")}</strong> {page.total === 1 ? "review" : "reviews"} {funny && "with funny votes "}
-          that {page.total === 1 ? "matches" : "match"} the filters above{" "}
+          {filtered ? `that ${page.total === 1 ? "matches" : "match"} the filters above` : "in English"}{" "}
           {page.label && (
             <>
               (<strong className="text-link">{page.label}</strong>)

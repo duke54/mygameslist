@@ -46,12 +46,12 @@ export interface UsedFilter {
   off: Partial<ReviewFilter>;
 }
 
-/** The filters that narrow or widen the reviews, in the order of the bar. */
+/** The filters that differ from the first choice of their menu, in the order of the bar. */
 export function usedFilters(f: ReviewFilter): UsedFilter[] {
   const list: (UsedFilter | false)[] = [
     f.kind !== "all" && { key: "kind", text: `${KIND_NAMES[f.kind]} reviews`, off: { kind: "all" } },
     f.source !== "all" && { key: "source", text: f.source === "steam" ? "Steam purchasers" : "Not bought on Steam", off: { source: "all" } },
-    { key: "languages", text: languageText(f.languages), off: { languages: onlyEnglish(f.languages) ? [] : ["english"] } },
+    !onlyEnglish(f.languages) && { key: "languages", text: languageText(f.languages), off: { languages: ["english"] } },
     f.period !== "ever" && { key: "period", text: PERIOD_NAMES[f.period], off: { period: "ever" } },
     (f.minHours !== null || f.maxHours !== null) && { key: "hours", text: playTimeText(f), off: { minHours: null, maxHours: null } },
     f.deck && { key: "deck", text: "Mostly on Steam Deck", off: { deck: false } },

@@ -34,7 +34,8 @@ describe("review filters", () => {
     expect(usedFilters(filter).map((f) => f.key)).toEqual(["kind", "source", "languages", "period", "hours", "deck"]);
     for (const { off } of usedFilters(filter)) filter = { ...filter, ...off };
     expect(filter).toEqual(NO_FILTER);
-    expect({ ...filter, ...usedFilters(filter)[0]!.off }.languages).toEqual([]);
+    expect(usedFilters(NO_FILTER)).toEqual([]);
+    expect(usedFilters({ ...NO_FILTER, languages: [] }).map((f) => f.text)).toEqual(["All languages"]);
   });
 
   it("remembers languages, display and helpfulness, and nothing that is damaged", () => {
