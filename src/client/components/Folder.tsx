@@ -83,7 +83,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   /** The list in its present order, through which the game window can leaf. */
   const order = useRef<number[]>([]);
   order.current = [...new Set(sections.flatMap((s) => s.entries.map((e) => e.appid)))];
-  const open = useCallback((appid: number, tab: GameTab) => openGame(appid, tab, order.current), []);
+  const open = useCallback((appid: number, tab: GameTab, at?: "reviews") => openGame(appid, tab, order.current, at), []);
   const setAside = recommended && reply === "open" ? listed.filter(isSetAside).length : 0;
 
   // Games that have left the folder are no longer selected.

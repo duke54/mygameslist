@@ -360,6 +360,8 @@ export interface PriceSince {
 export interface Review {
   id: string;
   positive: boolean;
+  /** One of REVIEW_LANGUAGES, or a language that this site does not list. */
+  language: string;
   /** As written on Steam, with Steam's formatting marks such as [b]. */
   text: string;
   /** Unix seconds. */
@@ -376,13 +378,79 @@ export interface ReviewPage {
   reviews: Review[];
   /** Asks for the next page. Null when there are no more reviews. */
   next: string | null;
+  /** How many reviews match the filters. */
+  total: number;
+  /** Steam's word for the matching reviews, such as "Very Positive". Null for few or one-sided reviews. */
+  label: string | null;
 }
 
 /** The numbers are Steam's own. */
 export const REVIEW_ORDERS = { helpful: 0, newest: 1, funny: 3 } as const;
 export const REVIEW_KINDS = { all: 0, positive: 1, negative: 2 } as const;
+/** Where the reviewer got the game. */
+export const REVIEW_SOURCES = { all: 1, steam: 0, other: 2 } as const;
+/** In days. */
+export const REVIEW_PERIODS = { ever: null, quarter: 91, year: 365 } as const;
+/** Steam's names of the languages, and what they are called here. */
+export const REVIEW_LANGUAGES = {
+  english: "English",
+  bulgarian: "Bulgarian",
+  czech: "Czech",
+  danish: "Danish",
+  dutch: "Dutch",
+  finnish: "Finnish",
+  french: "French",
+  german: "German",
+  greek: "Greek",
+  hungarian: "Hungarian",
+  indonesian: "Indonesian",
+  italian: "Italian",
+  japanese: "Japanese",
+  koreana: "Korean",
+  malay: "Malay",
+  norwegian: "Norwegian",
+  polish: "Polish",
+  brazilian: "Portuguese (Brazil)",
+  portuguese: "Portuguese (Portugal)",
+  romanian: "Romanian",
+  russian: "Russian",
+  schinese: "Chinese (simplified)",
+  tchinese: "Chinese (traditional)",
+  latam: "Spanish (Latin America)",
+  spanish: "Spanish (Spain)",
+  swedish: "Swedish",
+  thai: "Thai",
+  turkish: "Turkish",
+  ukrainian: "Ukrainian",
+  vietnamese: "Vietnamese",
+} as const;
 export type ReviewOrder = keyof typeof REVIEW_ORDERS;
 export type ReviewKind = keyof typeof REVIEW_KINDS;
+export type ReviewSource = keyof typeof REVIEW_SOURCES;
+export type ReviewPeriod = keyof typeof REVIEW_PERIODS;
+export type ReviewLanguage = keyof typeof REVIEW_LANGUAGES;
+
+export interface ReviewFilter {
+  kind: ReviewKind;
+  source: ReviewSource;
+  /** Empty for all languages. */
+  languages: ReviewLanguage[];
+  period: ReviewPeriod;
+  /** Hours played when the review was written. Null for no limit. */
+  minHours: number | null;
+  maxHours: number | null;
+  /** Only reviewers who mostly played on a Steam Deck. */
+  deck: boolean;
+  /** Steam's helpfulness system, which moves jokes and one-word reviews to the end. Used by the "helpful" order only. */
+  quality: boolean;
+}
+
+/** How many reviews each choice would show, with the other filters as they are. */
+export interface ReviewCounts {
+  kind: Record<ReviewKind, number>;
+  source: Record<ReviewSource, number>;
+  languages: { english: number; all: number };
+}
 
 /** Label to the games that carry it. */
 export type Labels = Record<string, number[]>;
@@ -391,6 +459,7 @@ export const LIMITS = {
   gamesPerRequest: 100,
   pricesPerRequest: 500,
   reviewsPerPage: 10,
+  reviewHours: 10_000,
   importsPerRequest: 20,
   groups: 200,
   dynamicGroups: 50,

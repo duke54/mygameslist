@@ -230,8 +230,10 @@ describe("Steam data", () => {
     const mock = stubFetch(() => ({
       response: {
         cursor: "page2==",
+        total_matching: 12,
+        query_summary: { review_score: 8, review_score_desc: "Very Positive" },
         reviews: [
-          { recommendationid: "9", author: { steamid: OTHER_ID, playtime_at_review: 90 }, review: "Good", timestamp_created: 5, voted_up: true, votes_up: 3, votes_funny: 4294967295 },
+          { recommendationid: "9", language: "german", author: { steamid: OTHER_ID, playtime_at_review: 90 }, review: "Good", timestamp_created: 5, voted_up: true, votes_up: 3, votes_funny: 4294967295 },
         ],
       },
     }));
@@ -241,15 +243,40 @@ describe("Steam data", () => {
     expect(text).not.toContain(OTHER_ID);
     expect(JSON.parse(text)).toEqual({
       next: "page2==",
-      reviews: [{ id: "9", positive: true, text: "Good", created: 5, minutes: 90, helpful: 3, funny: 0, receivedFree: false, earlyAccess: false }],
+      total: 12,
+      label: "Very Positive",
+      reviews: [{ id: "9", positive: true, language: "german", text: "Good", created: 5, minutes: 90, helpful: 3, funny: 0, receivedFree: false, earlyAccess: false }],
     });
     const asked = JSON.parse(new URL(String(mock.mock.calls[0]![0])).searchParams.get("input_json")!);
-    expect(asked).toMatchObject({ appid: 620, filter: 1, review_type: 2, cursor: "a+b=" });
+    expect(asked).toMatchObject({ appid: 620, filter: 1, review_type: 2, purchase_type: 1, languages: ["english"], day_range: 0, use_review_quality: true, cursor: "a+b=" });
+    for (const part of ["date_range_start", "playtime_min_hours", "playtime_max_hours", "primarily_steam_deck"]) expect(asked).not.toHaveProperty(part);
 
-    for (const path of ["abc", "0", "620?order=toString", "620?kind=bad", `620?cursor=${"x".repeat(201)}`]) {
+    for (const path of ["abc", "0", "620?order=toString", "620?kind=bad", "620?source=x", "620?period=toString", "620?languages=english,klingon", "620?languages=", "620?min=-1", "620?max=0", "620?max=99999", "620/counts?kind=bad", "x/counts", `620?cursor=${"x".repeat(201)}`]) {
       expect((await get(`/api/reviews/${path}`)).status, path).toBe(400);
     }
-    expect((await request("/api/reviews/620")).status).toBe(401);
+    for (const path of ["620", "620/counts"]) expect((await request(`/api/reviews/${path}`)).status).toBe(401);
+  });
+
+  it("passes every review filter on to Steam, and counts what each choice would show", async () => {
+    const { cookie } = await signIn();
+    const asked: any[] = [];
+    stubFetch((url) => {
+      const input = JSON.parse(url.searchParams.get("input_json")!);
+      asked.push(input);
+      const total = input.purchase_type === 0 ? 7 : input.purchase_type === 2 ? 3 : input.languages[0] === "all" ? 90 : input.review_type === 0 ? 20 : 10;
+      return { response: { total_matching: total, query_summary: input.review_type === 0 ? { total_positive: 15, total_negative: 5, review_score: 0, review_score_desc: "3 user reviews" } : {} } };
+    });
+    const filters = "kind=positive&source=all&period=quarter&languages=german,french,german&min=1&max=20&deck=1&quality=0";
+    const get = async (path: string) => (await request(`/api/reviews/${path}`, { headers: { Cookie: cookie } })).json() as any;
+    expect(await get(`620?${filters}`)).toEqual({ reviews: [], next: null, total: 10, label: null });
+    expect(asked[0]).toMatchObject({ review_type: 1, languages: ["german", "french"], playtime_min_hours: 1, playtime_max_hours: 20, primarily_steam_deck: true, use_review_quality: false });
+    expect(asked[0].date_range_end - asked[0].date_range_start).toBe(91 * 86_400);
+    expect(asked[0].date_range_end * 1000).toBeGreaterThan(Date.now());
+    expect(await get("620?languages=all")).toMatchObject({ label: null });
+    expect(asked[1].languages).toEqual(["all"]);
+    asked.length = 0;
+    expect(await get(`620/counts?${filters}`)).toEqual({ kind: { all: 20, positive: 15, negative: 5 }, source: { all: 10, steam: 7, other: 3 }, languages: { english: 10, all: 90 } });
+    expect(asked.every((a) => a.playtime_min_hours === 1 && a.num_per_page === 1)).toBe(true);
   });
 
   it("puts a game's page together from Steam's answers", async () => {
@@ -343,7 +370,7 @@ describe("Steam data", () => {
     const { cookie } = await signIn();
     const get = () => request("/api/reviews/620?cursor=same", { headers: { Cookie: cookie } });
     stubFetch(() => ({ response: { reviews: [], cursor: "same" } }));
-    expect(await (await get()).json()).toEqual({ reviews: [], next: null });
+    expect(await (await get()).json()).toEqual({ reviews: [], next: null, total: 0, label: null });
     stubFetch(() => new Response("", { status: 429 }));
     const refused = await get();
     expect(refused.status).toBe(502);

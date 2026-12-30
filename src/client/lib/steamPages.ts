@@ -5,6 +5,7 @@ const community = (part: string) => (appid: number) => `https://steamcommunity.c
 /** Pages that Steam offers to no other site, neither as data nor inside a frame. */
 export const STEAM_PAGES = {
   discussions: { name: "Discussions", about: "Questions and answers in the game's forum", url: community("discussions/") },
+  reviews: { name: "User reviews", about: "Rate, answer and write reviews", url: community("reviews/") },
   guides: { name: "Guides", about: "Help and walkthroughs by players", url: community("guides/") },
   hub: { name: "Community hub", about: "The latest from players, all in one page", url: community("") },
   screenshots: { name: "Players' screenshots", about: "Pictures taken in the game", url: community("screenshots/") },

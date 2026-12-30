@@ -122,12 +122,14 @@ A click on a game's title opens its page above the list. The list keeps its plac
 | Tab | Contents | Source |
 | --- | --- | --- |
 | Overview | Videos, images, description, price, purchase and moving | `IStoreBrowseService/GetItems` |
-| Reviews | Written reviews | `IUserReviewsService/GetAppReviews` |
+| Overview, at the bottom | User reviews with Steam's filters | `IUserReviewsService/GetAppReviews` |
 | Prices | Price history and other shops | See above |
 | News | Announcements and update notes by the developer | `ISteamNews/GetNewsForApp` |
 | Details | Editions, add-ons, achievements, system requirements, features, languages, age rating, press reviews | The same, `IPlayerService/GetGameAchievements` and `appdetails` |
 | Community | Discussions, guides, community hub, players' pictures and videos, workshop, curators | Steam's own pages |
 
+- Reviews load when the reader comes near them. "Summary" shows the most helpful ones beside the newest ones. All filters are Steam's own, and `src/client/lib/reviewChoices.ts` holds their names. The chosen languages, display and helpfulness setting are kept in the browser. Steam's helpfulness system moves jokes and one-word reviews to the end; it works for the "Most helpful" order only.
+- Reviewers' names and pictures are not part of the answer, and their Steam IDs are left out. Rating a review is possible on Steam only.
 - System requirements, add-ons and press reviews come only from `store.steampowered.com/api/appdetails`, which Steam does not document and which allows few requests. The page works without it.
 - No official way to read Steam's discussions from another site was found, and Steam forbids showing its pages in a frame. A floating panel therefore moves one Steam tab from page to page and leads back to the site. It works like the buying guide and shares its Steam tab. Browsers without floating panels open Steam in a window beside the site, and phones open a new tab.
 - Images and videos that a developer marks as not suitable for all ages appear only on request. For games with adult-only content they are left to Steam.

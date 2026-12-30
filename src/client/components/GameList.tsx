@@ -15,7 +15,7 @@ interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSel
   /** Adds an advertisement space among the games. */
   ad?: boolean;
   /** Opens the game window. Without it, for visitors who are not signed in, a small window shows what the list knows. */
-  onOpen?: (appid: number, tab: GameTab) => void;
+  onOpen?: (appid: number, tab: GameTab, at?: "reviews") => void;
   /** Lets the grid's column titles sort the list. */
   sorting?: Sorting;
 }
@@ -50,7 +50,7 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
   const { onDetails, onReviews, onPrices } = useMemo(
     () => ({
       onDetails: (appid: number) => (onOpen ? onOpen(appid, "overview") : setOpen(appid)),
-      onReviews: onOpen && ((appid: number) => onOpen(appid, "reviews")),
+      onReviews: onOpen && ((appid: number) => onOpen(appid, "overview", "reviews")),
       onPrices: onOpen && ((appid: number) => onOpen(appid, "prices")),
     }),
     [onOpen],

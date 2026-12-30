@@ -2,10 +2,13 @@ import {
   LIMITS,
   REVIEW_KINDS,
   REVIEW_ORDERS,
+  REVIEW_PERIODS,
+  REVIEW_SOURCES,
   type FoundGame,
   type Game,
   type Price,
-  type ReviewKind,
+  type ReviewCounts,
+  type ReviewFilter,
   type ReviewOrder,
   type ReviewPage,
   type WishlistItem,
@@ -70,6 +73,7 @@ export async function fetchTags(): Promise<Record<number, string>> {
 interface SteamReview {
   recommendationid: string;
   author?: { playtime_at_review?: number; playtime_forever?: number };
+  language?: string;
   review?: string;
   timestamp_created?: number;
   voted_up?: boolean;
@@ -79,23 +83,42 @@ interface SteamReview {
   written_during_early_access?: boolean;
 }
 
-/** One page of written reviews in English. The reviewers' Steam IDs are left out. */
-export async function fetchReviews(appid: number, order: ReviewOrder, kind: ReviewKind, cursor: string): Promise<ReviewPage> {
-  const data = await call<{ reviews?: SteamReview[]; cursor?: string }>("IUserReviewsService/GetAppReviews", {
-    input_json: JSON.stringify({
-      appid,
-      cursor,
-      filter: REVIEW_ORDERS[order],
-      review_type: REVIEW_KINDS[kind],
-      languages: ["english"],
-      purchase_type: 1, // Every review, not only those from people who bought the game on Steam.
-      day_range: 0, // No limit. Applies to the "helpful" order only.
-      num_per_page: LIMITS.reviewsPerPage,
-    }),
-  });
+/** The part of a question to Steam that says which reviews are wanted. */
+function reviewQuery(appid: number, filter: ReviewFilter, now: number) {
+  const days = REVIEW_PERIODS[filter.period];
+  // Whole hours, so that the answer can be shared for a while.
+  const end = now - (now % 3600) + 3600;
+  return {
+    appid,
+    review_type: REVIEW_KINDS[filter.kind],
+    purchase_type: REVIEW_SOURCES[filter.source],
+    languages: filter.languages.length ? filter.languages : ["all"],
+    // Steam's own limit in days works for one order only, and 0 turns it off. The dates work for all of them.
+    day_range: 0,
+    ...(days !== null && { date_range_start: end - days * 86_400, date_range_end: end }),
+    ...(filter.minHours !== null && { playtime_min_hours: filter.minHours }),
+    ...(filter.maxHours !== null && { playtime_max_hours: filter.maxHours }),
+    ...(filter.deck && { primarily_steam_deck: true }),
+    use_review_quality: filter.quality,
+  };
+}
+
+interface ReviewAnswer {
+  reviews?: SteamReview[];
+  cursor?: string;
+  total_matching?: number;
+  query_summary?: { review_score?: number; review_score_desc?: string; total_positive?: number; total_negative?: number; total_reviews?: number };
+}
+
+const askReviews = (input: object) => call<ReviewAnswer>("IUserReviewsService/GetAppReviews", { input_json: JSON.stringify(input) }, 600);
+
+/** One page of written reviews. The reviewers' Steam IDs are left out. */
+export async function fetchReviews(appid: number, order: ReviewOrder, filter: ReviewFilter, cursor: string, now: number): Promise<ReviewPage> {
+  const data = await askReviews({ ...reviewQuery(appid, filter, now), filter: REVIEW_ORDERS[order], cursor, num_per_page: LIMITS.reviewsPerPage });
   const reviews = (data.reviews ?? []).map((r) => ({
     id: r.recommendationid,
     positive: r.voted_up === true,
+    language: r.language ?? "",
     text: r.review ?? "",
     created: r.timestamp_created ?? 0,
     minutes: r.author?.playtime_at_review ?? r.author?.playtime_forever ?? 0,
@@ -105,7 +128,28 @@ export async function fetchReviews(appid: number, order: ReviewOrder, kind: Revi
     earlyAccess: r.written_during_early_access === true,
   }));
   const more = reviews.length > 0 && data.cursor && data.cursor !== cursor;
-  return { reviews, next: more ? data.cursor! : null };
+  const { review_score: score, review_score_desc: label } = data.query_summary ?? {};
+  // Below ten reviews Steam gives a score of 0 and words such as "3 user reviews".
+  return { reviews, next: more ? data.cursor! : null, total: data.total_matching ?? reviews.length, label: score && label ? label : null };
+}
+
+export async function countReviews(appid: number, filter: ReviewFilter, now: number): Promise<ReviewCounts> {
+  const ask = async (change: Partial<ReviewFilter>) => {
+    const data = await askReviews({ ...reviewQuery(appid, { ...filter, ...change }, now), filter: REVIEW_ORDERS.newest, cursor: "*", num_per_page: 1 });
+    return { total: data.total_matching ?? 0, positive: data.query_summary?.total_positive ?? 0, negative: data.query_summary?.total_negative ?? 0 };
+  };
+  const [kinds, steam, other, english, all] = await Promise.all([
+    ask({ kind: "all" }),
+    ask({ source: "steam" }),
+    ask({ source: "other" }),
+    ask({ languages: ["english"] }),
+    ask({ languages: [] }),
+  ]);
+  return {
+    kind: { all: kinds.total, positive: kinds.positive, negative: kinds.negative },
+    source: { all: steam.total + other.total, steam: steam.total, other: other.total },
+    languages: { english: english.total, all: all.total },
+  };
 }
 
 /** Steam sometimes reports a negative count as a number near 4.29 billion. */

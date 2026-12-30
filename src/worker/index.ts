@@ -6,11 +6,14 @@ import {
   PROFILE_PICTURES,
   REPLIES,
   REVIEW_KINDS,
+  REVIEW_LANGUAGES,
   REVIEW_ORDERS,
+  REVIEW_PERIODS,
+  REVIEW_SOURCES,
   type AlertConditions,
   type Group,
   type Me,
-  type ReviewKind,
+  type ReviewFilter,
   type ReviewOrder,
   type WishlistItem,
 } from "../shared/types";
@@ -21,7 +24,7 @@ import { signInUrl, verifySignIn } from "./openid";
 import { fetchAchievements, fetchDetails, fetchNews } from "./gamePage";
 import { importHistory, notImported, pastLows, recordPrices, refreshTracked, steamHistory } from "./prices";
 import { areBrowserKeys, isPushAddress } from "./push";
-import { fetchGames, fetchOwned, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
+import { countReviews, fetchGames, fetchOwned, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
 import * as purchases from "./purchases";
 import { shopHistories, shopPrices } from "./shops";
 import * as store from "./store";
@@ -192,13 +195,21 @@ app.get("/api/games", async (c) => {
 
 app.get("/api/reviews/:appid", async (c) => {
   const ids = parseIds([Number(c.req.param("appid"))], 1);
-  const { order = "helpful", kind = "all", cursor = "*" } = c.req.query();
-  if (!ids || !Object.hasOwn(REVIEW_ORDERS, order) || !Object.hasOwn(REVIEW_KINDS, kind) || cursor.length > 200) {
-    return c.json({ error: "bad_request" }, 400);
-  }
-  const page = await fetchReviews(ids[0]!, order as ReviewOrder, kind as ReviewKind, cursor);
+  const { order = "helpful", cursor = "*" } = c.req.query();
+  const filter = parseReviewFilter(c.req.query());
+  if (!ids || !filter || !Object.hasOwn(REVIEW_ORDERS, order) || cursor.length > 200) return c.json({ error: "bad_request" }, 400);
+  const page = await fetchReviews(ids[0]!, order as ReviewOrder, filter, cursor, now());
   c.header("Cache-Control", "private, max-age=600");
   return c.json(page);
+});
+
+app.get("/api/reviews/:appid/counts", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const filter = parseReviewFilter(c.req.query());
+  if (!ids || !filter) return c.json({ error: "bad_request" }, 400);
+  const counts = await countReviews(ids[0]!, filter, now());
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(counts);
 });
 
 app.get("/api/games/:appid/details", async (c) => {
@@ -600,6 +611,25 @@ function parseIds(value: unknown, max: number): number[] | null {
 
 const isWhole = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** What is left out keeps its usual value: every review in English. */
+function parseReviewFilter(query: Record<string, string | undefined>): ReviewFilter | null {
+  const { kind = "all", source = "all", period = "ever", languages = "english", deck = "0", quality = "1" } = query;
+  const chosen = languages === "all" ? [] : [...new Set(languages.split(","))];
+  const hours = (text: string | undefined) => (text === undefined ? null : /^\d{1,5}$/.test(text) ? Number(text) : NaN);
+  const minHours = hours(query.min);
+  const maxHours = hours(query.max);
+  const valid =
+    Object.hasOwn(REVIEW_KINDS, kind) &&
+    Object.hasOwn(REVIEW_SOURCES, source) &&
+    Object.hasOwn(REVIEW_PERIODS, period) &&
+    chosen.every((l) => Object.hasOwn(REVIEW_LANGUAGES, l)) &&
+    (minHours === null || isWhole(minHours, 0, LIMITS.reviewHours)) &&
+    // Steam takes a maximum of 0 for no limit.
+    (maxHours === null || isWhole(maxHours, 1, LIMITS.reviewHours));
+  if (!valid) return null;
+  return { kind, source, period, languages: chosen, minHours, maxHours, deck: deck === "1", quality: quality !== "0" } as ReviewFilter;
+}
 
 function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 60) return false;

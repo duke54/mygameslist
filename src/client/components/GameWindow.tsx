@@ -20,8 +20,8 @@ import { PricesTab } from "./PricesTab";
 import { PriceTag } from "./PriceTag";
 import { RecommendationPanel } from "./Recommended";
 import { RecommendDialog } from "./RecommendDialog";
-import { ReviewsTab } from "./ReviewsTab";
 import { RichText } from "./RichText";
+import { Reviews } from "./Reviews";
 import { Art, Failed, plural, type Say } from "./ui";
 
 const TAB_KEYS = Object.keys(GAME_TABS) as GameTab[];
@@ -68,7 +68,7 @@ function OpenWindow({ shown, library, say }: { shown: Shown; library: Library; s
   }, [appid, tab]);
 
   const around = neighbours(shown);
-  const tabs = TAB_KEYS.filter((key) => (key !== "prices" || entry?.price || tab === "prices") && (key !== "reviews" || !entry?.comingSoon || tab === "reviews"));
+  const tabs = TAB_KEYS.filter((key) => (key !== "prices" || entry?.price || tab === "prices"));
   const keys = (e: KeyboardEvent) => {
     const by = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
     if (!by) return;
@@ -132,9 +132,9 @@ function OpenWindow({ shown, library, say }: { shown: Shown; library: Library; s
             ))}
           </div>
         </header>
-        <div ref={body} id="game-panel" role="tabpanel" aria-labelledby={`game-tab-${tab}`} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
+        <div ref={body} id="game-panel" role="tabpanel" aria-labelledby={`game-tab-${tab}`} className="relative min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 sm:py-5">
           {entry ? (
-            <Page key={appid} entry={entry} known={known !== undefined} tab={tab} library={library} say={say} />
+            <Page key={appid} entry={entry} known={known !== undefined} tab={tab} at={shown.at} library={library} say={say} />
           ) : error ? (
             <Failed error={error} retry={() => setAttempt((n) => n + 1)} />
           ) : entry === null ? (
@@ -155,15 +155,38 @@ interface PageProps {
   /** False for a game that is in none of the lists. */
   known: boolean;
   tab: GameTab;
+  at?: Shown["at"];
   library: Library;
   say: Say;
 }
 
-function Page({ entry, known, tab, library, say }: PageProps) {
+function Page({ entry, known, tab, at, library, say }: PageProps) {
   const details = useLoaded(() => api.details(entry.appid));
   const { data } = details;
   const [blocked, setBlocked] = useState(false);
   const visit = async (page: Parameters<typeof visitSteam>[1]) => setBlocked(!(await visitSteam({ appid: entry.appid, name: entry.name, art: entry.header }, page)));
+
+  const reviews = useRef<HTMLElement>(null);
+  const settled = data !== undefined || details.error !== undefined;
+  const toReviews = (behavior: ScrollBehavior) => {
+    const panel = reviews.current?.closest("[role=tabpanel]");
+    if (panel) panel.scrollBy({ top: reviews.current!.getBoundingClientRect().top - panel.getBoundingClientRect().top, behavior });
+  };
+  // What stands above the reviews changes its height while it loads. They stay in view until the reader moves.
+  useEffect(() => {
+    const el = reviews.current;
+    const panel = el?.closest("[role=tabpanel]");
+    if (at !== "reviews" || tab !== "overview" || !el || !panel) return;
+    const watch = new ResizeObserver(() => toReviews("instant"));
+    for (const part of el.parentElement!.children) watch.observe(part);
+    const moves = ["wheel", "touchstart", "pointerdown", "keydown"] as const;
+    const stop = () => {
+      watch.disconnect();
+      for (const move of moves) panel.removeEventListener(move, stop);
+    };
+    for (const move of moves) panel.addEventListener(move, stop, { passive: true });
+    return stop;
+  }, [at, tab]);
 
   const waiting = details.error ? (
     <Failed error={details.error} retry={details.retry} />
@@ -174,21 +197,20 @@ function Page({ entry, known, tab, library, say }: PageProps) {
   );
   const main: Record<GameTab, ReactNode> = {
     overview: data && <Description details={data} appid={entry.appid} />,
-    reviews: <ReviewsTab game={entry} />,
     prices: <PricesTab game={entry} money={library.money} />,
     news: <NewsTab appid={entry.appid} />,
     details: data ? <DetailsTab entry={entry} details={data} onSteam={() => void visit("store")} /> : waiting,
     community: <CommunityTab onVisit={(page) => void visit(page)} />,
   };
   return (
-    <div className="lg:grid lg:grid-cols-[minmax(0,1fr)_320px] lg:grid-rows-[auto_1fr] lg:gap-x-6">
+    <div className={`lg:grid lg:grid-cols-[minmax(0,1fr)_320px] ${tab === "overview" ? "lg:grid-rows-[auto_1fr_auto]" : "lg:grid-rows-[auto_1fr]"} lg:gap-x-6`}>
       {tab === "overview" && (
         <div className="min-w-0">
           {data ? <Gallery details={data} name={entry.name} /> : <div className={details.error ? "" : "aspect-video rounded-card bg-raised p-4"}>{waiting}</div>}
         </div>
       )}
       <div className={`lg:col-start-2 lg:row-span-2 lg:row-start-1 ${tab === "overview" ? "max-lg:mt-4" : "max-lg:hidden"}`}>
-        <Aside entry={entry} known={known} details={data} library={library} say={say} />
+        <Aside entry={entry} known={known} details={data} library={library} say={say} onReviews={() => (tab === "overview" ? toReviews(matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth") : turnGame({ tab: "overview", at: "reviews" }))} />
       </div>
       <div className={`min-w-0 lg:col-start-1 ${tab === "overview" ? "mt-5 lg:row-start-2" : "lg:row-span-2 lg:row-start-1"}`}>
         {blocked && (
@@ -198,6 +220,11 @@ function Page({ entry, known, tab, library, say }: PageProps) {
         )}
         {main[tab]}
       </div>
+      {tab === "overview" && !entry.comingSoon && (
+        <section ref={reviews} aria-labelledby="reviews-title" className="mt-8 min-w-0 border-t border-line pt-6 lg:col-span-2 lg:row-start-3">
+          <Reviews game={entry} ready={settled || at === "reviews"} onSteam={() => void visit("reviews")} />
+        </section>
+      )}
     </div>
   );
 }
@@ -240,7 +267,7 @@ function Description({ details, appid }: { details: GameDetails; appid: number }
 }
 
 /** What stays in view beside every tab: price, purchase, and the place of the game on this site. */
-function Aside({ entry, known, details, library, say }: Omit<PageProps, "tab"> & { details?: GameDetails }) {
+function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProps, "tab" | "at"> & { details?: GameDetails; onReviews: () => void }) {
   const { appid, name, price } = entry;
   const { actions, collection, folders, groups, held } = library;
   const [dialog, setDialog] = useState<"move" | "recommend" | null>(null);
@@ -333,7 +360,7 @@ function Aside({ entry, known, details, library, say }: Omit<PageProps, "tab"> &
         }}
       />
       <dl className="grid grid-cols-[auto_minmax(0,1fr)] gap-x-4 gap-y-1.5 text-sm">
-        {fact("Reviews", entry.reviews && <>{entry.reviews.label}<br /><Score entry={entry} /></>)}
+        {fact("Reviews", entry.reviews && <button className="text-left hover:text-link" onClick={onReviews} title="Go to the user reviews">{entry.reviews.label}<br /><Score entry={entry} /></button>)}
         {fact("Released", releaseText(entry))}
         {fact("Developer", makers)}
         {fact("Publisher", publishers !== makers && publishers)}

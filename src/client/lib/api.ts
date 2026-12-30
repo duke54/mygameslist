@@ -20,7 +20,8 @@ import {
   type QuietHours,
   type Received,
   type Reply,
-  type ReviewKind,
+  type ReviewCounts,
+  type ReviewFilter,
   type ReviewOrder,
   type ReviewPage,
   type Sent,
@@ -59,14 +60,23 @@ function batches<T>(list: T[], size: number): T[][] {
 export type Inviter = Pick<Profile, "name" | "picture" | "image" | "color">;
 export type ProfileChange = Pick<Profile, "name" | "about" | "picture" | "color" | "favorites">;
 
+function reviewParams({ kind, source, period, languages, minHours, maxHours, deck, quality }: ReviewFilter, more: Record<string, string> = {}) {
+  const params = new URLSearchParams({ ...more, kind, source, period, languages: languages.join(",") || "all" });
+  if (minHours !== null) params.set("min", String(minHours));
+  if (maxHours !== null) params.set("max", String(maxHours));
+  if (deck) params.set("deck", "1");
+  if (!quality) params.set("quality", "0");
+  return params;
+}
+
 export const api = {
   me: () => send<Me>("GET", "/api/me"),
   signOut: () => send<void>("POST", "/auth/sign-out"),
   deleteAccount: () => send<void>("DELETE", "/api/account"),
   wishlist: () => send<WishlistItem[]>("GET", "/api/wishlist"),
   tags: () => send<Record<number, string>>("GET", "/api/tags"),
-  reviews: (appid: number, order: ReviewOrder, kind: ReviewKind, cursor: string) =>
-    send<ReviewPage>("GET", `/api/reviews/${appid}?${new URLSearchParams({ order, kind, cursor })}`),
+  reviews: (appid: number, order: ReviewOrder, filter: ReviewFilter, cursor: string) => send<ReviewPage>("GET", `/api/reviews/${appid}?${reviewParams(filter, { order, cursor })}`),
+  reviewCounts: (appid: number, filter: ReviewFilter) => send<ReviewCounts>("GET", `/api/reviews/${appid}/counts?${reviewParams(filter)}`),
   details: (appid: number) => send<GameDetails>("GET", `/api/games/${appid}/details`),
   news: (appid: number, before: number | null) => send<NewsPage>("GET", `/api/games/${appid}/news${before === null ? "" : `?before=${before}`}`),
   achievements: (appid: number) => send<Achievement[]>("GET", `/api/games/${appid}/achievements`),
