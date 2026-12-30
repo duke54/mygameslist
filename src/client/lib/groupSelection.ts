@@ -1,6 +1,7 @@
 import { createContext, useContext, useMemo, useRef, useState, type MouseEvent } from "react";
 import type { Group } from "../../shared/types";
 import { pathTo, tree } from "../../shared/tree";
+import { endsDrag } from "./pointer";
 
 /** Several groups chosen at once. Every page with the column of groups shares one selection. */
 export interface GroupSelection {
@@ -9,12 +10,14 @@ export interface GroupSelection {
   on: boolean;
   setOn: (on: boolean) => void;
   toggle: (id: string) => void;
+  /** Selects exactly these. */
+  set: (ids: ReadonlySet<string>) => void;
   clear: () => void;
   /** Takes clicks that select, before the link sees them: every click in this mode, and those with Ctrl or Shift. */
   click: (e: MouseEvent, id: string) => void;
 }
 
-const NONE: GroupSelection = { ids: new Set(), on: false, setOn: () => {}, toggle: () => {}, clear: () => {}, click: () => {} };
+const NONE: GroupSelection = { ids: new Set(), on: false, setOn: () => {}, toggle: () => {}, set: () => {}, clear: () => {}, click: () => {} };
 export const Groups = createContext<GroupSelection>(NONE);
 export const useGroupSelection = () => useContext(Groups);
 
@@ -42,9 +45,10 @@ export function useSelectingGroups(groups: Group[]): GroupSelection {
         if (!value) clear();
       },
       toggle,
+      set: setMarked,
       clear,
       click: (e, id) => {
-        if (!(on || ids.size > 0 || e.ctrlKey || e.metaKey || e.shiftKey)) return;
+        if (endsDrag() || !(on || ids.size > 0 || e.ctrlKey || e.metaKey || e.shiftKey)) return;
         e.preventDefault();
         e.stopPropagation();
         const from = e.shiftKey && anchor.current ? order.indexOf(anchor.current) : -1;

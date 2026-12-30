@@ -18,6 +18,11 @@ export interface Handlers {
   end: (m: Motion, done: boolean) => void;
 }
 
+/** Clicks before this time belong to a finished drag. */
+let ignoreClicks = 0;
+/** True for the click that a browser reports when a drag ends. */
+export const endsDrag = () => performance.now() < ignoreClicks;
+
 const SLOP = 5;
 const TOUCH_SLOP = 10;
 const HOLD_MS = 400;
@@ -30,8 +35,6 @@ export function followDrags(area: HTMLElement, pick: (e: PointerEvent) => Handle
   let press: (Motion & { pointer: number; handlers: Handlers; started: boolean }) | null = null;
   let timer = 0;
   let frame = 0;
-  /** Clicks before this time belong to a finished drag. */
-  let ignoreClicks = 0;
 
   const step = () => {
     if (!press) return;
@@ -96,7 +99,7 @@ export function followDrags(area: HTMLElement, pick: (e: PointerEvent) => Handle
     }
   };
   const click = (e: MouseEvent) => {
-    if (performance.now() >= ignoreClicks) return;
+    if (!endsDrag()) return;
     e.preventDefault();
     e.stopImmediatePropagation();
   };

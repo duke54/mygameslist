@@ -137,3 +137,9 @@ export function Failed({ error, retry }: { error: unknown; retry: () => void }) 
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 }
+
+/** A small box that can be pressed, such as a group in the header. */
+export const TILE = "flex min-h-14 min-w-0 items-center gap-2.5 rounded-control border border-line bg-raised/50 px-3 py-1.5 text-left hover:border-link";
+
+/** The box that selects what it touches, see lib/drag.ts. */
+export const SelectionBox = ({ ref }: { ref: React.Ref<HTMLDivElement> }) => <div ref={ref} aria-hidden className="pointer-events-none fixed z-30 hidden rounded-sm border border-link bg-primary/25" />;

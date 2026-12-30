@@ -123,7 +123,7 @@ A game takes part once more than one price is on record for it. Without imported
 | Select a game | Click its image or background | Tap its image or background |
 | Open its details | Click its title | Tap its title |
 | Select several | Drag a box, or Shift-click the last one | Tap each one |
-| Select several groups | "Select" above the groups, or Ctrl-click and Shift-click | "Select groups", then tap each one |
+| Select several groups | Drag a box, "Select" above the groups, or Ctrl-click and Shift-click | "Select groups", then tap each one |
 | Select all, or none | Ctrl+A, Escape | "Select all", the X in the bar |
 | Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
 | Hold games | Drag them onto the Collection, or "Collect" | "Collect" |
@@ -132,6 +132,8 @@ A game takes part once more than one price is on record for it. Without imported
 | Put a group inside another | Drag it onto the other, or Alt with the right key. Alt with the left key takes it out | "Move into a group" in its menu |
 
 A box starts on empty parts of the page and on the background of a game. Dragging from a game's image or title moves the game instead. With Shift or Ctrl held down, a box can start anywhere.
+
+In the column of groups, a box starts beside the text of a group or on the empty page around the column. Dragging the icon or the text moves the group, together with the other selected ones. After "Select", a box starts on every group that is not selected. A box also selects the groups in the header and in the list. One that touches both games and groups selects the games.
 
 Selected groups can be bought in one go, moved into another group, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
@@ -153,7 +155,7 @@ Games dropped on "New group" start a group called "New group 1", "New group 2" a
 | Budget | The best set of games for an amount |
 | Savings | The money saved so far |
 
-"Edit" at the end of the row adds, removes and moves tabs. The choice is kept in the browser. The names and order are in `src/client/lib/headerTabs.ts`.
+"Edit" at the end of the row shows the disabled tabs below it. Tabs can be dragged between the two areas and into another order. "Done" keeps the changes in the browser, and "Cancel" or Escape drops them. The names and order are in `src/client/lib/headerTabs.ts`.
 
 ## The page of a game
 

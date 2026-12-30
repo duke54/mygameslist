@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
 import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
-import { useReorder, type Place } from "../lib/drag";
+import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
 import { besides, pathName } from "../lib/folders";
 import { total } from "../lib/games";
-import { useGroupSelection } from "../lib/groupSelection";
+import { outermost, useGroupSelection } from "../lib/groupSelection";
 import { savingsOf } from "../lib/purchases";
 import type { Library } from "../lib/useLibrary";
 import { DROP_WISHLIST } from "./GroupDialogs";
@@ -79,6 +79,18 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
     const now = groups.find((g) => g.id === id);
     return now?.parent !== to.parent || (besides(groups, id)[1]?.id ?? null) !== to.before;
   };
+  /** Selected groups move together, in their order. Those inside another selected one stay in it. */
+  const together = (id: string) => {
+    if (!selecting.ids.has(id)) return [id];
+    const roots = new Set(outermost(groups, selecting.ids).map((g) => g.id));
+    return tree(groups).flatMap(({ group }) => (roots.has(group.id) ? group.id : []));
+  };
+  /** Moving groups are put in front of the next one that stays. */
+  const landing = (moving: string[], to: { parent: string | null; before: string | null } | null) => {
+    let before = to?.before ?? null;
+    while (before && moving.includes(before)) before = besides(groups, before)[1]?.id ?? null;
+    return to && { parent: to.parent, before };
+  };
   const orderDynamic = (id: string, before: string | null) => {
     const rest = dynamicIds.filter((other) => other !== id);
     rest.splice(before === null ? rest.length : rest.indexOf(before), 0, id);
@@ -91,12 +103,22 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
     return to === at || to === at + 1 ? undefined : (dynamicIds[to] ?? null);
   };
   useReorder(nav, {
-    canPlace: (id, place) => (dynamicIds.includes(id) ? follower(id, place) !== undefined : changes(id, spot(id, place))),
+    skip: drawsGroupBox,
+    together,
+    canPlace: (id, place) => {
+      if (dynamicIds.includes(id)) return follower(id, place) !== undefined;
+      const moving = together(id);
+      const to = landing(moving, spot(id, place));
+      return to !== null && moving.every((g) => canLieIn(groups, g, to.parent)) && moving.some((g) => changes(g, to));
+    },
     onPlace: (id, place) => {
       if (dynamicIds.includes(id)) return orderDynamic(id, follower(id, place) ?? null);
-      const to = spot(id, place)!;
-      if (to.parent) turn(to.parent, true);
-      void actions.placeGroup(id, to.parent, to.before);
+      const moving = together(id);
+      const { parent, before } = landing(moving, spot(id, place))!;
+      if (parent) turn(parent, true);
+      void (async () => {
+        for (const g of moving) if (!(await actions.placeGroup(g, parent, before))) return;
+      })();
     },
   });
   useEffect(() => {
@@ -131,11 +153,11 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
   const recommended = new Set(library.received.map((r) => r.appid)).size;
   const savings = savingsOf(library.purchases);
   return (
-    <nav ref={nav} aria-label="Wishlist and groups" className="min-w-0">
+    <nav ref={nav} data-rail {...(selecting.on && { "data-selecting": "" })} aria-label="Wishlist and groups" className="min-w-0 lg:select-none">
       <div className="mb-2 flex min-h-8 items-center justify-between max-lg:sr-only">
         <h2 className="text-lg">Folders</h2>
         {groups.length > 0 && (
-          <button className="min-h-8 rounded-control px-2 text-sm font-semibold text-link hover:underline max-lg:hidden" aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting groups" : "Select several groups. A click with Ctrl or Shift does the same."}>
+          <button className="min-h-8 rounded-control px-2 text-sm font-semibold text-link hover:underline max-lg:hidden" aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting groups" : "Select several groups with clicks or by drawing a box. A click with Ctrl or Shift does the same."}>
             {selecting.on ? "Done" : "Select"}
           </button>
         )}
@@ -159,7 +181,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           const Box = marked ? SquareCheckBig : Square;
           return (
             // Groups inside others are indented in the column. The strip of small screens names the group around them.
-            <div key={g.id} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 14 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
+            <div key={g.id} data-tile={g.id} {...(marked && { "data-marked": "" })} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 14 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
               <Link
                 to={`/groups/${g.id}`}
                 {...page(current === g.id, inner > 0 ? "max-lg:pl-9" : "")}
@@ -170,16 +192,18 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
                 {...(inner > 0 && !isOpen && { "data-folded": g.id })}
                 onKeyDown={(e) => shiftGroup(e, g.id)}
               >
-                {selecting.on ? <Box size={18} className={`shrink-0 ${marked ? "text-link" : "text-soft"}`} aria-label={marked ? "Selected" : "Not selected"} /> : <GroupIcon icon={g.icon} open={isOpen && inner > 0} />}
+                {selecting.on ? <Box size={18} className={`shrink-0 ${marked ? "text-link" : "text-soft"}`} aria-label={marked ? "Selected" : "Not selected"} /> : <span data-grip className="flex shrink-0"><GroupIcon icon={g.icon} open={isOpen && inner > 0} /></span>}
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-semibold">
-                    <span className="truncate">{g.name}</span>
+                    <span data-grip className="truncate">{g.name}</span>
                     {g.shareSlug && <Link2 size={14} className="shrink-0 text-soft" aria-label="Shared" />}
                     {g.alert && <BellRing size={14} className="shrink-0 text-good" aria-label="Alert set" />}
                   </span>
                   <span className="block truncate text-sm text-soft">
-                    {level > 0 && <span className="lg:hidden">in {groups.find((p) => p.id === g.parent)?.name}, </span>}
-                    {plural(games.length, "game")}, {library.money(total(games).final)}
+                    <span data-grip>
+                      {level > 0 && <span className="lg:hidden">in {groups.find((p) => p.id === g.parent)?.name}, </span>}
+                      {plural(games.length, "game")}, {library.money(total(games).final)}
+                    </span>
                   </span>
                 </span>
               </Link>
@@ -255,7 +279,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
       </div>
       {hints && (
         <>
-          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden [@media(height<46rem)]:hidden touch:hidden">Drag games onto a folder, or a group onto another group to put it inside. Dragging from an empty spot selects games with a box, and with Shift it can start anywhere.</p>
+          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden [@media(height<46rem)]:hidden touch:hidden">Drag games onto a folder, or a group onto another group to put it inside. Dragging from an empty spot selects games or groups with a box, and with Shift it can start anywhere.</p>
           <p className={`hidden text-sm text-soft touch:block ${groups.length ? "touch:max-lg:hidden" : ""}`}>Press and hold a game, then drag it onto a folder.</p>
         </>
       )}

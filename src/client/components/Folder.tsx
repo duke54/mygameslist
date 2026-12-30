@@ -23,7 +23,7 @@ import { DROP_NEW } from "./GroupRail";
 import { PickDialog } from "./PickDialog";
 import { RecommendDialog } from "./RecommendDialog";
 import { SortRow } from "./SortRow";
-import { AdSpace, Art, plural, type Say } from "./ui";
+import { AdSpace, Art, plural, SelectionBox, type Say } from "./ui";
 import { useArea } from "./Workspace";
 
 interface Props {
@@ -102,7 +102,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const selected = useMemo(() => new Set(chosen.map((e) => e.appid)), [chosen]);
 
   // Games and groups have different actions, so one selection ends the other.
-  const { ids: groupIds, clear: clearGroups } = useGroupSelection();
+  const groupSelection = useGroupSelection();
+  const { ids: groupIds, clear: clearGroups } = groupSelection;
   useEffect(() => {
     if (marked.size > 0) clearGroups();
   }, [marked]);
@@ -183,6 +184,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
   const { drag, ghost, box } = useDrag(area, {
     selected,
+    groups: groupSelection,
     canTag: (label, appids) => appids.some((id) => !labels[label]?.includes(id)),
     onTag: (label, appids) => void tag(label, appids),
     onSelect: setMarked,
@@ -379,7 +381,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       </div>
       {wide ? <FilterAside {...filterProps} /> : filtering && <FilterDrawer {...filterProps} shown={matching.length} onClose={() => setFiltering(false)} />}
 
-      <div ref={box} aria-hidden className="pointer-events-none fixed z-30 hidden rounded-sm border border-link bg-primary/25" />
+      <SelectionBox ref={box} />
       {drag && drag.tag === undefined && <DropTray library={library} current={current} />}
       {drag && <Ghost ref={ghost} drag={drag} library={library} />}
 

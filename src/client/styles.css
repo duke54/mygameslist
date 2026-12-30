@@ -117,15 +117,18 @@
   .dragging * {
     cursor: grabbing !important;
   }
+  .boxing * {
+    cursor: default !important;
+  }
   [data-dragged] {
     opacity: 0.4;
   }
-  .dragging:not(.sorting, .tagging) [data-drop]:not([data-drop="list"]) {
+  .dragging:not(.sorting, .tagging, .boxing) [data-drop]:not([data-drop="list"]) {
     outline: 2px dashed var(--color-line);
     outline-offset: -2px;
   }
   /* Dynamic lists fill themselves, so games cannot be dropped on them. */
-  .dragging:not(.sorting) [data-fills] {
+  .dragging:not(.sorting, .boxing) [data-fills] {
     opacity: 0.35;
   }
   .dragging:not(.sorting) [data-drop][data-over] {

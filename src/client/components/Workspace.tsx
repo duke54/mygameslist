@@ -1,11 +1,12 @@
 import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from "react";
 import type { Library } from "../lib/useLibrary";
+import { useGroupBox } from "../lib/drag";
 import { Groups, useSelectingGroups } from "../lib/groupSelection";
 import { GroupBar } from "./GroupBar";
 import { GroupRail } from "./GroupRail";
 import { Footer } from "./Header";
 import { NewGroupDialog } from "./GroupDialogs";
-import { AdSpace, type Say } from "./ui";
+import { AdSpace, SelectionBox, type Say } from "./ui";
 
 const Area = createContext<RefObject<HTMLElement | null>>({ current: null });
 
@@ -20,6 +21,7 @@ export function Workspace({ library, current, say, children }: { library: Librar
   const area = useRef<HTMLElement>(null);
   const [naming, setNaming] = useState(false);
   const selecting = useSelectingGroups(library.groups);
+  const box = useGroupBox(area, selecting);
   // Lists have their filters on the right, where the other pages have an advertisement space.
   const lists = current !== "budget" && current !== "savings";
   return (
@@ -42,6 +44,7 @@ export function Workspace({ library, current, say, children }: { library: Librar
           {!lists && <AdSpace place="side" />}
         </div>
       </main>
+      <SelectionBox ref={box} />
       {naming && <NewGroupDialog library={library} parent={null} say={say} onClose={() => setNaming(false)} />}
       </Groups>
     </Area>
