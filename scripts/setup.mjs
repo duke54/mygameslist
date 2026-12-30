@@ -7,11 +7,11 @@ import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs
 import { newPushKeys } from "./push-keys.mjs";
 
 const remote = process.argv.includes("--remote");
-const PLACEHOLDER = "00000000-0000-4000-8000-000000000000";
-const id = /DATABASE_ID = "([\w-]+)"/.exec(readFileSync("cloudflare.config.ts", "utf8"))?.[1];
+const name = remote ? "LIVE_DATABASE_ID" : "DATABASE_ID";
+const id = new RegExp(`const ${name} = "([\\w-]+)"`).exec(readFileSync("cloudflare.config.ts", "utf8"))?.[1];
 
-if (!id || (remote && id === PLACEHOLDER)) {
-  console.error("Set DATABASE_ID in cloudflare.config.ts first. The README explains how.");
+if (!id) {
+  console.error(`Set ${name} in cloudflare.config.ts first. The README explains how.`);
   process.exit(1);
 }
 
@@ -36,6 +36,25 @@ if (!remote && !/^PUSH_KEYS=/m.test(readFileSync(".dev.vars", "utf8"))) {
 
 if (!remote && !/^STEAM_API_KEY=/m.test(readFileSync(".dev.vars", "utf8"))) {
   appendFileSync(".dev.vars", '\n# Steam Web API key, used to check which games were bought. "off" works without it.\nSTEAM_API_KEY="off"\n');
+}
+
+// The published site has keys of its own. They are sent to Cloudflare by `npm run deploy`.
+if (remote && !existsSync(".live.vars")) {
+  writeFileSync(
+    ".live.vars",
+    [
+      "# Private keys of the published site. This file is ignored by Git and must stay private.",
+      "# Changing SESSION_SECRET signs everyone out. Changing PUSH_KEYS ends all notifications.",
+      `SESSION_SECRET="${randomBytes(32).toString("hex")}"`,
+      `PUSH_KEYS="${newPushKeys()}"`,
+      '# Optional keys. "off" works without them.',
+      'ITAD_API_KEY="off"',
+      'STEAM_API_KEY="off"',
+      "",
+    ].join("\n"),
+    { mode: 0o600 },
+  );
+  console.log("Created .live.vars with new keys for the published site.");
 }
 
 // CI=1 answers the confirmation question, which would otherwise wait for a key press.

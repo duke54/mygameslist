@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { isPrivateTool } from "./scripts/local-only.ts";
-import { TEST_SITE } from "./src/client/site.ts";
+import { isTestSite } from "./src/client/site.ts";
 import { runHourly } from "./scripts/local-schedule.ts";
 
 /**
@@ -35,13 +35,13 @@ function hourlyJob(): Plugin {
 }
 
 /** Asks search engines to leave a test site out. */
-function hideTestSite(): Plugin {
+function hideTestSite(mode: string): Plugin {
   return {
     name: "hide-test-site",
-    transformIndexHtml: () => (TEST_SITE ? [{ tag: "meta", attrs: { name: "robots", content: "noindex, nofollow" } }] : []),
+    transformIndexHtml: () => (isTestSite(mode) ? [{ tag: "meta", attrs: { name: "robots", content: "noindex, nofollow" } }] : []),
   };
 }
 
-export default defineConfig({
-  plugins: [keepToolsLocal(), hourlyJob(), hideTestSite(), react(), tailwindcss(), cloudflare()],
-});
+export default defineConfig(({ mode }) => ({
+  plugins: [keepToolsLocal(), hourlyJob(), hideTestSite(mode), react(), tailwindcss(), cloudflare()],
+}));

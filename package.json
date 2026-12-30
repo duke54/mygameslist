@@ -19,7 +19,7 @@
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
     "test": "vitest run",
-    "deploy": "npm run typecheck && npm test && node scripts/setup.mjs --remote && cf deploy"
+    "deploy": "npm run typecheck && npm test && node scripts/setup.mjs --remote && cf deploy --mode live --secrets-file .live.vars"
   },
   "dependencies": {
     "@fontsource/chakra-petch": "^6.0.1",

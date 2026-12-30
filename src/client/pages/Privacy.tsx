@@ -1,10 +1,10 @@
-import { CONTACT, DATA_COUNTRY } from "../site";
+import { CONTACT_URL, DATA_COUNTRY } from "../site";
 
 export function Privacy() {
   return (
     <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
       <h1 className="text-4xl">Privacy</h1>
-      <p className="mt-4 text-soft">Last updated 29 December 2026</p>
+      <p className="mt-4 text-soft">Last updated 30 December 2026</p>
 
       <h2>Information from Steam</h2>
       <ul>
@@ -76,9 +76,18 @@ export function Privacy() {
       <h2>About this site</h2>
       <p>
         This site is provided as is, without any warranty. Prices can change at any time, and the price on Steam is the one that counts.
+        It runs on servers of Cloudflare, which handles the network address of each visitor to deliver and protect the site.
         {DATA_COUNTRY && ` Stored information is kept in ${DATA_COUNTRY}.`}
       </p>
-      {CONTACT && <p className="mt-3">Questions about privacy: {CONTACT}</p>}
+      {CONTACT_URL && (
+        <p className="mt-3">
+          Questions about privacy can be asked on{" "}
+          <a href={CONTACT_URL} target="_blank" rel="noopener" className="underline hover:text-steam">
+            the project's page on GitHub
+          </a>
+          . Everything written there is public, so private details should be left out.
+        </p>
+      )}
     </article>
   );
 }

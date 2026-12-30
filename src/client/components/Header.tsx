@@ -5,7 +5,7 @@ import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
 import { COLLECTION } from "../lib/useLibrary";
 import { Picture } from "./Person";
-import { REPORT_URL, TEST_SITE } from "../site";
+import { REPORT_URL, isTestSite } from "../site";
 import { Dialog, Link, plural } from "./ui";
 
 /** A number beside an icon. On phones it sits on the corner of the icon, where it takes no width. */
@@ -16,7 +16,7 @@ export function Logo() {
     <Link to="/" className="flex min-h-11 items-center gap-2.5 whitespace-nowrap font-display text-lg max-[359px]:gap-1.5 max-[359px]:text-sm text-ink">
       <img src="/favicon.svg" alt="" width={30} height={30} />
       My Games List
-      {TEST_SITE && <span className="rounded-control border border-dynamic px-1.5 py-0.5 font-body text-xs font-semibold text-dynamic max-[359px]:hidden">Test</span>}
+      {isTestSite(import.meta.env.MODE) && <span className="rounded-control border border-dynamic px-1.5 py-0.5 font-body text-xs font-semibold text-dynamic max-[359px]:hidden">Test</span>}
     </Link>
   );
 }

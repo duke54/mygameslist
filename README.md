@@ -196,12 +196,15 @@ After an update, run `npm run extension` again, press the reload button on the e
 A free Cloudflare account is enough to start.
 
 1. `npx cf auth login`
-2. `npx cf d1 create`, then copy the new ID into `DATABASE_ID` in `cloudflare.config.ts`.
-3. Set four secrets with `npx cf workers secrets update <NAME> --worker mygameslist`: `SESSION_SECRET` (a long random value) `ITAD_API_KEY` (a key, or `off`), `STEAM_API_KEY` (a key, or `off`) and `PUSH_KEYS` (the line printed by `npm run push-keys`, or `off` for no notifications). Changing `PUSH_KEYS` later means that every device has to turn notifications on again.
-4. `npm run deploy`
+2. `npx cf d1 create --name mygameslist`, then copy the new ID into `LIVE_DATABASE_ID` in `cloudflare.config.ts`.
+3. `npm run deploy`
+
+The last command runs all checks, prepares the live database, and publishes. Run it again for every update. The database on the computer is a separate one and is never copied. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
+
+The first run creates `.live.vars` with the private keys of the published site. Git ignores this file. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next `npm run deploy`.
 
 On Cloudflare's free plan, one hourly run is kept to 50 watched groups and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
 
-For a site that only testers use, set `TEST_SITE` in `src/client/site.ts` before publishing. It marks the site as a test version, removes the advertisement spaces and asks search engines to stay away. The same file holds the address for problem reports, and the contact and country shown on the privacy page.
+The published site is a test version for now: it is marked "Test", shows no advertisement spaces and asks search engines to stay away. `PUBLISH_AS_TEST` in `src/client/site.ts` turns this off. The same file holds the address for problem reports, and the contact and country shown on the privacy page. The copy on a computer keeps the advertisement spaces.
 
 Before opening the site to the public or showing advertisements, check the terms of the [Steam Web API](https://steamcommunity.com/dev/apiterms), Steam and IsThereAnyDeal, and add contact details to the privacy page.
