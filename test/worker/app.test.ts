@@ -3,14 +3,14 @@ import { Miniflare } from "miniflare";
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import type { Env } from "../../src/worker/env";
 import { app } from "../../src/worker/index";
-import { lowestSince, recordPrices, refreshTracked } from "../../src/worker/prices";
+import { lowestSince, pastLows, recordPrices, refreshTracked } from "../../src/worker/prices";
 import { toGame } from "../../src/worker/steam";
 
 const ORIGIN = "https://games.test";
 const STEAM_ID = "76561198000000001";
 const OTHER_ID = "76561198000000002";
 const THIRD_ID = "76561198000000003";
-const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "labels", "users", "price_points", "tracked_games"];
+const TABLES = ["alerts", "notices", "devices", "recommendations", "friendships", "group_games", "groups", "dynamic_groups", "purchase_games", "purchases", "labels", "users", "price_points", "tracked_games"];
 
 let env: Env;
 const server = new Miniflare({
@@ -27,13 +27,16 @@ const server = new Miniflare({
 });
 
 beforeAll(async () => {
-  env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: "off" };
-  const files = readdirSync("migrations").sort();
-  const sql = files.map((f) => readFileSync(`migrations/${f}`, "utf8")).join("\n").replace(/--.*$/gm, "");
+  env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: "off", STEAM_API_KEY: "off" };
+  for (const file of readdirSync("migrations").sort()) await migrate(file);
+});
+
+async function migrate(file: string) {
+  const sql = readFileSync(`migrations/${file}`, "utf8").replace(/--.*$/gm, "");
   for (const statement of sql.split(";")) {
     if (statement.trim()) await env.DB.prepare(statement).run();
   }
-});
+}
 afterAll(() => server.dispose());
 beforeEach(async () => {
   for (const table of TABLES) await env.DB.prepare(`DELETE FROM ${table}`).run();
@@ -105,6 +108,27 @@ const storeItem = (appid: number, cents: number, regular = cents) => ({
       discount_pct: Math.round((1 - cents / regular) * 100),
     }),
   },
+});
+
+const as = (cookie: string) => async (method: string, path: string, json?: unknown) => {
+  const res = await request(path, { method, json, headers: { Cookie: cookie } });
+  return { status: res.status, body: res.status === 204 ? null : ((await res.json()) as any) };
+};
+
+describe("encryption", () => {
+  it("moves public addresses to https before anything else happens", async () => {
+    const res = await app.request("http://games.example.dev/auth/steam?to=%2F", {}, env);
+    expect(res.status).toBe(308);
+    expect(res.headers.get("Location")).toBe("https://games.example.dev/auth/steam?to=%2F");
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("leaves computers and home networks alone", async () => {
+    for (const host of ["localhost:5173", "192.168.1.20:5173", "[::1]:5173", "my-desktop:5173", "my-desktop.local:5173"]) {
+      const res = await app.request(`http://${host}/api/me`, {}, env);
+      expect([host, res.status, res.headers.get("Strict-Transport-Security")]).toEqual([host, 401, null]);
+    }
+  });
 });
 
 describe("sign-in", () => {
@@ -206,8 +230,10 @@ describe("Steam data", () => {
     const mock = stubFetch(() => ({
       response: {
         cursor: "page2==",
+        total_matching: 12,
+        query_summary: { review_score: 8, review_score_desc: "Very Positive" },
         reviews: [
-          { recommendationid: "9", author: { steamid: OTHER_ID, playtime_at_review: 90 }, review: "Good", timestamp_created: 5, voted_up: true, votes_up: 3, votes_funny: 4294967295 },
+          { recommendationid: "9", language: "german", author: { steamid: OTHER_ID, playtime_at_review: 90 }, review: "Good", timestamp_created: 5, voted_up: true, votes_up: 3, votes_funny: 4294967295 },
         ],
       },
     }));
@@ -217,22 +243,134 @@ describe("Steam data", () => {
     expect(text).not.toContain(OTHER_ID);
     expect(JSON.parse(text)).toEqual({
       next: "page2==",
-      reviews: [{ id: "9", positive: true, text: "Good", created: 5, minutes: 90, helpful: 3, funny: 0, receivedFree: false, earlyAccess: false }],
+      total: 12,
+      label: "Very Positive",
+      reviews: [{ id: "9", positive: true, language: "german", text: "Good", created: 5, minutes: 90, helpful: 3, funny: 0, receivedFree: false, earlyAccess: false }],
     });
     const asked = JSON.parse(new URL(String(mock.mock.calls[0]![0])).searchParams.get("input_json")!);
-    expect(asked).toMatchObject({ appid: 620, filter: 1, review_type: 2, cursor: "a+b=" });
+    expect(asked).toMatchObject({ appid: 620, filter: 1, review_type: 2, purchase_type: 1, languages: ["english"], day_range: 0, use_review_quality: true, cursor: "a+b=" });
+    for (const part of ["date_range_start", "playtime_min_hours", "playtime_max_hours", "primarily_steam_deck"]) expect(asked).not.toHaveProperty(part);
 
-    for (const path of ["abc", "0", "620?order=toString", "620?kind=bad", `620?cursor=${"x".repeat(201)}`]) {
+    for (const path of ["abc", "0", "620?order=toString", "620?kind=bad", "620?source=x", "620?period=toString", "620?languages=english,klingon", "620?languages=", "620?min=-1", "620?max=0", "620?max=99999", "620/counts?kind=bad", "x/counts", `620?cursor=${"x".repeat(201)}`]) {
       expect((await get(`/api/reviews/${path}`)).status, path).toBe(400);
     }
-    expect((await request("/api/reviews/620")).status).toBe(401);
+    for (const path of ["620", "620/counts"]) expect((await request(`/api/reviews/${path}`)).status).toBe(401);
+  });
+
+  it("passes every review filter on to Steam, and counts what each choice would show", async () => {
+    const { cookie } = await signIn();
+    const asked: any[] = [];
+    stubFetch((url) => {
+      const input = JSON.parse(url.searchParams.get("input_json")!);
+      asked.push(input);
+      const total = input.purchase_type === 0 ? 7 : input.purchase_type === 2 ? 3 : input.languages[0] === "all" ? 90 : input.review_type === 0 ? 20 : 10;
+      return { response: { total_matching: total, query_summary: input.review_type === 0 ? { total_positive: 15, total_negative: 5, review_score: 0, review_score_desc: "3 user reviews" } : {} } };
+    });
+    const filters = "kind=positive&source=all&period=quarter&languages=german,french,german&min=1&max=20&deck=1&quality=0";
+    const get = async (path: string) => (await request(`/api/reviews/${path}`, { headers: { Cookie: cookie } })).json() as any;
+    expect(await get(`620?${filters}`)).toEqual({ reviews: [], next: null, total: 10, label: null });
+    expect(asked[0]).toMatchObject({ review_type: 1, languages: ["german", "french"], playtime_min_hours: 1, playtime_max_hours: 20, primarily_steam_deck: true, use_review_quality: false });
+    expect(asked[0].date_range_end - asked[0].date_range_start).toBe(91 * 86_400);
+    expect(asked[0].date_range_end * 1000).toBeGreaterThan(Date.now());
+    expect(await get("620?languages=all")).toMatchObject({ label: null });
+    expect(asked[1].languages).toEqual(["all"]);
+    asked.length = 0;
+    expect(await get(`620/counts?${filters}`)).toEqual({ kind: { all: 20, positive: 15, negative: 5 }, source: { all: 10, steam: 7, other: 3 }, languages: { english: 10, all: 90 } });
+    expect(asked.every((a) => a.playtime_min_hours === 1 && a.num_per_page === 1)).toBe(true);
+  });
+
+  it("puts a game's page together from Steam's answers", async () => {
+    const { cookie } = await signIn();
+    const asked: string[] = [];
+    stubFetch((url) => {
+      asked.push(url.pathname);
+      if (url.pathname.includes("GetStoreCategories")) return { response: { categories: [{ categoryid: 9, display_name: "Co-op" }] } };
+      if (url.pathname.includes("GetNumberOfCurrentPlayers")) return { response: { player_count: 1234 } };
+      if (url.hostname === "store.steampowered.com") {
+        return { 620: { success: true, data: { dlc: [7], pc_requirements: { minimum: "<strong>Minimum:</strong><br><ul><li><strong>OS:</strong> Windows 10<br></li></ul>" }, mac_requirements: [], reviews: "&quot;Great&quot;<br>9/10", metacritic: { score: 95, url: "javascript:alert(1)" }, website: "https://game.test/", legal_notice: "&copy; Maker" } } };
+      }
+      return {
+        response: {
+          store_items: [
+            {
+              appid: 620,
+              name: "Portal 2",
+              basic_info: { short_description: "Fun", developers: [{ name: "Valve" }] },
+              full_description_bbcode: "[b]Hi[/b]",
+              screenshots: { all_ages_screenshots: [{ filename: "steam/apps/620/b.jpg?t=1", ordinal: 1 }, { filename: "steam/apps/620/a.jpg?t=1", ordinal: 0 }], mature_content_screenshots: [{ filename: "steam/apps/620/c.jpg" }] },
+              trailers: { highlights: [{ trailer_name: "One", trailer_url_format: "steam/apps/${FILENAME}?t=2", screenshot_full: "9/movie.jpg", adaptive_trailers: [{ cdn_path: "620/x/dash.mpd", encoding: "dash_h264" }, { cdn_path: "620/x/hls.m3u8", encoding: "hls_h264" }], microtrailer: [{ filename: "620/x/micro.mp4", type: "video/mp4" }], all_ages: true }] },
+              supported_languages: [{ elanguage: 0, eadditionallanguage: -1, supported: true, full_audio: true }, { elanguage: 99 }],
+              platforms: { windows: true, steamos_linux: true, steam_deck_compat_category: 3 },
+              categories: { supported_player_categoryids: [9, 1000] },
+              game_rating: { rating: "t", descriptors: ["Mild Violence"], image_url: "public/shared/images/game_ratings/ESRB/t.png" },
+              purchase_options: [{ purchase_option_name: "Portal 2", formatted_final_price: "$1.99", formatted_original_price: "$9.99", discount_pct: 80 }],
+              links: [{ link_type: 1, url: "https://www.youtube.com/valve" }, { link_type: 3, url: "ftp://bad.test" }],
+            },
+          ],
+        },
+      };
+    });
+    const res = await request("/api/games/620/details", { headers: { Cookie: cookie } });
+    expect(res.headers.get("Cache-Control")).toBe("private, max-age=600");
+    const assets = "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps";
+    expect(await res.json()).toMatchObject({
+      summary: "Fun", description: "[b]Hi[/b]", developers: ["Valve"], publishers: [], adultsOnly: false, players: 1234, baseGame: null,
+      images: [
+        { small: `${assets}/620/a.600x338.jpg?t=1`, large: `${assets}/620/a.1920x1080.jpg?t=1`, mature: false },
+        { small: `${assets}/620/b.600x338.jpg?t=1`, mature: false },
+        { small: `${assets}/620/c.600x338.jpg`, mature: true },
+      ],
+      videos: [{ name: "One", poster: `${assets}/9/movie.jpg?t=2`, stream: "https://video.akamai.steamstatic.com/store_trailers/620/x/hls.m3u8", preview: "https://video.akamai.steamstatic.com/store_trailers/620/x/micro.mp4", mature: false }],
+      languages: [{ name: "English", interface: true, audio: true, subtitles: false }],
+      systems: ["Windows", "Linux"], deck: "verified", features: ["Co-op"],
+      editions: [{ name: "Portal 2", text: "$1.99", regularText: "$9.99", discount: 80 }],
+      rating: { agency: "ESRB", name: "Teen", reasons: ["Mild Violence"] },
+      links: [{ name: "YouTube", url: "https://www.youtube.com/valve" }],
+      store: { dlc: [7], requirements: [{ system: "Windows", minimum: "OS: Windows 10", recommended: "" }], press: '"Great"\n9/10', metacritic: null, legal: "© Maker", website: "https://game.test/" },
+    });
+    expect(asked).toHaveLength(4);
+  });
+
+  it("shows a game's page without the parts that Steam does not answer", async () => {
+    const { cookie } = await signIn();
+    const get = (path = "620/details") => request(`/api/games/${path}`, { headers: { Cookie: cookie } });
+    stubFetch((url) => (url.pathname.includes("GetItems") ? { response: { store_items: [{ appid: 620, name: "Portal 2" }] } } : new Response("", { status: 429 })));
+    expect(await (await get()).json()).toMatchObject({ images: [], videos: [], editions: [], features: [], players: null, store: null, rating: null });
+    stubFetch(() => ({ response: { store_items: [{ appid: 620, success: 15 }] } }));
+    expect((await get()).status).toBe(404);
+    stubFetch(() => new Response("", { status: 500 }));
+    expect((await get()).status).toBe(502);
+    for (const path of ["x/details", "0/news", "-1/achievements", "620/news?before=x"]) expect((await get(path)).status, path).toBe(400);
+    for (const part of ["details", "news", "achievements"]) expect((await request(`/api/games/620/${part}`)).status).toBe(401);
+  });
+
+  it("lists the developer's news and the achievements of a game", async () => {
+    const { cookie } = await signIn();
+    const get = async (path: string) => (await request(`/api/games/620/${path}`, { headers: { Cookie: cookie } })).json();
+    const news = (gid: number) => ({ gid: String(gid), title: "A &amp; B", url: `https://steamstore-a.akamaihd.net/news/externalpost/steam_community_announcements/${gid}`, contents: "[p]Hi[/p]", date: 1000 - gid, feedname: "steam_community_announcements", tags: gid === 1 ? ["patchnotes"] : undefined });
+    const mock = stubFetch(() => ({ appnews: { newsitems: Array.from({ length: 10 }, (_, i) => news(i + 1)) } }));
+    const page = (await get("news?before=999")) as { items: unknown[]; next: number };
+    expect(page.items[0]).toEqual({ id: "1", title: "A & B", at: 999, url: "https://store.steampowered.com/news/externalpost/steam_community_announcements/1", text: "[p]Hi[/p]", update: true });
+    expect(page.next).toBe(989);
+    expect(String(mock.mock.calls[0]![0])).toContain("enddate=999");
+    stubFetch(() => new Response("", { status: 403 }));
+    expect(await get("news")).toEqual({ items: [], next: null });
+    stubFetch(() => ({ response: { achievements: [
+      { localized_name: "Rare", localized_desc: "", icon: "../x.jpg", hidden: true, player_percent_unlocked: "1.5" },
+      { localized_name: "Common", localized_desc: "Start", icon: "ab12.jpg", player_percent_unlocked: "80.1" },
+      { localized_name: "Old", archived: true },
+    ] } }));
+    expect(await get("achievements")).toEqual([
+      { name: "Common", text: "Start", icon: "https://shared.akamai.steamstatic.com/community_assets/images/apps/620/ab12.jpg", percent: 80.1, hidden: false },
+      { name: "Rare", text: "", icon: null, percent: 1.5, hidden: true },
+    ]);
   });
 
   it("ends the reviews when Steam has no more, and reports when Steam refuses", async () => {
     const { cookie } = await signIn();
     const get = () => request("/api/reviews/620?cursor=same", { headers: { Cookie: cookie } });
     stubFetch(() => ({ response: { reviews: [], cursor: "same" } }));
-    expect(await (await get()).json()).toEqual({ reviews: [], next: null });
+    expect(await (await get()).json()).toEqual({ reviews: [], next: null, total: 0, label: null });
     stubFetch(() => new Response("", { status: 429 }));
     const refused = await get();
     expect(refused.status).toBe(502);
@@ -247,7 +385,15 @@ describe("Steam data", () => {
       assets: { asset_url_format: "steam/apps/7/${FILENAME}?t=1", header: "abc/header.jpg", library_capsule: "abc/library.jpg" },
       reviews: { summary_filtered: { review_count: 10, percent_positive: 90, review_score_label: "Positive" } },
       release: { is_coming_soon: true, custom_release_date_message: "To be announced" },
+      categories: { supported_player_categoryids: [2], feature_categoryids: [22, 23], controller_categoryids: [28] },
+      platforms: { windows: true, steamos_linux: true, steam_deck_compat_category: 3 },
+      supported_languages: [{ elanguage: 0 }, { elanguage: -1, eadditionallanguage: 8 }, { eadditionallanguage: 99 }],
     });
+    const planned = (coming_soon_display: string, is_coming_soon = true) => toGame({ id: 9, name: "Nine", release: { is_coming_soon, steam_release_date: 1_800_000_000, coming_soon_display } }).expected;
+    expect(planned("date_quarter")).toEqual({ at: 1_800_000_000, by: "quarter" });
+    expect([planned("text_comingsoon"), planned("date_full", false), game.expected]).toEqual([null, null, null]);
+    expect(game).toMatchObject({ kind: "dlc", traits: [2, 22, 23, 28], systems: ["windows", "linux"], deck: "verified", languages: [0, 108] });
+    expect(toGame({ id: 8, name: "Eight", platforms: { steam_deck_compat_category: 1 } })).toMatchObject({ kind: "game", traits: [], systems: [], deck: null, languages: [] });
     expect(game).toMatchObject({
       header: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7/abc/header.jpg?t=1",
       hero: null,
@@ -263,11 +409,6 @@ describe("Steam data", () => {
 });
 
 describe("groups and tags", () => {
-  const as = (cookie: string) => async (method: string, path: string, json?: unknown) => {
-    const res = await request(path, { method, json, headers: { Cookie: cookie } });
-    return { status: res.status, body: res.status === 204 ? null : ((await res.json()) as any) };
-  };
-
   it("creates, renames, fills and deletes a group", async () => {
     const call = as((await signIn()).cookie);
     const { status, body: group } = await call("POST", "/api/groups", { name: "  Co-op   night ", appids: [3, 1] });
@@ -279,6 +420,173 @@ describe("groups and tags", () => {
     expect((await call("DELETE", `${path}/games`, { appids: [1] })).body.appids.sort()).toEqual([2, 3]);
     expect((await call("DELETE", path)).status).toBe(204);
     expect((await call("GET", "/api/groups")).body).toEqual([]);
+  });
+
+  it("gives every group a name of its own", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: a } = await call("POST", "/api/groups", { name: "Co-op", appids: [1] });
+    const { body: b } = await call("POST", "/api/groups", { name: "Inside", parent: a.id });
+    expect(await call("POST", "/api/groups", { name: " CO-OP ", appids: [2] })).toMatchObject({ status: 409, body: { error: "name_taken" } });
+    expect((await call("PATCH", `/api/groups/${b.id}`, { name: "co-op" })).status).toBe(409);
+    expect((await call("PATCH", `/api/groups/${a.id}`, { name: "CO-OP" })).body.name).toBe("CO-OP");
+    expect((await call("GET", "/api/groups")).body.map((g: any) => [g.name, g.appids])).toEqual([["CO-OP", [1]], ["Inside", []]]);
+    // Someone else can use the same name.
+    expect((await as((await signIn(OTHER_ID)).cookie)("POST", "/api/groups", { name: "Co-op" })).status).toBe(201);
+  });
+
+  it("gives a group an icon", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: group } = await call("POST", "/api/groups", { name: "Fights" });
+    const path = `/api/groups/${group.id}`;
+    expect(group.icon).toBeNull();
+    expect((await call("PATCH", path, { icon: "swords.red" })).body).toMatchObject({ name: "Fights", icon: "swords.red" });
+    for (const icon of ["", "<svg>", "a b", "x".repeat(41), 5]) expect((await call("PATCH", path, { icon })).status, String(icon)).toBe(400);
+    expect((await call("GET", "/api/groups")).body[0].icon).toBe("swords.red");
+    expect((await call("PATCH", path, { icon: null })).body.icon).toBeNull();
+  });
+
+  it("creates empty tags, and renames, merges and deletes tags", async () => {
+    const call = as((await signIn()).cookie);
+    expect((await call("POST", "/api/labels", { label: "Short", appids: [] })).body).toEqual({ Short: [] });
+    expect((await call("POST", "/api/labels", { label: "short", appids: [4] })).body).toEqual({ Short: [4] });
+    await call("DELETE", "/api/labels", { label: "Short", appids: [4] });
+    expect((await call("POST", "/api/labels", { label: "Long", appids: [1, 2] })).body).toEqual({ Long: [1, 2], Short: [] });
+    expect((await call("PATCH", "/api/labels", { label: "Long", name: "LONG" })).body).toEqual({ LONG: [1, 2], Short: [] });
+    await call("POST", "/api/labels", { label: "Short", appids: [2, 3] });
+    expect((await call("PATCH", "/api/labels", { label: "LONG", name: "short" })).body).toEqual({ Short: [1, 2, 3] });
+    expect((await call("PATCH", "/api/labels", { label: "Short", name: " " })).status).toBe(400);
+    expect((await as((await signIn(OTHER_ID)).cookie)("DELETE", "/api/labels", { label: "Short" })).body).toEqual({});
+    expect((await call("GET", "/api/labels")).body).toEqual({ Short: [1, 2, 3] });
+    expect((await call("DELETE", "/api/labels", { label: "SHORT" })).body).toEqual({});
+  });
+
+  it("keeps a game in one group at a time", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const { body: theirs } = await other("POST", "/api/groups", { name: "Theirs", appids: [1, 2] });
+    const { body: a } = await call("POST", "/api/groups", { name: "A", appids: [1, 2, 3] });
+    const { body: b } = await call("POST", "/api/groups", { name: "B", appids: [2] });
+    const contents = async () => Object.fromEntries((await call("GET", "/api/groups")).body.map((g: any) => [g.name, g.appids.sort()]));
+    expect(await contents()).toEqual({ A: [1, 3], B: [2] });
+    expect((await call("POST", `/api/groups/${b.id}/games`, { appids: [2, 3] })).body.appids.sort()).toEqual([2, 3]);
+    expect(await contents()).toEqual({ A: [1], B: [2, 3] });
+    await call("DELETE", `/api/groups/${a.id}/games`, { appids: [1, 2] });
+    expect(await contents()).toEqual({ A: [], B: [2, 3] });
+    expect((await other("GET", "/api/groups")).body).toMatchObject([{ id: theirs.id, appids: [1, 2] }]);
+  });
+
+  it("keeps the order that the person gives the groups", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const ids: string[] = [];
+    for (const name of ["A", "B", "C"]) ids.push((await call("POST", "/api/groups", { name })).body.id);
+    const theirs = (await other("POST", "/api/groups", { name: "Theirs" })).body.id;
+    const names = async () => (await call("GET", "/api/groups")).body.map((g: any) => g.name).join("");
+    expect(await names()).toBe("ABC");
+    expect((await call("PUT", "/api/groups/order", { ids: [ids[2], ids[0], ids[1]] })).status).toBe(204);
+    expect(await names()).toBe("CAB");
+    for (const bad of [undefined, "x", [ids[0]], [ids[0], ids[0], ids[1]], [ids[0], ids[1], theirs]]) {
+      expect((await call("PUT", "/api/groups/order", { ids: bad })).status).toBe(409);
+    }
+    await call("POST", "/api/groups", { name: "D" });
+    expect(await names()).toBe("CABD");
+  });
+
+  it("puts groups inside groups", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const make = async (name: string, parent: unknown = null, appids: number[] = []) => call("POST", "/api/groups", { name, parent, appids });
+    const theirs = (await other("POST", "/api/groups", { name: "Theirs" })).body.id;
+    const a = (await make("A", null, [1])).body.id;
+    const b = (await make("B", a, [2])).body;
+    expect(b.parent).toBe(a);
+    const c = (await make("C", b.id, [3])).body.id;
+    for (const bad of [theirs, "gone", 5]) expect((await make("Bad", bad)).status).toBe(400);
+    const drawn = async () => (await call("GET", "/api/groups")).body.map((g: any) => `${g.name}<${g.parent ?? ""}`).join(" ");
+    const place = (id: string, parent: unknown) => call("PUT", "/api/groups/order", { ids: [c, a, b.id], move: { id, parent } });
+    // Never inside itself, nor in someone else's group.
+    expect((await place(a, c)).status).toBe(409);
+    expect((await place(a, theirs)).status).toBe(409);
+    expect((await place(theirs, null)).status).toBe(400);
+    expect(await drawn()).toBe(`A< B<${a} C<${b.id}`);
+    expect((await place(c, a)).status).toBe(204);
+    expect(await drawn()).toBe(`C<${a} A< B<${a}`);
+    await place(c, b.id);
+
+    // What a deleted group held moves up one level.
+    expect((await call("DELETE", `/api/groups/${b.id}`)).status).toBe(204);
+    expect(await drawn()).toBe(`C<${a} A<`);
+    expect((await call("GET", "/api/groups")).body.find((g: any) => g.name === "A").appids.sort()).toEqual([1, 2]);
+    expect((await call("DELETE", `/api/groups/${a}`)).status).toBe(204);
+    expect(await drawn()).toBe("C<");
+
+    let last = c;
+    for (const name of ["2", "3", "4", "5"]) last = (await make(name, last)).body.id;
+    expect(await make("6", last)).toMatchObject({ status: 409, body: { error: "too_deep" } });
+  });
+
+  it("does not delete a group when its games find no room one level up", async () => {
+    const call = as((await signIn()).cookie);
+    const full = (await call("POST", "/api/groups", { name: "Full", appids: Array.from({ length: 500 }, (_, i) => i + 1) })).body.id;
+    const inner = (await call("POST", "/api/groups", { name: "Inner", appids: [501], parent: full })).body.id;
+    expect(await call("DELETE", `/api/groups/${inner}`)).toMatchObject({ status: 409, body: { error: "group_full" } });
+    expect((await call("GET", "/api/groups")).body).toHaveLength(2);
+  });
+
+  it("saves filters as dynamic lists", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const make = async (name: string, query: unknown = "sale=1&off=50") => call("POST", "/api/dynamic", { name, query });
+    const a = await make("Half price");
+    expect(a).toMatchObject({ status: 201, body: { name: "Half price", query: "sale=1&off=50" } });
+    const b = (await make("Short", "max=5")).body;
+    for (const bad of [undefined, 5, "", "x".repeat(4001)]) expect((await make("Bad", bad ?? null)).status).toBe(400);
+    expect((await make(" ")).status).toBe(400);
+
+    const path = `/api/dynamic/${a.body.id}`;
+    expect((await call("PATCH", path, { query: "sale=1" })).body).toEqual({ id: a.body.id, name: "Half price", query: "sale=1" });
+    expect((await call("PATCH", path, { name: "Sales" })).body).toEqual({ id: a.body.id, name: "Sales", query: "sale=1" });
+    expect((await call("PATCH", path, { query: "" })).status).toBe(400);
+    expect((await call("PUT", "/api/dynamic/order", { ids: [b.id, a.body.id] })).status).toBe(204);
+    expect((await call("PUT", "/api/dynamic/order", { ids: [b.id] })).status).toBe(409);
+    expect((await call("GET", "/api/dynamic")).body.map((g: any) => g.name)).toEqual(["Short", "Sales"]);
+
+    // They belong to one person.
+    expect((await other("GET", "/api/dynamic")).body).toEqual([]);
+    expect((await other("PATCH", path, { name: "Mine" })).status).toBe(404);
+    expect((await other("DELETE", path)).status).toBe(404);
+    expect((await call("DELETE", path)).status).toBe(204);
+    for (let i = 1; i < 50; i++) await make(`Group ${i}`);
+    expect(await make("One more")).toMatchObject({ status: 409, body: { error: "too_many_dynamic" } });
+  });
+
+  it("does not move games when the group has no room", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: full } = await call("POST", "/api/groups", { name: "Full", appids: Array.from({ length: 500 }, (_, i) => i + 1) });
+    await call("POST", "/api/groups", { name: "Other", appids: [501] });
+    expect((await call("POST", `/api/groups/${full.id}/games`, { appids: [501] })).status).toBe(409);
+    expect((await call("GET", "/api/groups")).body.find((g: any) => g.name === "Other").appids).toEqual([501]);
+  });
+
+  it("turns older groups that share games into folders", async () => {
+    const cookies = [(await signIn()).cookie, (await signIn(OTHER_ID)).cookie];
+    const call = as(cookies[0]!);
+    const ids: Record<string, string> = {};
+    for (const name of ["Old", "Middle", "New"]) ids[name] = (await call("POST", "/api/groups", { name })).body.id;
+    const theirs = (await as(cookies[1]!)("POST", "/api/groups", { name: "Theirs", appids: [1] })).body;
+    const put = (name: string, appid: number, at: number) =>
+      env.DB.prepare("INSERT INTO group_games (group_id, appid, added_at) VALUES (?1, ?2, ?3)").bind(ids[name]!, appid, at).run();
+    await put("Old", 1, 10);
+    await put("Middle", 1, 20);
+    await put("New", 1, 30);
+    await put("Old", 2, 50);
+    await put("New", 2, 40);
+    await put("Middle", 3, 10);
+    await migrate("0004_folders.sql");
+
+    const groups = (await call("GET", "/api/groups")).body;
+    expect(Object.fromEntries(groups.map((g: any) => [g.name, g.appids]))).toEqual({ Old: [2], Middle: [3], New: [1] });
+    expect((await as(cookies[1]!)("GET", "/api/groups")).body).toMatchObject([{ id: theirs.id, appids: [1] }]);
   });
 
   it("refuses unusable names and too many games", async () => {
@@ -318,6 +626,18 @@ describe("groups and tags", () => {
     expect((await request(`/api/shared/${shared.shareSlug}`)).status).toBe(404);
   });
 
+  it("shares the groups inside a shared one as part of it", async () => {
+    const call = as((await signIn()).cookie);
+    const outer = (await call("POST", "/api/groups", { name: "Outer", appids: [10] })).body.id;
+    const inner = (await call("POST", "/api/groups", { name: "Inner", appids: [20], parent: outer })).body.id;
+    const { shareSlug } = (await call("PATCH", `/api/groups/${outer}`, { shared: true })).body;
+    const own = (await call("PATCH", `/api/groups/${inner}`, { shared: true })).body.shareSlug;
+    stubFetch((url) => ({ response: { store_items: JSON.parse(url.searchParams.get("input_json")!).ids.map(({ appid }: any) => storeItem(appid, 500)) } }));
+    const games = async (slug: string) => ((await (await request(`/api/shared/${slug}`)).json()) as any).games.map((g: any) => g.appid).sort();
+    expect(await games(shareSlug)).toEqual([10, 20]);
+    expect(await games(own)).toEqual([20]);
+  });
+
   it("treats tags that differ only in capitals as one tag", async () => {
     const call = as((await signIn()).cookie);
     await call("POST", "/api/labels", { label: "Pixel art", appids: [1] });
@@ -332,12 +652,135 @@ describe("groups and tags", () => {
     const call = as(cookie);
     await call("POST", "/api/groups", { name: "Gone", appids: [1] });
     await call("POST", "/api/labels", { label: "Gone", appids: [1] });
+    await call("POST", "/api/dynamic", { name: "Gone", query: "sale=1" });
+    await env.DB.prepare("INSERT INTO purchases VALUES ('p', ?1, 'Gone', 'US', 1)").bind(STEAM_ID).run();
+    await env.DB.prepare("INSERT INTO purchase_games VALUES ('p', 1, 'Gone', 1, 2, '$0.01', 0, 1, 'bought', 'person', 1)").run();
     expect((await call("DELETE", "/api/account")).status).toBe(204);
-    for (const table of ["users", "groups", "group_games", "labels"]) {
+    for (const table of ["users", "groups", "group_games", "dynamic_groups", "purchases", "purchase_games", "labels"]) {
       const row = await env.DB.prepare(`SELECT COUNT(*) AS n FROM ${table}`).first<{ n: number }>();
       expect(row?.n, table).toBe(0);
     }
     expect((await call("GET", "/api/me")).status).toBe(401);
+  });
+});
+
+describe("purchases", () => {
+  const DAY = 86_400;
+  let wishlist: number[];
+  let owned: number[] | null;
+  let keys: (string | null)[];
+  const start = async () => {
+    wishlist = [1, 2, 3];
+    owned = null;
+    keys = [];
+    const { cookie } = await signIn();
+    stubFetch((url) => {
+      if (url.pathname.includes("GetWishlist")) return { response: { items: wishlist.map((appid) => ({ appid })) } };
+      if (url.pathname.includes("GetOwnedGames")) {
+        keys.push(url.searchParams.get("key"));
+        return { response: owned ? { game_count: owned.length, games: owned.map((appid) => ({ appid })) } : {} };
+      }
+      const { ids } = JSON.parse(url.searchParams.get("input_json")!);
+      return { response: { store_items: ids.map(({ appid }: { appid: number }) => ({ ...storeItem(appid, 400, 1000), type: appid === 3 ? 4 : 0 })) } };
+    });
+    return as(cookie);
+  };
+  const states = async (call: ReturnType<typeof as>) => {
+    await call("GET", "/api/wishlist");
+    return (await call("GET", "/api/purchases")).body.map((p: any) => `${p.name}: ${p.games.map((g: any) => `${g.appid} ${g.state}${g.by ? ` ${g.by}` : ""}`).join(", ")}`);
+  };
+  const age = (days: number) => env.DB.prepare("UPDATE purchases SET started_at = started_at - ?1").bind(days * DAY).run();
+
+  it("counts a game as bought once it has left the wishlist", async () => {
+    const call = await start();
+    const { body } = await call("POST", "/api/purchases", { name: "Co-op", appids: [1, 2, 9] });
+    expect((await call("GET", "/api/purchases")).body).toMatchObject([{ id: body.id, name: "Co-op", country: "US", games: [{ appid: 1, name: "Game 1", price: 400, regular: 1000, text: "$4.00", state: "waiting", by: null, wished: true }, { appid: 2 }, { appid: 9, wished: false }] }]);
+    wishlist = [2, 3];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 waiting, 9 waiting"]);
+    // A private wishlist looks empty and proves nothing.
+    wishlist = [];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 waiting, 9 waiting"]);
+    wishlist = [2, 3];
+    await age(4);
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist, 9 waiting"]);
+    await age(30);
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist, 9 missed"]);
+    expect(keys).toEqual([]);
+  });
+
+  it("waits as long as the person likes, and looks again for three days", async () => {
+    const call = await start();
+    const hours = (n: number) => age(n / 24);
+    expect((await call("GET", "/api/me")).body.purchaseWait).toBe(1);
+    await call("POST", "/api/purchases", { name: "Co-op", appids: [1, 2] });
+    expect(await states(call)).toEqual(["Co-op: 1 waiting, 2 waiting"]);
+    expect((await call("PUT", "/api/purchases/wait", { hours: 6 })).status).toBe(204);
+    expect((await call("PUT", "/api/purchases/wait", { hours: 2 })).status).toBe(400);
+    expect((await call("GET", "/api/me")).body.purchaseWait).toBe(6);
+    await hours(2);
+    expect(await states(call)).toEqual(["Co-op: 1 waiting, 2 waiting"]);
+    await hours(5);
+    expect(await states(call)).toEqual(["Co-op: 1 missed wishlist, 2 missed wishlist"]);
+    // The filled cart was paid later.
+    wishlist = [2, 3];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist"]);
+    await hours(72);
+    wishlist = [3];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist"]);
+  });
+
+  it("asks Steam which games are owned when a key is set", async () => {
+    const call = await start();
+    env.STEAM_API_KEY = "0123456789ABCDEF0123456789ABCDEF";
+    try {
+      owned = [7];
+      await call("POST", "/api/purchases", { name: "RPG", appids: [1, 2, 3, 7] });
+      // 1 was bought with a key from elsewhere and stays on the wishlist. 2 was only taken off it. 3 is an add-on.
+      owned = [7, 1];
+      wishlist = [1];
+      expect(await states(call)).toEqual(["RPG: 1 bought library, 2 waiting, 3 bought wishlist"]);
+      expect(keys).toEqual(Array(2).fill(env.STEAM_API_KEY));
+      // With private game details the wishlist decides.
+      owned = null;
+      expect(await states(call)).toEqual(["RPG: 1 bought library, 2 bought wishlist, 3 bought wishlist"]);
+    } finally {
+      env.STEAM_API_KEY = "off";
+    }
+  });
+
+  it("follows the cart and the person's own word", async () => {
+    const call = await start();
+    const id = (await call("POST", "/api/purchases", { name: "Co-op", appids: [1, 2] })).body.id;
+    expect((await call("PUT", `/api/purchases/${id}/added`, { appids: [2] })).status).toBe(204);
+    expect(await states(call)).toEqual(["Co-op: 2 waiting"]);
+    await call("PUT", `/api/purchases/${id}/added`, { appids: [1, 2] });
+    expect(await states(call)).toEqual(["Co-op: 1 waiting, 2 waiting"]);
+    await call("PATCH", `/api/purchases/${id}`, { appid: 1, bought: true });
+    wishlist = [1, 3];
+    await call("PATCH", `/api/purchases/${id}`, { appid: 2, bought: false });
+    expect(await states(call)).toEqual(["Co-op: 1 bought person, 2 missed person"]);
+
+    // Buying again moves only the games that are not decided yet.
+    wishlist = [1, 2, 3];
+    const next = (await call("POST", "/api/purchases", { name: "Next", appids: [2, 3] })).body.id;
+    await env.DB.prepare("UPDATE purchases SET started_at = started_at + 5 WHERE id = ?1").bind(next).run();
+    await call("POST", "/api/purchases", { name: "Again", appids: [2, 3] });
+    expect((await states(call)).sort()).toEqual(["Again: 2 waiting, 3 waiting", "Co-op: 1 bought person, 2 missed person"]);
+  });
+
+  it("belong to one person", async () => {
+    const call = await start();
+    const id = (await call("POST", "/api/purchases", { name: "Mine", appids: [1] })).body.id;
+    const cookie = (await signIn(OTHER_ID)).cookie;
+    const other = as(cookie);
+    expect((await other("GET", "/api/purchases")).body).toEqual([]);
+    expect((await other("PATCH", `/api/purchases/${id}`, { appid: 1, bought: true })).status).toBe(404);
+    expect((await other("DELETE", `/api/purchases/${id}`)).status).toBe(404);
+    await other("PUT", `/api/purchases/${id}/added`, { appids: [] });
+    expect((await call("GET", "/api/purchases")).body[0].games[0].state).toBe("waiting");
+    expect((await call("DELETE", `/api/purchases/${id}`)).status).toBe(204);
+    expect((await call("GET", "/api/purchases")).body).toEqual([]);
+    for (const bad of [{ name: "", appids: [1] }, { name: "A", appids: [] }, { name: "A" }]) expect((await call("POST", "/api/purchases", bad)).status).toBe(400);
   });
 });
 
@@ -530,6 +973,12 @@ describe("price history", () => {
     await recordPrices(env.DB, [game(1, 1000)], "US", 100);
     await recordPrices(env.DB, [game(1, 1000)], "US", 200);
     expect(await count()).toBe(1);
+    // The time of the check is written once an hour at most.
+    const checked = async () => (await env.DB.prepare("SELECT checked_at AS at FROM tracked_games").first<{ at: number }>())!.at;
+    expect(await checked()).toBe(100);
+    await recordPrices(env.DB, [game(1, 1000)], "US", 3800);
+    expect(await checked()).toBe(3800);
+    await env.DB.prepare("DELETE FROM tracked_games").run();
     await recordPrices(env.DB, [game(1, 500)], "US", 300);
     await recordPrices(env.DB, [game(1, 1000)], "US", 400);
     expect(await count()).toBe(3);
@@ -549,6 +998,26 @@ describe("price history", () => {
     expect(await lowestSince(env.DB, [1], "DE", 0)).toEqual({});
   });
 
+  it("finds the lows since the last sale, in the last year and ever", async () => {
+    const now = 1_800_000_000;
+    const ago = (days: number) => now - days * 86_400;
+    const points: [number, number][] = [[1000, 900], [100, 800], [1000, 700], [500, 300], [400, 290], [1000, 280], [300, 200], [1000, 190], [600, 100], [550, 95], [1000, 90]];
+    for (const [cents, days] of points) await recordPrices(env.DB, [game(1, cents)], "US", ago(days));
+    await recordPrices(env.DB, [game(2, 1000)], "US", ago(50));
+    const lows = async () => pastLows(env.DB, [1, 2], "US", now);
+    // Between sales, and for a sale that changed its price on the way.
+    expect(await lows()).toEqual({
+      1: { knownFrom: ago(900), sale: { low: 550, at: ago(95) }, year: { low: 300, at: ago(200) }, ever: { low: 100, at: ago(800) } },
+    });
+    // A sale that is running now is compared with the one before it.
+    await recordPrices(env.DB, [game(1, 700), game(2, 500)], "US", ago(1));
+    expect((await lows())[1]!.sale).toEqual({ low: 550, at: ago(95) });
+    await recordPrices(env.DB, [game(1, 450)], "US", now);
+    expect((await lows())[1]!.sale).toEqual({ low: 450, at: now });
+    // The first sale of a game has none before it.
+    expect((await lows())[2]).toEqual({ knownFrom: ago(50), sale: null, year: { low: 500, at: ago(1) }, ever: { low: 500, at: ago(1) } });
+  });
+
   it("refreshes games that have not been checked recently", async () => {
     const day = 86_400;
     await recordPrices(env.DB, [game(1, 1000), game(2, 1000)], "US", 100);
@@ -557,6 +1026,46 @@ describe("price history", () => {
     expect((await lowestSince(env.DB, [1], "US", 0))[1]?.low).toBe(300);
     await refreshTracked(env.DB, 200 + day); // Game 2 had no price, yet must not be asked for again.
     expect(mock).toHaveBeenCalledTimes(1);
+  });
+
+  it("shows the history of one game, and other shops only with a key", async () => {
+    const call = as((await signIn()).cookie);
+    await recordPrices(env.DB, [game(1, 1000)], "US", 100);
+    await recordPrices(env.DB, [game(1, 400)], "US", 200);
+    await recordPrices(env.DB, [game(1, 300)], "DE", 300);
+    stubFetch(() => expect.unreachable("no outside request without a key"));
+    expect((await call("GET", "/api/prices/1/history")).body).toEqual({ points: [{ at: 100, price: 1000, regular: 1000 }, { at: 200, price: 400, regular: 1000 }], shops: [] });
+    expect(await call("GET", "/api/prices/1/shops")).toEqual({ status: 200, body: null });
+    expect((await call("GET", "/api/prices/x/history")).status).toBe(400);
+
+    env.ITAD_API_KEY = "test-key";
+    try {
+      const usd = (amount: number) => ({ amount, currency: "USD" });
+      const steam = { id: 61, name: "Steam" };
+      const epic = { id: 16, name: "Epic Game Store" };
+      stubFetch((url, init) => {
+        if (url.pathname.startsWith("/lookup")) return { "app/1": "uuid-1" };
+        if (url.pathname === "/games/history/v2") {
+          expect(url.searchParams.get("shops")).toBe("61,16,35,37");
+          return [
+            { timestamp: "2026-03-01T00:00:00Z", shop: epic, deal: null },
+            { timestamp: "2026-02-01T00:00:00Z", shop: epic, deal: { price: usd(5.99), regular: usd(9.99), cut: 40 } },
+            { timestamp: "2026-01-01T00:00:00Z", shop: steam, deal: { price: usd(10), regular: usd(10), cut: 0 } },
+            { timestamp: "2026-01-01T00:00:00Z", shop: { id: 35, name: "GOG" }, deal: { price: { amount: 9, currency: "EUR" }, regular: { amount: 9, currency: "EUR" }, cut: 0 } },
+          ];
+        }
+        expect(url.pathname).toBe("/games/prices/v3");
+        expect(init?.body).toBe('["uuid-1"]');
+        return [{ id: "uuid-1", historyLow: { all: usd(2.5) }, deals: [{ shop: epic, price: usd(4.99), regular: usd(9.99), url: "https://example.com/a" }, { shop: steam, price: usd(1), regular: usd(1), url: "javascript:alert(1)" }] }];
+      });
+      const { shops } = (await call("GET", "/api/prices/1/history")).body;
+      expect(shops).toEqual([{ name: "Epic Game Store", points: [{ at: Date.parse("2026-02-01") / 1000, price: 599, regular: 999 }, { at: Date.parse("2026-03-01") / 1000, price: null, regular: null }] }]);
+      expect((await call("GET", "/api/prices/1/shops")).body).toEqual({ source: "IsThereAnyDeal", shops: null, low: { price: 250, currency: "USD", at: null }, offers: [{ shop: "Epic Game Store", price: 499, regular: 999, currency: "USD", url: "https://example.com/a" }] });
+      vi.stubGlobal("fetch", vi.fn(async () => new Response("", { status: 500 })));
+      expect((await call("GET", "/api/prices/1/history")).body).toMatchObject({ points: [{}, {}], shops: [] });
+    } finally {
+      env.ITAD_API_KEY = "off";
+    }
   });
 
   it("imports past prices from IsThereAnyDeal when a key is set", async () => {
@@ -570,17 +1079,17 @@ describe("price history", () => {
         if (url.pathname === "/lookup/id/shop/61/v1") return { "app/1": "uuid-1", "app/2": null };
         expect(url.pathname).toBe("/games/history/v2");
         expect(url.searchParams.get("id")).toBe("uuid-1");
-        const deal = { price: { amountInt: 250 }, regular: { amountInt: 1000 }, cut: 75 };
+        const deal = { price: { amount: 2.5, currency: "USD" }, regular: { amount: 10, currency: "USD" }, cut: 75 };
         return [{ timestamp: "2026-06-25T19:00:00+02:00", deal }, { timestamp: "2026-01-01T00:00:00Z", deal: null }];
       });
-      const since = { appids: [1, 2], since: 0 };
-      const before = await request("/api/prices/since", { method: "POST", json: since, headers });
-      expect(await before.json()).toMatchObject({ missing: [1, 2] });
+      const list = { appids: [1, 2] };
+      const before = await request("/api/prices/lows", { method: "POST", json: list, headers });
+      expect(await before.json()).toEqual({ prices: {}, missing: [1, 2] });
       await request("/api/prices/import", { method: "POST", json: { appids: [1, 2] }, headers });
-      const after = await request("/api/prices/since", { method: "POST", json: since, headers });
+      const after = await request("/api/prices/lows", { method: "POST", json: list, headers });
       expect(await after.json()).toMatchObject({
         missing: [],
-        prices: { 1: { low: 250, at: Date.parse("2026-06-25T17:00:00Z") / 1000 }, 2: { low: 1000 } },
+        prices: { 1: { ever: { low: 250, at: Date.parse("2026-06-25T17:00:00Z") / 1000 } } },
       });
       expect(mock).toHaveBeenCalledTimes(2);
     } finally {

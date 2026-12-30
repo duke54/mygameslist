@@ -1,113 +1,98 @@
-import { useCallback, useMemo, useState, type FormEvent } from "react";
-import { Bell, BellRing, Link2, Pencil, Send, Trash2 } from "lucide-react";
-import { LIMITS, type Group, type Reply } from "../../shared/types";
+import { useMemo, useState } from "react";
+import { Bell, FolderInput, FolderPlus, Link2, Pencil, Send, Shapes, Trash2 } from "lucide-react";
+import type { Group } from "../../shared/types";
+import { branch, hasRoom, inside, pathTo } from "../../shared/tree";
 import { AlertDialog } from "../components/AlertDialog";
-import { DisplaySwitch } from "../components/DisplaySwitch";
-import { GameList } from "../components/GameList";
-import { GroupRail } from "../components/GroupRail";
-import { GroupSummary } from "../components/GroupSummary";
+import { Dashboard } from "../components/Dashboard";
+import { Folder } from "../components/Folder";
+import { MoveGroupDialog, NewGroupDialog } from "../components/GroupDialogs";
+import { GroupIcon } from "../components/GroupIcon";
+import { IconDialog } from "../components/IconDialog";
 import { RecommendDialog } from "../components/RecommendDialog";
-import { AdSpace, CopyField, Dialog, Link } from "../components/ui";
-import { alertWords, joinWords } from "../lib/alerts";
-import { startOfDay } from "../lib/dates";
-import { useDisplay } from "../lib/display";
+import { RenameDialog } from "../components/RenameDialog";
+import { CopyField, Dialog, Link, plural, type Say } from "../components/ui";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
 interface Props {
   library: Library;
   group: Group;
-  since: string;
-  say: (message: string) => void;
+  say: Say;
 }
 
-export function GroupPage({ library, group, since, say }: Props) {
-  const { entries, tagNames, money, actions } = library;
-  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | null>(null);
-  const [display, setDisplay] = useDisplay();
+export function GroupPage({ library, group, say }: Props) {
+  const { entries, groups, branches, actions } = library;
+  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | "move" | "new" | "icon" | null>(null);
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
-  const remove = useCallback((appid: number) => void actions.removeFromGroup(group.id, [appid]), [actions, group.id]);
-  const removeLabel = useCallback((label: string, appid: number) => void actions.removeLabel(label, [appid]), [actions]);
-  const [recommending, setRecommending] = useState<number | null>(null);
-  const reply = useCallback((appid: number, answer: Reply | null) => void actions.reply(appid, answer), [actions]);
+  /** With the games of the groups inside, for everything that is done with the whole group. */
+  const all = branches.get(group.id) ?? games;
+  const inner = inside(groups, group.id);
+  const parent = groups.find((g) => g.id === group.parent);
+  const gone = parent ? 0 : games.filter((e) => !e.wishlist).length;
   const close = () => setDialog(null);
 
   return (
-    <main>
-      <GroupSummary name={group.name} games={games} money={money} say={say}>
-        {group.alert && (
-          <p className="mt-2 flex max-w-[60ch] items-start gap-2">
-            <BellRing size={18} className="mt-0.5 shrink-0 text-good" aria-hidden />
-            <span>An alert reports when {joinWords(alertWords(group.alert, money))}.</span>
-          </p>
+    <>
+      <Folder
+        library={library}
+        path={`/groups/${group.id}`}
+        current={group.id}
+        header={(_, state) => (
+          <Dashboard
+            library={library}
+            name={group.name}
+            icon={
+              <button className="btn btn-quiet btn-icon -mx-1.5 shrink-0" onClick={() => setDialog("icon")} aria-label="Change the icon" title="Change the icon">
+                <GroupIcon icon={group.icon} size={26} />
+              </button>
+            }
+            above={pathTo(groups, group.parent)}
+            group={group}
+            games={all}
+            state={state}
+            buy
+            say={say}
+            actions={[
+              { label: group.alert ? "Change alert" : "Set alert", Icon: Bell, run: () => setDialog("alert"), disabled: all.length === 0 && !group.alert, direct: true },
+              { label: group.shareSlug ? "Shared link" : "Share", Icon: Link2, run: () => setDialog("share"), direct: true },
+              { label: "Recommend", Icon: Send, run: () => setDialog("recommend"), disabled: all.length === 0, direct: true },
+              { label: "Rename", Icon: Pencil, run: () => setDialog("rename") },
+              { label: "Change icon", Icon: Shapes, run: () => setDialog("icon") },
+              { label: "Move into a group", Icon: FolderInput, run: () => setDialog("move") },
+              { label: "New group inside", Icon: FolderPlus, run: () => setDialog("new"), disabled: !hasRoom(groups, group.id) },
+              { label: "Delete", Icon: Trash2, run: () => setDialog("delete") },
+            ]}
+          />
         )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button className="btn border-link" onClick={() => setDialog("alert")} disabled={games.length === 0 && !group.alert}>
-            <Bell size={18} aria-hidden />
-            {group.alert ? "Change alert" : "Set alert"}
-          </button>
-          <button className="btn" onClick={() => setDialog("share")}>
-            <Link2 size={18} aria-hidden />
-            {group.shareSlug ? "Shared link" : "Share"}
-          </button>
-          <button className="btn" onClick={() => setDialog("recommend")} disabled={games.length === 0}>
-            <Send size={18} aria-hidden />
-            Recommend
-          </button>
-          <button className="btn" onClick={() => setDialog("rename")}>
-            <Pencil size={18} aria-hidden />
-            Rename
-          </button>
-          <button className="btn" onClick={() => setDialog("delete")}>
-            <Trash2 size={18} aria-hidden />
-            Delete
-          </button>
-        </div>
-      </GroupSummary>
-      <div className="py-6">
-        <AdSpace place="banner" />
-      </div>
-      <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[230px_minmax(0,1fr)] 3xl:grid-cols-[230px_minmax(0,1fr)_300px]">
-        <GroupRail library={library} current={group.id} />
-        {games.length > 0 ? (
-          <div className="min-w-0">
-            <div className="mb-3">
-              <DisplaySwitch display={display} onChange={setDisplay} />
-            </div>
-            <GameList entries={games} display={display} tagNames={tagNames} money={money} since={startOfDay(since)} onRemove={remove} onRemoveLabel={removeLabel} onRecommend={setRecommending} onReply={reply} reviews />
-          </div>
-        ) : (
-          <div className="panel p-8 text-center">
-            {library.loading ? (
-              <p className="text-soft">Loading games…</p>
-            ) : (
-              <>
-                <p className="text-lg font-semibold">This group has no games yet</p>
-                <p className="mt-2 text-soft">Select games on the wishlist page, then choose "Add to group".</p>
-                <Link to="/" className="btn btn-primary mt-5">
-                  Go to the wishlist
-                </Link>
-              </>
-            )}
-          </div>
-        )}
-        <AdSpace place="side" />
-      </div>
+        listed={games}
+        say={say}
+        empty={
+          <>
+            <p className="text-lg font-semibold">This group has no games yet</p>
+            <p className="mt-2 text-soft">Drag games from the wishlist onto this group, or select them there and choose "Move to…".</p>
+            <Link to="/" className="btn btn-primary mt-5">
+              Go to the wishlist
+            </Link>
+          </>
+        }
+      />
 
-      {dialog === "alert" && <AlertDialog library={library} group={group} games={games} say={say} onClose={close} />}
-      {dialog === "recommend" && <RecommendDialog library={library} appids={group.appids} say={say} onClose={close} />}
-      {recommending !== null && <RecommendDialog library={library} appids={[recommending]} say={say} onClose={() => setRecommending(null)} />}
-      {dialog === "rename" && <Rename group={group} library={library} onClose={close} />}
-      {dialog === "share" && <Share group={group} library={library} say={say} onClose={close} />}
+      {dialog === "alert" && <AlertDialog library={library} group={group} games={all} say={say} onClose={close} />}
+      {dialog === "recommend" && <RecommendDialog library={library} appids={[...new Set(all.map((e) => e.appid))]} say={say} onClose={close} />}
+      {dialog === "rename" && <RenameDialog name={group.name} taken={groups.filter((g) => g !== group).map((g) => g.name)} onSave={(name) => actions.updateGroup(group.id, { name })} onClose={close} />}
+      {dialog === "icon" && <IconDialog title={`Icon for "${group.name}"`} icon={group.icon} onSave={(icon) => actions.updateGroup(group.id, { icon })} onClose={close} />}
+      {dialog === "move" && <MoveGroupDialog library={library} group={group} say={say} onClose={close} />}
+      {dialog === "new" && <NewGroupDialog library={library} parent={group.id} say={say} onClose={close} />}
+      {dialog === "share" && <Share group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
-          <p className="text-soft">The group and its shared link will be removed. The games stay on the Steam wishlist.</p>
+          <p className="text-soft">The group and its shared link will be removed. Its games{inner.length > 0 && " and the groups inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? "to the wishlist and the top level" : "to the wishlist"}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
           <button
             className="btn mt-5 w-full border-deal"
             onClick={async () => {
               if (await actions.deleteGroup(group.id)) {
-                navigate("/");
-                say("Group deleted.");
+                navigate(parent ? `/groups/${parent.id}` : "/");
+                say(`Group "${group.name}" deleted.`);
               }
             }}
           >
@@ -116,32 +101,11 @@ export function GroupPage({ library, group, since, say }: Props) {
           </button>
         </Dialog>
       )}
-    </main>
+    </>
   );
 }
 
-function Rename({ group, library, onClose }: { group: Group; library: Library; onClose: () => void }) {
-  const [name, setName] = useState(group.name);
-  const save = async (e: FormEvent) => {
-    e.preventDefault();
-    if (name.trim() && (await library.actions.updateGroup(group.id, { name }))) onClose();
-  };
-  return (
-    <Dialog title="Rename the group" onClose={onClose}>
-      <form onSubmit={save}>
-        <label className="label" htmlFor="group-name">
-          Group name
-        </label>
-        <input id="group-name" autoFocus className="field" maxLength={LIMITS.nameLength} value={name} onChange={(e) => setName(e.target.value)} />
-        <button className="btn btn-primary mt-4 w-full" disabled={!name.trim()}>
-          Save
-        </button>
-      </form>
-    </Dialog>
-  );
-}
-
-function Share({ group, library, say, onClose }: { group: Group; library: Library; say: (message: string) => void; onClose: () => void }) {
+function Share({ group, inner, library, say, onClose }: { group: Group; /** How many groups lie inside it. */ inner: number; library: Library; say: (message: string) => void; onClose: () => void }) {
   const link = group.shareSlug ? `${location.origin}/shared/${group.shareSlug}` : "";
   const turn = (shared: boolean) => library.actions.updateGroup(group.id, { shared });
   return (
@@ -159,6 +123,7 @@ function Share({ group, library, say, onClose }: { group: Group; library: Librar
             A shared link shows the group's name, games and prices, with buttons that open each game on Steam. It does not
             show the owner's Steam ID.
           </p>
+          {inner > 0 && <p className="mt-2">The games of the {inner === 1 ? "group" : `${inner} groups`} inside are shown as well.</p>}
           <button className="btn btn-primary mt-5 w-full" onClick={() => turn(true)}>
             <Link2 size={18} aria-hidden />
             Create a link

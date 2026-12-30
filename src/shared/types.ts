@@ -27,21 +27,41 @@ export interface Game {
   released: number | null;
   /** Steam's own wording for an unreleased game, such as "To be announced". */
   releaseNote: string | null;
+  /** When an unreleased game is planned for. `at` is the end of the period in Unix seconds. */
+  expected: { at: number; by: "day" | "month" | "quarter" | "year" } | null;
   header: string | null;
   hero: string | null;
   /** Portrait artwork, as in the Steam library. */
   capsule: string | null;
+  /** Steam's tags, the most fitting first. */
   tags: number[];
+  kind: GameKind;
+  /** Steam's numbers for what a game offers, such as 38 for online co-op. See client/lib/facets.ts. */
+  traits: number[];
+  systems: System[];
+  /** Steam's test result for the Steam Deck. Null when there is none, or when the game does not work on it. */
+  deck: "verified" | "playable" | null;
+  /** Numbers of the languages that the game has text or speech in, see languages.ts. */
+  languages: number[];
   reviews: { percent: number; count: number; label: string } | null;
   price: Price | null;
 }
 
+export const GAME_KINDS = ["game", "software", "dlc", "demo", "soundtrack", "playtest", "video", "mod", "hardware"] as const;
+export type GameKind = (typeof GAME_KINDS)[number];
+export const SYSTEMS = ["windows", "mac", "linux"] as const;
+export type System = (typeof SYSTEMS)[number];
+
 export interface Group {
   id: string;
+  /** The group that this one lies in, or null at the top level. */
+  parent: string | null;
   name: string;
   shareSlug: string | null;
   appids: number[];
   alert: GroupAlert | null;
+  /** The name of an icon, see client/components/IconSet.tsx, with its colour after a dot. Null shows a folder. */
+  icon: string | null;
 }
 
 /** Any one of the conditions in use is enough for a report. At least one is always in use. */
@@ -94,6 +114,10 @@ export interface Me {
   country: string;
   /** True when an IsThereAnyDeal key is set, so past prices can be imported. */
   canImportPrices: boolean;
+  /** True when a Steam Web API key is set, so that Steam can be asked which games are owned. */
+  canSeeLibrary: boolean;
+  /** Hours after which a game that is still on the wishlist counts as not bought. */
+  purchaseWait: number;
   profile: MyProfile;
   /** Recommended games that have not been looked at yet. */
   newRecommendations: number;
@@ -158,6 +182,200 @@ export interface FoundGame {
   header: string | null;
 }
 
+export interface PurchaseGame {
+  appid: number;
+  name: string;
+  /** Prices when the purchase began, in the smallest currency unit. */
+  price: number;
+  regular: number;
+  /** The price as Steam writes it, such as "34,99€". */
+  text: string;
+  /** "waiting" until it is known whether the game was bought. "missed" means that it was not. */
+  state: "waiting" | "bought" | "missed";
+  /** What decided the state. */
+  by: "wishlist" | "library" | "person" | null;
+  /** When that was, in Unix seconds. */
+  decided: number | null;
+  /** True when the game was on the Steam wishlist, where its absence later is a sign of a purchase. */
+  wished: boolean;
+}
+
+/** A price that was in effect from a moment until the next one. */
+export interface PricePoint {
+  /** Unix seconds. */
+  at: number;
+  /** In the smallest currency unit, or null while the game was not sold there. */
+  price: number | null;
+  regular: number | null;
+}
+
+export interface PriceHistory {
+  /** Steam's prices, oldest first. */
+  points: PricePoint[];
+  /** Other shops with prices in the same currency. Empty without an IsThereAnyDeal key. */
+  shops: { name: string; points: PricePoint[] }[];
+}
+
+/** What one shop asks for a game today. */
+export interface ShopOffer {
+  shop: string;
+  price: number;
+  regular: number;
+  /** ISO code, such as "USD". */
+  currency: string;
+  url: string;
+}
+
+export interface ShopPrices {
+  source: "IsThereAnyDeal" | "CheapShark";
+  offers: ShopOffer[];
+  /** Every shop that was asked, including those without a price for the game. Null when that is not known. */
+  shops: string[] | null;
+  /** The lowest price that the source has seen in any shop. */
+  low: { price: number; currency: string; at: number | null } | null;
+}
+
+/** What the game window shows beyond the data of the lists. */
+export interface GameDetails {
+  summary: string;
+  /** In Steam's own formatting marks, see lib/richText.ts. */
+  description: string;
+  developers: string[];
+  publishers: string[];
+  franchises: string[];
+  images: GameImage[];
+  videos: GameVideo[];
+  /** True when the game is for adults only. Its marked images are then left to Steam. */
+  adultsOnly: boolean;
+  languages: { name: string; interface: boolean; audio: boolean; subtitles: boolean }[];
+  /** Such as "Windows". */
+  systems: string[];
+  /** Steam's test result for the Steam Deck. */
+  deck: "verified" | "playable" | "unsupported" | null;
+  /** Such as "Online co-op", in Steam's words. */
+  features: string[];
+  editions: Edition[];
+  rating: { agency: string | null; name: string; reasons: string[] } | null;
+  links: { name: string; url: string }[];
+  /** The game that an add-on belongs to. */
+  baseGame: number | null;
+  /** People playing at the moment. */
+  players: number | null;
+  /** Null when Steam's store does not answer. Its address for this has no official documentation. */
+  store: StoreDetails | null;
+}
+
+export interface GameImage {
+  small: string;
+  large: string;
+  /** Marked by the developer as not suitable for all ages. */
+  mature: boolean;
+}
+
+export interface GameVideo {
+  name: string;
+  poster: string | null;
+  /** The whole video, as an HLS stream. */
+  stream: string | null;
+  /** A few seconds without sound. */
+  preview: string | null;
+  mature: boolean;
+}
+
+export interface Edition {
+  name: string;
+  text: string;
+  /** The standard price, while it is higher. */
+  regularText: string | null;
+  discount: number;
+}
+
+export interface StoreDetails {
+  /** Add-ons, as game IDs. */
+  dlc: number[];
+  /** Plain text, one line for each part. */
+  requirements: { system: string; minimum: string; recommended: string }[];
+  /** Reviews in the press, as chosen by the developer. Plain text. */
+  press: string;
+  metacritic: { score: number; url: string } | null;
+  /** The developer's own words about mature content. */
+  mature: string;
+  legal: string;
+  website: string | null;
+}
+
+export interface NewsItem {
+  id: string;
+  title: string;
+  /** Unix seconds. */
+  at: number;
+  url: string;
+  /** In Steam's own formatting marks. */
+  text: string;
+  update: boolean;
+}
+
+export interface NewsPage {
+  items: NewsItem[];
+  /** The moment to continue from, or null when there is nothing older. */
+  next: number | null;
+}
+
+export interface Achievement {
+  name: string;
+  /** Empty for a hidden one without a public description. */
+  text: string;
+  icon: string | null;
+  /** The share of players who have it. */
+  percent: number;
+  hidden: boolean;
+}
+
+/** Hours after which a game that is still on the wishlist counts as not bought. */
+export const PURCHASE_WAITS = [1, 6, 12, 24, 72] as const;
+/** A game that leaves the wishlist within this time was bought after all, in seconds. */
+export const PURCHASE_SECOND_LOOK = 3 * 86_400;
+
+/** Games that the buying guide led through together. */
+export interface Purchase {
+  id: string;
+  /** The name of the group at that time. */
+  name: string;
+  /** The prices are in the currency of this country. */
+  country: string;
+  /** Unix seconds. */
+  at: number;
+  games: PurchaseGame[];
+}
+
+/** The stretches of time that a lowest price can be looked up for. */
+export const PERIODS = ["sale", "year", "ever"] as const;
+export type Period = (typeof PERIODS)[number];
+
+export interface LowPrice {
+  low: number;
+  /** Unix seconds when the low began, or the start of the period if it was already in effect. */
+  at: number;
+}
+
+/** Lowest prices of a game for which more than one price is known. */
+export interface PastLows {
+  /** Unix seconds of the earliest known price for the game. */
+  knownFrom: number;
+  /** Since the start of the last sale that has ended. Null when no such sale is known. */
+  sale: LowPrice | null;
+  year: LowPrice;
+  ever: LowPrice;
+}
+
+/** Filters and sorting saved under a name. Its games are those that meet the criteria at the moment. */
+export interface DynamicGroup {
+  id: string;
+  name: string;
+  /** The criteria, written as in the address of a list. */
+  query: string;
+}
+
 export interface PriceSince {
   low: number;
   /** Unix seconds when the low began, or the chosen date if it was already in effect. */
@@ -169,6 +387,8 @@ export interface PriceSince {
 export interface Review {
   id: string;
   positive: boolean;
+  /** One of REVIEW_LANGUAGES, or a language that this site does not list. */
+  language: string;
   /** As written on Steam, with Steam's formatting marks such as [b]. */
   text: string;
   /** Unix seconds. */
@@ -185,13 +405,79 @@ export interface ReviewPage {
   reviews: Review[];
   /** Asks for the next page. Null when there are no more reviews. */
   next: string | null;
+  /** How many reviews match the filters. */
+  total: number;
+  /** Steam's word for the matching reviews, such as "Very Positive". Null for few or one-sided reviews. */
+  label: string | null;
 }
 
 /** The numbers are Steam's own. */
 export const REVIEW_ORDERS = { helpful: 0, newest: 1, funny: 3 } as const;
 export const REVIEW_KINDS = { all: 0, positive: 1, negative: 2 } as const;
+/** Where the reviewer got the game. */
+export const REVIEW_SOURCES = { all: 1, steam: 0, other: 2 } as const;
+/** In days. */
+export const REVIEW_PERIODS = { ever: null, quarter: 91, year: 365 } as const;
+/** Steam's names of the languages, and what they are called here. */
+export const REVIEW_LANGUAGES = {
+  english: "English",
+  bulgarian: "Bulgarian",
+  czech: "Czech",
+  danish: "Danish",
+  dutch: "Dutch",
+  finnish: "Finnish",
+  french: "French",
+  german: "German",
+  greek: "Greek",
+  hungarian: "Hungarian",
+  indonesian: "Indonesian",
+  italian: "Italian",
+  japanese: "Japanese",
+  koreana: "Korean",
+  malay: "Malay",
+  norwegian: "Norwegian",
+  polish: "Polish",
+  brazilian: "Portuguese (Brazil)",
+  portuguese: "Portuguese (Portugal)",
+  romanian: "Romanian",
+  russian: "Russian",
+  schinese: "Chinese (simplified)",
+  tchinese: "Chinese (traditional)",
+  latam: "Spanish (Latin America)",
+  spanish: "Spanish (Spain)",
+  swedish: "Swedish",
+  thai: "Thai",
+  turkish: "Turkish",
+  ukrainian: "Ukrainian",
+  vietnamese: "Vietnamese",
+} as const;
 export type ReviewOrder = keyof typeof REVIEW_ORDERS;
 export type ReviewKind = keyof typeof REVIEW_KINDS;
+export type ReviewSource = keyof typeof REVIEW_SOURCES;
+export type ReviewPeriod = keyof typeof REVIEW_PERIODS;
+export type ReviewLanguage = keyof typeof REVIEW_LANGUAGES;
+
+export interface ReviewFilter {
+  kind: ReviewKind;
+  source: ReviewSource;
+  /** Empty for all languages. */
+  languages: ReviewLanguage[];
+  period: ReviewPeriod;
+  /** Hours played when the review was written. Null for no limit. */
+  minHours: number | null;
+  maxHours: number | null;
+  /** Only reviewers who mostly played on a Steam Deck. */
+  deck: boolean;
+  /** Steam's helpfulness system, which moves jokes and one-word reviews to the end. Used by the "helpful" order only. */
+  quality: boolean;
+}
+
+/** How many reviews each choice would show, with the other filters as they are. */
+export interface ReviewCounts {
+  kind: Record<ReviewKind, number>;
+  source: Record<ReviewSource, number>;
+  languages: { english: number; all: number };
+}
 
 /** Label to the games that carry it. */
 export type Labels = Record<string, number[]>;
@@ -200,8 +486,16 @@ export const LIMITS = {
   gamesPerRequest: 100,
   pricesPerRequest: 500,
   reviewsPerPage: 10,
+  reviewHours: 10_000,
   importsPerRequest: 20,
   groups: 200,
+  /** How deep groups can lie inside each other. */
+  groupLevels: 5,
+  /** Games in a group with everything inside it, for alerts and shared links. */
+  gamesPerBranch: 1000,
+  dynamicGroups: 50,
+  purchases: 500,
+  queryLength: 4000,
   gamesPerGroup: 500,
   nameLength: 60,
   labelLength: 30,

@@ -1,31 +1,51 @@
-import { useState } from "react";
+import type { ReactNode } from "react";
 import type { Me } from "../../shared/types";
 import { INVITE } from "../lib/router";
-import { Link, Notice } from "../components/ui";
+import { Footer } from "../components/Header";
+import { Link, Notice, type Say } from "../components/ui";
+import { GameWindow } from "../components/GameWindow";
+import { Workspace } from "../components/Workspace";
 import { PRIVACY_SETTINGS_URL } from "../lib/links";
-import { useLibrary } from "../lib/useLibrary";
+import { useLibrary, type Library as Loaded } from "../lib/useLibrary";
 import { AlertsPage } from "./AlertsPage";
 import { BudgetPage } from "./BudgetPage";
+import { DynamicPage } from "./DynamicPage";
 import { FriendPage } from "./FriendPage";
 import { FriendsPage } from "./FriendsPage";
 import { GroupPage } from "./GroupPage";
 import { InvitePage } from "./InvitePage";
 import { ProfilePage } from "./ProfilePage";
-import { WishlistPage } from "./WishlistPage";
+import { SavingsPage } from "./SavingsPage";
+import { RecommendedPage, WishlistPage } from "./WishlistPage";
 
-const SINCE_KEY = "since-date";
+interface Props {
+  me: Me;
+  path: string;
+  say: Say;
+  onMe: (part: Partial<Me>) => void;
+}
 
 /** Holds the loaded wishlist and groups, so moving between pages does not load them again. */
-export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (message: string) => void; onMe: (part: Partial<Me>) => void }) {
-  const [since, setSince] = useState(() => localStorage.getItem(SINCE_KEY) ?? "");
-  const library = useLibrary(me, since, say);
-  const changeSince = (value: string) => {
-    localStorage.setItem(SINCE_KEY, value);
-    setSince(value);
-  };
+export function Library(props: Props) {
+  const library = useLibrary(props.me, props.say);
+  return (
+    <>
+      <Pages {...props} library={library} />
+      {library.status === "ready" && <GameWindow library={library} say={props.say} />}
+    </>
+  );
+}
+
+function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
+  const whole = (page: ReactNode) => (
+    <>
+      {page}
+      <Footer />
+    </>
+  );
 
   if (library.status === "loading") {
-    return (
+    return whole(
       <main className="page py-10" aria-busy="true">
         <p role="status" className="text-soft">
           Loading the wishlist from Steam…
@@ -35,11 +55,11 @@ export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (m
             <div key={i} className="panel h-[118px] animate-pulse" />
           ))}
         </div>
-      </main>
+      </main>,
     );
   }
   if (library.status === "failed") {
-    return (
+    return whole(
       <main>
         <Notice
           title="The wishlist could not be loaded"
@@ -51,27 +71,38 @@ export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (m
         >
           {library.error}
         </Notice>
-      </main>
+      </main>,
     );
   }
 
+  /** Lists of games share one frame, which stays in place while the list inside it changes. */
+  const framed = (current: string | null, page: ReactNode) => (
+    <Workspace library={library} current={current} say={say}>
+      {page}
+    </Workspace>
+  );
   const groupId = /^\/groups\/([\w-]+)$/.exec(path)?.[1];
   const group = library.groups.find((g) => g.id === groupId);
-  if (group) return <GroupPage key={group.id} library={library} group={group} since={since} say={say} />;
+  if (group) return framed(group.id, <GroupPage key={group.id} library={library} group={group} say={say} />);
+  const dynamicId = /^\/dynamic\/([\w-]+)$/.exec(path)?.[1];
+  const dynamic = library.dynamicGroups.find((g) => g.id === dynamicId);
+  if (dynamic) return framed(`dynamic:${dynamic.id}`, <DynamicPage key={dynamic.id} library={library} group={dynamic} say={say} />);
+  if (path === "/dynamic") return framed("dynamic", <DynamicPage key="new" library={library} group={null} say={say} />);
   const invite = INVITE.exec(path)?.[1];
-  if (invite) return <InvitePage key={invite} library={library} code={invite} say={say} />;
-  if (path === "/profile") return <ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />;
-  if (path === "/budget") return <BudgetPage library={library} say={say} />;
-  if (path === "/alerts") return <AlertsPage library={library} say={say} onSeen={() => onMe({ newNotices: 0 })} />;
-  if (path === "/friends") return <FriendsPage library={library} me={me} say={say} />;
+  if (invite) return whole(<InvitePage key={invite} library={library} code={invite} say={say} />);
+  if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);
+  if (path === "/budget") return framed("budget", <BudgetPage library={library} say={say} />);
+  if (path === "/savings") return framed("savings", <SavingsPage library={library} say={say} />);
+  if (path === "/alerts") return whole(<AlertsPage library={library} say={say} onSeen={() => onMe({ newNotices: 0 })} />);
+  if (path === "/friends") return whole(<FriendsPage library={library} me={me} say={say} />);
   const friendId = /^\/friends\/(\w+)$/.exec(path)?.[1];
   const friend = library.friends.find((f) => f.id === friendId);
-  if (friend) return <FriendPage key={friend.id} library={library} friend={friend} say={say} />;
+  if (friend) return whole(<FriendPage key={friend.id} library={library} friend={friend} say={say} />);
   if (path === "/recommended") {
-    return <WishlistPage key={path} recommended library={library} since={since} onSince={changeSince} say={say} onSeen={() => onMe({ newRecommendations: 0 })} />;
+    return framed("recommended", <RecommendedPage key={path} library={library} say={say} onSeen={() => onMe({ newRecommendations: 0 })} />);
   }
   if (path !== "/") {
-    return (
+    return whole(
       <main>
         <Notice
           title="This page does not exist"
@@ -83,11 +114,11 @@ export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (m
         >
           The group may have been deleted, the friend may have been removed, or the address may be incomplete.
         </Notice>
-      </main>
+      </main>,
     );
   }
-  if (library.wishlist.length === 0) {
-    return (
+  if (library.wishlist.length === 0 && library.groups.length === 0) {
+    return whole(
       <main>
         <Notice
           title="No wishlist games were found"
@@ -107,8 +138,8 @@ export function Library({ me, path, say, onMe }: { me: Me; path: string; say: (m
             "Game details" to "Public" in the Steam privacy settings.
           </p>
         </Notice>
-      </main>
+      </main>,
     );
   }
-  return <WishlistPage key={path} library={library} since={since} onSince={changeSince} say={say} />;
+  return framed(null, <WishlistPage key={path} library={library} say={say} />);
 }

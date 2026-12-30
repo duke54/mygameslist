@@ -16,7 +16,7 @@ const HOUR = 3600;
 
 function game(appid: number, cents: number | null, off = 0, ends: number | null = null): Game {
   return {
-    appid, name: `Game ${appid}`, isDlc: false, isFree: false, comingSoon: false, released: null, releaseNote: null,
+    appid, name: `Game ${appid}`, isDlc: false, kind: "game", traits: [], systems: [], deck: null, languages: [], isFree: false, comingSoon: false, released: null, releaseNote: null, expected: null,
     header: null, hero: null, capsule: null, tags: [], reviews: null,
     price: cents === null ? null : { final: cents, regular: Math.round(cents / (1 - off / 100)), discount: off, text: `$${(cents / 100).toFixed(2)}`, regularText: "", discountEnds: ends },
   };
@@ -134,7 +134,7 @@ describe("alerts on groups", () => {
     workers: [{ config: { name: "test", compatibilityDate: "2026-12-01", env: { DB: { type: "d1", id: "alerts" } }, manifest: { mainModule: "index.mjs", modules: { "index.mjs": { type: "esm", contents: "export default {}" } } } } }],
   });
   beforeAll(async () => {
-    env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", PUSH_KEYS: newPushKeys() };
+    env = { DB: await server.getD1Database("DB"), SESSION_SECRET: "test-secret", ITAD_API_KEY: "off", STEAM_API_KEY: "off", PUSH_KEYS: newPushKeys() };
     const sql = readdirSync("migrations").sort().map((f) => readFileSync(`migrations/${f}`, "utf8")).join("\n").replace(/--.*$/gm, "");
     for (const statement of sql.split(";")) if (statement.trim()) await env.DB.prepare(statement).run();
     cookies = { [ME]: await signedCookie(ME, "test-secret"), [OTHER]: await signedCookie(OTHER, "test-secret") };
@@ -235,6 +235,26 @@ describe("alerts on groups", () => {
     await later();
     expect((await info()).notices).toHaveLength(2);
     expect((await info(OTHER)).notices).toEqual([]);
+  });
+
+  it("covers the groups inside the watched one", async () => {
+    const outer = await newGroup([1]);
+    await setAlert(outer, { maxTotal: 4000 });
+    const inner = (await (await send("POST", "/api/groups", { name: "Inner", appids: [2], parent: outer.id })).json()) as Group;
+    const last = (await (await send("POST", "/api/groups", { name: "Last", appids: [3], parent: inner.id })).json()) as Group;
+    await later();
+    expect((await info()).notices).toEqual([]);
+    shop[3] = [100, 1000];
+    shop[2] = [1500, 3000];
+    await later();
+    expect((await info()).notices).toMatchObject([{ groupId: outer.id, title: "Co-op: 3 games for $36.00" }]);
+
+    // The total falls because a group was taken out, which is no news.
+    shop = { 1: [2000], 2: [3000], 3: [1000] };
+    await later(30);
+    await send("PUT", "/api/groups/order", { ids: [outer.id, inner.id, last.id], move: { id: inner.id, parent: null } });
+    await later(30);
+    expect((await info()).notices).toHaveLength(1);
   });
 
   it("does not report what was already true when the alert or the group was changed", async () => {

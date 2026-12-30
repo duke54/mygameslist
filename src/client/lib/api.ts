@@ -1,23 +1,31 @@
 import {
   LIMITS,
+  type Achievement,
   type AlertConditions,
   type AlertInfo,
+  type DynamicGroup,
   type FoundGame,
   type Friend,
   type Game,
+  type GameDetails,
   type Group,
   type Labels,
   type Me,
   type MyProfile,
-  type PriceSince,
+  type NewsPage,
+  type PastLows,
+  type PriceHistory,
   type Profile,
+  type Purchase,
   type QuietHours,
   type Received,
   type Reply,
-  type ReviewKind,
+  type ReviewCounts,
+  type ReviewFilter,
   type ReviewOrder,
   type ReviewPage,
   type Sent,
+  type ShopPrices,
   type WishlistItem,
 } from "../../shared/types";
 
@@ -52,14 +60,26 @@ function batches<T>(list: T[], size: number): T[][] {
 export type Inviter = Pick<Profile, "name" | "picture" | "image" | "color">;
 export type ProfileChange = Pick<Profile, "name" | "about" | "picture" | "color" | "favorites">;
 
+function reviewParams({ kind, source, period, languages, minHours, maxHours, deck, quality }: ReviewFilter, more: Record<string, string> = {}) {
+  const params = new URLSearchParams({ ...more, kind, source, period, languages: languages.join(",") || "all" });
+  if (minHours !== null) params.set("min", String(minHours));
+  if (maxHours !== null) params.set("max", String(maxHours));
+  if (deck) params.set("deck", "1");
+  if (!quality) params.set("quality", "0");
+  return params;
+}
+
 export const api = {
   me: () => send<Me>("GET", "/api/me"),
   signOut: () => send<void>("POST", "/auth/sign-out"),
   deleteAccount: () => send<void>("DELETE", "/api/account"),
   wishlist: () => send<WishlistItem[]>("GET", "/api/wishlist"),
   tags: () => send<Record<number, string>>("GET", "/api/tags"),
-  reviews: (appid: number, order: ReviewOrder, kind: ReviewKind, cursor: string) =>
-    send<ReviewPage>("GET", `/api/reviews/${appid}?${new URLSearchParams({ order, kind, cursor })}`),
+  reviews: (appid: number, order: ReviewOrder, filter: ReviewFilter, cursor: string) => send<ReviewPage>("GET", `/api/reviews/${appid}?${reviewParams(filter, { order, cursor })}`),
+  reviewCounts: (appid: number, filter: ReviewFilter) => send<ReviewCounts>("GET", `/api/reviews/${appid}/counts?${reviewParams(filter)}`),
+  details: (appid: number) => send<GameDetails>("GET", `/api/games/${appid}/details`),
+  news: (appid: number, before: number | null) => send<NewsPage>("GET", `/api/games/${appid}/news${before === null ? "" : `?before=${before}`}`),
+  achievements: (appid: number) => send<Achievement[]>("GET", `/api/games/${appid}/achievements`),
   shared: (slug: string) =>
     send<{ name: string; country: string; games: Game[] }>("GET", `/api/shared/${encodeURIComponent(slug)}`),
 
@@ -74,20 +94,19 @@ export const api = {
     await Promise.all([work(), work(), work()]);
   },
 
-  async pricesSince(appids: number[], since: number) {
+  async pastLows(appids: number[]) {
     const parts = await Promise.all(
       batches(appids, LIMITS.pricesPerRequest).map((ids) =>
-        send<{ prices: Record<number, PriceSince>; missing: number[] }>("POST", "/api/prices/since", {
-          appids: ids,
-          since,
-        }),
+        send<{ prices: Record<number, PastLows>; missing: number[] }>("POST", "/api/prices/lows", { appids: ids }),
       ),
     );
     return {
-      prices: Object.assign({}, ...parts.map((p) => p.prices)) as Record<number, PriceSince>,
+      prices: Object.assign({}, ...parts.map((p) => p.prices)) as Record<number, PastLows>,
       missing: parts.flatMap((p) => p.missing),
     };
   },
+  priceHistory: (appid: number) => send<PriceHistory>("GET", `/api/prices/${appid}/history`),
+  shopPrices: (appid: number) => send<ShopPrices | null>("GET", `/api/prices/${appid}/shops`),
   async importPrices(appids: number[]) {
     for (const ids of batches(appids, LIMITS.importsPerRequest)) {
       await send<void>("POST", "/api/prices/import", { appids: ids });
@@ -95,13 +114,21 @@ export const api = {
   },
 
   groups: () => send<Group[]>("GET", "/api/groups"),
-  createGroup: (name: string, appids: number[]) => send<Group>("POST", "/api/groups", { name, appids }),
-  updateGroup: (id: string, change: { name?: string; shared?: boolean }) =>
+  createGroup: (name: string, appids: number[], parent: string | null = null) => send<Group>("POST", "/api/groups", { name, appids, parent }),
+  updateGroup: (id: string, change: { name?: string; shared?: boolean; icon?: string | null }) =>
     send<Group>("PATCH", `/api/groups/${id}`, change),
   deleteGroup: (id: string) => send<void>("DELETE", `/api/groups/${id}`),
+  /** `move` puts one of the groups inside another one, or at the top level. */
+  orderGroups: (ids: string[], move?: { id: string; parent: string | null }) => send<void>("PUT", "/api/groups/order", { ids, move }),
   addToGroup: (id: string, appids: number[]) => send<Group>("POST", `/api/groups/${id}/games`, { appids }),
   removeFromGroup: (id: string, appids: number[]) =>
     send<Group>("DELETE", `/api/groups/${id}/games`, { appids }),
+
+  dynamicGroups: () => send<DynamicGroup[]>("GET", "/api/dynamic"),
+  createDynamic: (name: string, query: string) => send<DynamicGroup>("POST", "/api/dynamic", { name, query }),
+  updateDynamic: (id: string, change: { name?: string; query?: string }) => send<DynamicGroup>("PATCH", `/api/dynamic/${id}`, change),
+  deleteDynamic: (id: string) => send<void>("DELETE", `/api/dynamic/${id}`),
+  orderDynamic: (ids: string[]) => send<void>("PUT", "/api/dynamic/order", { ids }),
 
   setAlert: (id: string, alert: AlertConditions) => send<Group>("PUT", `/api/groups/${id}/alert`, alert),
   removeAlert: (id: string) => send<Group>("DELETE", `/api/groups/${id}/alert`),
@@ -112,8 +139,18 @@ export const api = {
   removeDevice: (endpoint: string) => send<void>("DELETE", "/api/devices", { endpoint }),
   testDevices: () => send<{ sent: number }>("POST", "/api/devices/test"),
 
+  purchases: () => send<Purchase[]>("GET", "/api/purchases"),
+  startPurchase: (name: string, appids: number[]) => send<{ id: string | null }>("POST", "/api/purchases", { name, appids }),
+  setAdded: (id: string, appids: number[]) => send<void>("PUT", `/api/purchases/${id}/added`, { appids }),
+  decidePurchase: (id: string, appid: number, bought: boolean) => send<void>("PATCH", `/api/purchases/${id}`, { appid, bought }),
+  setPurchaseWait: (hours: number) => send<void>("PUT", "/api/purchases/wait", { hours }),
+  deletePurchase: (id: string) => send<void>("DELETE", `/api/purchases/${id}`),
+
   labels: () => send<Labels>("GET", "/api/labels"),
   addLabel: (label: string, appids: number[]) => send<Labels>("POST", "/api/labels", { label, appids }),
+  /** Takes the tag away from every game. */
+  deleteLabel: (label: string) => send<Labels>("DELETE", "/api/labels", { label }),
+  renameLabel: (label: string, name: string) => send<Labels>("PATCH", "/api/labels", { label, name }),
   removeLabel: (label: string, appids: number[]) => send<Labels>("DELETE", "/api/labels", { label, appids }),
 
   saveProfile: (change: ProfileChange) => send<MyProfile>("PUT", "/api/profile", change),
@@ -139,8 +176,15 @@ export function explain(error: unknown): string {
   return (
     {
       steam_unavailable: "Steam is not answering at the moment. Please try again shortly.",
+      not_found: "Steam has no page for this game in the chosen country.",
       signed_out: "The session has ended. Please sign in again.",
+      groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
+      name_taken: "Another group has this name already. Every group needs a name of its own.",
+      too_deep: `Groups can lie inside each other up to ${LIMITS.groupLevels} levels deep, and not inside themselves.`,
+      too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic lists has been reached.`,
+      shops_busy: "The price service has been asked too often. Please try again in a few minutes.",
+      shops_unavailable: "The price service is not answering at the moment. Please try again shortly.",
       group_full: `A group can hold up to ${LIMITS.gamesPerGroup} games.`,
       own_invite: "This is the invitation link of the account that is signed in. It works for other people.",
       too_many_friends: `One of the two accounts already has ${LIMITS.friends} friends, which is the limit.`,

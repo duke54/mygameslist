@@ -3,7 +3,10 @@ import { Bell, LogOut, Pencil, Trash2, Users } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
+import { COLLECTION } from "../lib/useLibrary";
+import { VISIT } from "../lib/visits";
 import { Picture } from "./Person";
+import { REPORT_URL, isTestSite } from "../site";
 import { Dialog, Link, plural } from "./ui";
 
 /** A number beside an icon. On phones it sits on the corner of the icon, where it takes no width. */
@@ -14,6 +17,7 @@ export function Logo() {
     <Link to="/" className="flex min-h-11 items-center gap-2.5 whitespace-nowrap font-display text-lg max-[359px]:gap-1.5 max-[359px]:text-sm text-ink">
       <img src="/favicon.svg" alt="" width={30} height={30} />
       My Games List
+      {isTestSite(import.meta.env.MODE) && <span className="rounded-control border border-dynamic px-1.5 py-0.5 font-body text-xs font-semibold text-dynamic max-[359px]:hidden">Test</span>}
     </Link>
   );
 }
@@ -84,8 +88,8 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         </button>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
-            <p>The profile, friends, recommendations, groups, alerts, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
-            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount))}>
+            <p>The profile, friends, recommendations, groups, alerts, purchase history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
+            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => [COLLECTION, VISIT].forEach((key) => localStorage.removeItem(key))))}>
               Permanently delete stored data
             </button>
           </div>
@@ -108,9 +112,16 @@ export function Footer() {
           Game data and artwork come from Steam. This site is not affiliated with or endorsed by Valve. Steam is a
           trademark of Valve Corporation.
         </p>
-        <Link to="/privacy" className="underline hover:text-ink">
-          Privacy
-        </Link>
+        <p className="flex gap-x-5">
+          {REPORT_URL && (
+            <a href={REPORT_URL} target="_blank" rel="noopener" className="underline hover:text-ink">
+              Report a problem
+            </a>
+          )}
+          <Link to="/privacy" className="underline hover:text-ink">
+            Privacy
+          </Link>
+        </p>
       </div>
     </footer>
   );

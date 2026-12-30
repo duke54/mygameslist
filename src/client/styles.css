@@ -78,6 +78,19 @@
   .chip {
     @apply inline-flex items-center gap-1 rounded-full border border-line bg-raised px-2.5 py-0.5 text-sm text-soft;
   }
+  /* One end of a slider with two. Only its handle can be touched, so both ends can lie on the same track. */
+  .range-end {
+    @apply pointer-events-none absolute inset-0 m-0 h-full w-full appearance-none bg-transparent;
+  }
+  .range-end::-webkit-slider-thumb {
+    @apply pointer-events-auto size-5 cursor-grab appearance-none rounded-full border-2 border-page bg-ink;
+  }
+  .range-end::-moz-range-thumb {
+    @apply pointer-events-auto size-4 cursor-grab rounded-full border-2 border-page bg-ink;
+  }
+  .range-end::-moz-range-track {
+    background: none;
+  }
   .panel {
     @apply rounded-card border border-line bg-panel;
   }
@@ -85,11 +98,78 @@
     @apply rounded-control bg-deal px-1.5 font-bold text-on-deal;
   }
   .page {
-    @apply mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1760px] px-4 sm:px-6 lg:px-8;
   }
   /* Games outside the screen are not drawn, which keeps lists of thousands quick. --item is a typical height. */
   .item {
     content-visibility: auto;
     contain-intrinsic-size: auto var(--item);
+  }
+
+  /* Selecting and dragging games, see lib/drag.ts. */
+  [data-game] {
+    -webkit-touch-callout: none;
+    @apply touch:select-none;
+  }
+  [data-game]:has(input) {
+    cursor: pointer;
+  }
+  .dragging * {
+    cursor: grabbing !important;
+  }
+  .boxing * {
+    cursor: default !important;
+  }
+  [data-dragged] {
+    opacity: 0.4;
+  }
+  .dragging:not(.sorting, .tagging, .boxing) [data-drop]:not([data-drop="list"]) {
+    outline: 2px dashed var(--color-line);
+    outline-offset: -2px;
+  }
+  /* Dynamic lists fill themselves, so games cannot be dropped on them. */
+  .dragging:not(.sorting, .boxing) [data-fills] {
+    opacity: 0.35;
+  }
+  .dragging:not(.sorting) [data-drop][data-over] {
+    outline: 2px solid var(--color-link);
+    background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;
+    color: var(--color-ink) !important;
+  }
+  /* The whole list is too large for the strong colour. */
+  .dragging:not(.sorting) [data-drop="list"][data-over] {
+    background: color-mix(in srgb, var(--color-primary) 12%, var(--color-page)) !important;
+  }
+  /* The games that a dragged tag would go to. */
+  [data-tagged] {
+    outline: 2px solid var(--color-link);
+    background: color-mix(in srgb, var(--color-primary) 35%, var(--color-panel)) !important;
+  }
+  /* The place where a dragged group would go: a line above or below, or beside it in the sideways list. */
+  [data-insert="before"] {
+    box-shadow: 0 -3px var(--color-link);
+  }
+  [data-insert="after"] {
+    box-shadow: 0 3px var(--color-link);
+  }
+  /* It goes inside this group. */
+  [data-insert="into"] {
+    outline: 2px solid var(--color-link);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;
+  }
+  [data-row] [data-insert="before"] {
+    box-shadow: -3px 0 var(--color-link);
+  }
+  [data-row] [data-insert="after"] {
+    box-shadow: 3px 0 var(--color-link);
+  }
+  @media (width < 64rem) {
+    [data-insert="before"] {
+      box-shadow: -4px 0 var(--color-link);
+    }
+    [data-insert="after"] {
+      box-shadow: 4px 0 var(--color-link);
+    }
   }
 }

@@ -1,21 +1,21 @@
-import { useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { Display, Layout } from "../lib/display";
+import type { GameTab } from "../lib/gameWindow";
 import { SORTS, type Entry, type SortKey } from "../lib/games";
 import { GameDialog } from "./GameDialog";
 import { CardItem, ChipItem, GridItem, RowItem, TileItem } from "./GameItems";
 import type { ItemProps } from "./GameParts";
-import { ReviewsDialog } from "./ReviewsDialog";
 import { AdSpace } from "./ui";
 
-interface Props extends Pick<ItemProps, "tagNames" | "money" | "since" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
+interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
   entries: Entry[];
   display: Display;
   selected?: ReadonlySet<number>;
   /** Adds an advertisement space among the games. */
   ad?: boolean;
-  /** Shows written reviews on this site. Needs a signed-in visitor. */
-  reviews?: boolean;
+  /** Opens the game window. Without it, for visitors who are not signed in, a small window shows what the list knows. */
+  onOpen?: (appid: number, tab: GameTab, at?: "reviews") => void;
   /** Lets the grid's column titles sort the list. */
   sorting?: Sorting;
 }
@@ -45,18 +45,23 @@ const BOXES: Record<Exclude<Layout, "grid">, [string, string]> = {
 /** Games shown before the advertisement space: [full, compact]. */
 const BEFORE_AD: Record<Layout, [number, number]> = { rows: [8, 14], cards: [8, 12], tiles: [12, 24], grid: [12, 20], chips: [30, 40] };
 
-export function GameList({ entries, display, selected, ad = false, reviews = false, sorting, ...shared }: Props) {
-  const [open, setOpen] = useState<{ appid: number; reviews: boolean } | null>(null);
-  const [showDetails] = useState(() => (appid: number) => setOpen({ appid, reviews: false }));
-  const [showReviews] = useState(() => (appid: number) => setOpen({ appid, reviews: true }));
+export function GameList({ entries, display, selected, ad = false, onOpen, sorting, ...shared }: Props) {
+  const [open, setOpen] = useState<number | null>(null);
+  const { onDetails, onReviews, onPrices } = useMemo(
+    () => ({
+      onDetails: (appid: number) => (onOpen ? onOpen(appid, "overview") : setOpen(appid)),
+      onReviews: onOpen && ((appid: number) => onOpen(appid, "overview", "reviews")),
+      onPrices: onOpen && ((appid: number) => onOpen(appid, "prices")),
+    }),
+    [onOpen],
+  );
   if (entries.length === 0) return null;
   const { layout, compact } = display;
   const size = compact ? 1 : 0;
   const Item = ITEMS[layout];
-  const onReviews = reviews ? showReviews : undefined;
 
   const items: ReactNode[] = entries.map((entry) => (
-    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onDetails={showDetails} />
+    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={onDetails} />
   ));
   if (ad && items.length > 0) {
     const space = <AdSpace place="inline" />;
@@ -77,28 +82,21 @@ export function GameList({ entries, display, selected, ad = false, reviews = fal
     );
   }
 
-  const game = open && entries.find((e) => e.appid === open.appid);
-  const close = () => setOpen(null);
-  // One window at a time: the details make way for the recommendation.
-  const recommend = (appid: number) => {
-    close();
-    shared.onRecommend?.(appid);
-  };
+  const game = open !== null && entries.find((e) => e.appid === open);
   return (
-    <>
+    <div className="@container">
       {layout === "grid" ? (
         <div className="panel overflow-hidden">
           <table className="w-full border-collapse text-sm">
-            <GridHead select={shared.onSelect !== undefined} low={shared.since !== null} sorting={sorting} />
+            <GridHead select={shared.onSelect !== undefined} low={shared.period !== null} sorting={sorting} />
             <tbody>{items}</tbody>
           </table>
         </div>
       ) : (
         <ul className={BOXES[layout][size]}>{items}</ul>
       )}
-      {game && open.reviews && <ReviewsDialog game={game} onClose={close} />}
-      {game && !open.reviews && <GameDialog {...shared} onRecommend={shared.onRecommend && recommend} entry={game} onReviews={onReviews} onClose={close} />}
-    </>
+      {game && <GameDialog {...shared} entry={game} onClose={() => setOpen(null)} />}
+    </div>
   );
 }
 
@@ -129,12 +127,12 @@ function GridHead({ select, low, sorting }: { select: boolean; low: boolean; sor
           </th>
         )}
         {column("name", "Name", "text-left")}
-        {column("reviews", "User reviews", "text-right max-md:hidden")}
-        {column("released", "Released", "text-right max-xl:hidden")}
-        {column("discount", "Discount", "text-right max-sm:hidden")}
+        {column("reviews", "User reviews", "text-right @max-xl:hidden")}
+        {column("released", "Released", "text-right @max-5xl:hidden")}
+        {column("discount", "Discount", "text-right @max-lg:hidden")}
         {column("price", "Price", "text-right")}
-        {low && column("low", "Past low", "text-right max-lg:hidden")}
-        <th scope="col" className="max-sm:hidden">
+        {low && column("low", "Lowest", "text-right @max-3xl:hidden")}
+        <th scope="col" className="@max-3xl:hidden">
           <span className="sr-only">Actions</span>
         </th>
       </tr>

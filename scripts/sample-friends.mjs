@@ -6,7 +6,7 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 
 const read = (file) => readFileSync(file, "utf8");
-const id = /DATABASE_ID = "([\w-]+)"/.exec(read("cloudflare.config.ts"))[1];
+const id = /const DATABASE_ID = "([\w-]+)"/.exec(read("cloudflare.config.ts"))[1];
 const cf = `node_modules/cf/${JSON.parse(read("node_modules/cf/package.json")).bin.cf}`;
 /** Runs statements on the local database. No shell is involved, so quotes are safe on every system. */
 const run = (sql) => JSON.parse(execFileSync(process.execPath, [cf, "d1", "raw", id, "--local", "--sql", sql], { encoding: "utf8" }));

@@ -4,21 +4,32 @@ import {
   LIMITS,
   PROFILE_COLORS,
   PROFILE_PICTURES,
+  PURCHASE_WAITS,
   REPLIES,
   REVIEW_KINDS,
+  REVIEW_LANGUAGES,
   REVIEW_ORDERS,
+  REVIEW_PERIODS,
+  REVIEW_SOURCES,
   type AlertConditions,
+  type Group,
   type Me,
-  type ReviewKind,
+  type ReviewFilter,
   type ReviewOrder,
+  type WishlistItem,
 } from "../shared/types";
+import { branch, canLieIn, hasRoom, pathTo } from "../shared/tree";
+import { sameName } from "../shared/names";
 import * as alerts from "./alerts";
-import { itadKey, type Env } from "./env";
+import { itadKey, steamKey, type Env } from "./env";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
-import { importHistory, lowestSince, notImported, recordPrices, refreshTracked } from "./prices";
+import { fetchAchievements, fetchDetails, fetchNews } from "./gamePage";
+import { importHistory, notImported, pastLows, recordPrices, refreshTracked, steamHistory } from "./prices";
 import { areBrowserKeys, isPushAddress } from "./push";
-import { fetchGames, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
+import { countReviews, fetchGames, fetchOwned, fetchPerson, fetchReviews, fetchTags, fetchWishlist, searchGames, SteamError } from "./steam";
+import * as purchases from "./purchases";
+import { shopHistories, shopPrices } from "./shops";
 import * as store from "./store";
 
 type App = { Bindings: Env; Variables: { steamId: string; country: string } };
@@ -42,13 +53,22 @@ app.onError((error, c) => {
     : c.json({ error: "server_error" }, 500);
 });
 
+/** A public address, unlike localhost, a computer's name or an address in the home network. */
+const PUBLIC_HOST = /\.(?!local(host)?$|lan$|home$|internal$)[a-z][a-z0-9-]+$/;
+
 app.use(async (c, next) => {
-  if (c.req.method !== "GET" && c.req.header("Origin") !== new URL(c.req.url).origin) {
+  const url = new URL(c.req.url);
+  if (url.protocol === "http:" && PUBLIC_HOST.test(url.hostname)) {
+    url.protocol = "https:";
+    return c.redirect(url.href, 308);
+  }
+  if (c.req.method !== "GET" && c.req.header("Origin") !== url.origin) {
     return c.json({ error: "wrong_origin" }, 403);
   }
   await next();
   c.header("Cache-Control", c.res.headers.get("Cache-Control") ?? "no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  if (url.protocol === "https:") c.header("Strict-Transport-Security", "max-age=31536000");
 });
 
 // Sign-in ---------------------------------------------------------------------------------------
@@ -145,11 +165,24 @@ app.get("/api/me", async (c) => {
     newNotices: await alerts.countNew(DB, steamId),
     country: c.var.country,
     canImportPrices: itadKey(c.env) !== null,
+    canSeeLibrary: steamKey(c.env) !== null,
+    purchaseWait: await purchases.waitOf(DB, steamId),
   };
   return c.json(me);
 });
 
-app.get("/api/wishlist", async (c) => c.json(await fetchWishlist(c.var.steamId)));
+app.get("/api/wishlist", async (c) => {
+  const { DB } = c.env;
+  const { steamId } = c.var;
+  const [items, waiting] = await Promise.all([fetchWishlist(steamId), purchases.isWaiting(DB, steamId, now())]);
+  if (waiting) await purchases.settlePurchases(DB, steamId, await evidence(c.env, steamId, items), now());
+  return c.json(items);
+});
+
+async function evidence(env: Env, steamId: string, items: WishlistItem[]): Promise<purchases.Evidence> {
+  const key = steamKey(env);
+  return { wishlist: new Set(items.map((i) => i.appid)), owned: key ? await fetchOwned(key, steamId) : null };
+}
 
 app.get("/api/tags", async (c) => {
   c.header("Cache-Control", "private, max-age=86400");
@@ -166,25 +199,86 @@ app.get("/api/games", async (c) => {
 
 app.get("/api/reviews/:appid", async (c) => {
   const ids = parseIds([Number(c.req.param("appid"))], 1);
-  const { order = "helpful", kind = "all", cursor = "*" } = c.req.query();
-  if (!ids || !Object.hasOwn(REVIEW_ORDERS, order) || !Object.hasOwn(REVIEW_KINDS, kind) || cursor.length > 200) {
-    return c.json({ error: "bad_request" }, 400);
-  }
-  const page = await fetchReviews(ids[0]!, order as ReviewOrder, kind as ReviewKind, cursor);
+  const { order = "helpful", cursor = "*" } = c.req.query();
+  const filter = parseReviewFilter(c.req.query());
+  if (!ids || !filter || !Object.hasOwn(REVIEW_ORDERS, order) || cursor.length > 200) return c.json({ error: "bad_request" }, 400);
+  const page = await fetchReviews(ids[0]!, order as ReviewOrder, filter, cursor, now());
   c.header("Cache-Control", "private, max-age=600");
   return c.json(page);
 });
 
-app.post("/api/prices/since", async (c) => {
-  const body = await readJson(c);
-  const appids = parseIds(body.appids, LIMITS.pricesPerRequest);
-  const since = Number(body.since);
-  if (!appids || !Number.isInteger(since) || since < 0) return c.json({ error: "bad_request" }, 400);
+app.get("/api/reviews/:appid/counts", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const filter = parseReviewFilter(c.req.query());
+  if (!ids || !filter) return c.json({ error: "bad_request" }, 400);
+  const counts = await countReviews(ids[0]!, filter, now());
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(counts);
+});
+
+app.get("/api/games/:appid/details", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  const details = await fetchDetails(ids[0]!, c.var.country);
+  if (!details) return c.json({ error: "not_found" }, 404);
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(details);
+});
+
+app.get("/api/games/:appid/news", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const before = c.req.query("before");
+  if (!ids || (before !== undefined && !/^\d{1,10}$/.test(before))) return c.json({ error: "bad_request" }, 400);
+  const page = await fetchNews(ids[0]!, before === undefined ? null : Number(before));
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json(page);
+});
+
+app.get("/api/games/:appid/achievements", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  const list = await fetchAchievements(ids[0]!);
+  c.header("Cache-Control", "private, max-age=3600");
+  return c.json(list);
+});
+
+app.post("/api/prices/lows", async (c) => {
+  const appids = parseIds((await readJson(c)).appids, LIMITS.pricesPerRequest);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
   const [prices, missing] = await Promise.all([
-    lowestSince(c.env.DB, appids, c.var.country, since),
+    pastLows(c.env.DB, appids, c.var.country, now()),
     itadKey(c.env) ? notImported(c.env.DB, appids, c.var.country) : [],
   ]);
   return c.json({ prices, missing });
+});
+
+app.get("/api/prices/:appid/history", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  const key = itadKey(c.env);
+  const [points, shops] = await Promise.all([
+    steamHistory(c.env.DB, ids[0]!, c.var.country),
+    // Steam's own history is worth showing even when the other shops cannot be read.
+    key
+      ? shopHistories(key, ids[0]!, c.var.country).catch((error) => {
+          console.warn(error);
+          return [];
+        })
+      : [],
+  ]);
+  c.header("Cache-Control", "private, max-age=600");
+  return c.json({ points, shops });
+});
+
+/** Null without a key. Then the browser asks CheapShark itself, as that service prefers. */
+app.get("/api/prices/:appid/shops", async (c) => {
+  const ids = parseIds([Number(c.req.param("appid"))], 1);
+  const key = itadKey(c.env);
+  if (!ids) return c.json({ error: "bad_ids" }, 400);
+  if (!key) return c.json(null);
+  const prices = await shopPrices(key, ids[0]!, c.var.country);
+  c.header("Cache-Control", "private, max-age=1800");
+  return c.json(prices);
 });
 
 app.post("/api/prices/import", async (c) => {
@@ -201,11 +295,45 @@ app.post("/api/groups", async (c) => {
   const name = parseText(body.name, LIMITS.nameLength);
   const appids = parseIds(body.appids ?? [], LIMITS.gamesPerGroup);
   if (!name || !appids) return c.json({ error: "bad_request" }, 400);
-  const id = await store.createGroup(c.env.DB, c.var.steamId, name, now());
+  const before = await store.listGroups(c.env.DB, c.var.steamId);
+  const parent = body.parent ?? null;
+  if (parent !== null && !before.some((g) => g.id === parent)) return c.json({ error: "bad_request" }, 400);
+  if (before.some((g) => sameName(g.name, name))) return c.json({ error: "name_taken" }, 409);
+  if (!hasRoom(before, parent as string | null)) return c.json({ error: "too_deep" }, 409);
+  const id = await store.createGroup(c.env.DB, c.var.steamId, name, parent as string | null, now());
   if (!id) return c.json({ error: "too_many_groups" }, 409);
-  await store.addToGroup(c.env.DB, id, appids, now());
+  await store.moveToGroup(c.env.DB, c.var.steamId, id, appids, now());
+  await refreshAlerts(c.env, before, appids, parent as string | null);
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, id), 201);
 });
+
+app.put("/api/groups/order", async (c) => {
+  const { ids, move } = await readJson(c);
+  const groups = await store.listGroups(c.env.DB, c.var.steamId);
+  if (!isOrderOf(ids, groups)) return c.json({ error: "groups_changed" }, 409);
+  if (move !== undefined) {
+    const { id, parent = null } = (move ?? {}) as { id?: unknown; parent?: unknown };
+    const group = groups.find((g) => g.id === id);
+    if (!group || (parent !== null && typeof parent !== "string")) return c.json({ error: "bad_request" }, 400);
+    if (!canLieIn(groups, group.id, parent)) return c.json({ error: "too_deep" }, 409);
+    await store.setParent(c.env.DB, group.id, parent);
+    // The groups around the old and the new place hold other games now.
+    const after = groups.map((g) => (g === group ? { ...g, parent } : g));
+    const changed = new Set([...pathTo(groups, group.parent), ...pathTo(after, parent)].map((g) => g.id));
+    for (const g of groups) if (g.alert && changed.has(g.id)) await alerts.startFresh(c.env, g.id, now());
+  }
+  await store.orderGroups(c.env.DB, "groups", c.var.steamId, ids);
+  return c.body(null, 204);
+});
+
+/** True for every group once. A list made before another device added or deleted a group is refused. */
+function isOrderOf(ids: unknown, groups: { id: string }[]): ids is string[] {
+  const known = new Set(groups.map((g) => g.id));
+  return Array.isArray(ids) && ids.length === known.size && new Set(ids).size === ids.length && ids.every((id) => known.has(id));
+}
+
+/** The name of an icon, and its colour. The browser shows a folder for names that it does not know. */
+const ICON = /^[a-z0-9-]{1,40}(\.[a-z]{1,12})?$/;
 
 app.patch("/api/groups/:id", async (c) => {
   const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
@@ -214,7 +342,13 @@ app.patch("/api/groups/:id", async (c) => {
   if (body.name !== undefined) {
     const name = parseText(body.name, LIMITS.nameLength);
     if (!name) return c.json({ error: "bad_request" }, 400);
+    const others = await store.listGroups(c.env.DB, c.var.steamId);
+    if (others.some((g) => g.id !== group.id && sameName(g.name, name))) return c.json({ error: "name_taken" }, 409);
     await store.renameGroup(c.env.DB, group.id, name);
+  }
+  if (body.icon !== undefined) {
+    if (body.icon !== null && !(typeof body.icon === "string" && ICON.test(body.icon))) return c.json({ error: "bad_request" }, 400);
+    await store.setIcon(c.env.DB, group.id, body.icon);
   }
   if (typeof body.shared === "boolean" && body.shared !== Boolean(group.shareSlug)) {
     const slug = body.shared ? crypto.randomUUID().replaceAll("-", "") : null;
@@ -224,14 +358,27 @@ app.patch("/api/groups/:id", async (c) => {
 });
 
 app.delete("/api/groups/:id", async (c) => {
-  const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  const groups = await store.listGroups(c.env.DB, c.var.steamId);
+  const group = groups.find((g) => g.id === c.req.param("id"));
   if (!group) return c.json({ error: "not_found" }, 404);
-  await store.deleteGroup(c.env.DB, group.id);
+  const parent = groups.find((g) => g.id === group.parent);
+  if (parent && parent.appids.length + group.appids.length > LIMITS.gamesPerGroup) return c.json({ error: "group_full" }, 409);
+  await store.deleteGroup(c.env.DB, group);
   return c.body(null, 204);
 });
 
+/** Alerts on groups that gain or lose games start again from the present prices. */
+async function refreshAlerts(env: Env, groups: Group[], moved: number[], target: string | null = null) {
+  const ids = new Set(moved);
+  for (const group of groups) {
+    // An alert covers the groups inside its own as well.
+    if (group.alert && branch(groups, group.id).some((g) => g.id === target || g.appids.some((id) => ids.has(id)))) await alerts.startFresh(env, group.id, now());
+  }
+}
+
 app.on(["POST", "DELETE"], "/api/groups/:id/games", async (c) => {
-  const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id") ?? "");
+  const groups = await store.listGroups(c.env.DB, c.var.steamId);
+  const group = groups.find((g) => g.id === c.req.param("id"));
   if (!group) return c.json({ error: "not_found" }, 404);
   const appids = parseIds((await readJson(c)).appids, LIMITS.gamesPerGroup);
   if (!appids) return c.json({ error: "bad_ids" }, 400);
@@ -241,10 +388,94 @@ app.on(["POST", "DELETE"], "/api/groups/:id/games", async (c) => {
     if (new Set([...group.appids, ...appids]).size > LIMITS.gamesPerGroup) {
       return c.json({ error: "group_full" }, 409);
     }
-    await store.addToGroup(c.env.DB, group.id, appids, now());
+    await store.moveToGroup(c.env.DB, c.var.steamId, group.id, appids, now());
   }
-  if (group.alert) await alerts.startFresh(c.env, group.id, now());
+  await refreshAlerts(c.env, groups, c.req.method === "DELETE" ? [] : appids, group.id);
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, group.id));
+});
+
+// Dynamic groups ------------------------------------------------------------------------------------
+
+/** The criteria mean nothing to the server. The browser ignores the parts that it does not know. */
+const parseQuery = (value: unknown) => (typeof value === "string" && value.length > 0 && value.length <= LIMITS.queryLength ? value : null);
+
+app.get("/api/dynamic", async (c) => c.json(await store.listDynamicGroups(c.env.DB, c.var.steamId)));
+
+app.post("/api/dynamic", async (c) => {
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.nameLength);
+  const query = parseQuery(body.query);
+  if (!name || !query) return c.json({ error: "bad_request" }, 400);
+  const group = await store.createDynamicGroup(c.env.DB, c.var.steamId, name, query, now());
+  return group ? c.json(group, 201) : c.json({ error: "too_many_dynamic" }, 409);
+});
+
+app.put("/api/dynamic/order", async (c) => {
+  const { ids } = await readJson(c);
+  if (!isOrderOf(ids, await store.listDynamicGroups(c.env.DB, c.var.steamId))) return c.json({ error: "groups_changed" }, 409);
+  await store.orderGroups(c.env.DB, "dynamic_groups", c.var.steamId, ids);
+  return c.body(null, 204);
+});
+
+app.patch("/api/dynamic/:id", async (c) => {
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.nameLength);
+  const query = parseQuery(body.query);
+  if ((body.name !== undefined && !name) || (body.query !== undefined && !query)) return c.json({ error: "bad_request" }, 400);
+  const group = await store.updateDynamicGroup(c.env.DB, c.var.steamId, c.req.param("id"), name, query);
+  return group ? c.json(group) : c.json({ error: "not_found" }, 404);
+});
+
+app.delete("/api/dynamic/:id", async (c) => {
+  const done = await store.deleteDynamicGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+// Purchases -----------------------------------------------------------------------------------------
+
+/** Purchases are decided when the wishlist is loaded, so this only lists them. */
+app.get("/api/purchases", async (c) => c.json(await purchases.listPurchases(c.env.DB, c.var.steamId)));
+
+app.post("/api/purchases", async (c) => {
+  const { steamId, country } = c.var;
+  const body = await readJson(c);
+  const name = parseText(body.name, LIMITS.nameLength);
+  const appids = parseIds(body.appids, LIMITS.gamesPerGroup);
+  if (!name || !appids?.length) return c.json({ error: "bad_request" }, 400);
+  const parts = Array.from({ length: Math.ceil(appids.length / LIMITS.gamesPerRequest) }, (_, i) =>
+    fetchGames(appids.slice(i * LIMITS.gamesPerRequest, (i + 1) * LIMITS.gamesPerRequest), country, true),
+  );
+  const [items, ...games] = await Promise.all([fetchWishlist(steamId), ...parts]);
+  const id = await purchases.startPurchase(c.env.DB, steamId, country, name, games.flat(), await evidence(c.env, steamId, items), now());
+  return c.json({ id }, 201);
+});
+
+app.put("/api/purchases/wait", async (c) => {
+  const { hours } = await readJson(c);
+  const wait = PURCHASE_WAITS.find((h) => h === hours);
+  if (!wait) return c.json({ error: "bad_request" }, 400);
+  await purchases.setWait(c.env.DB, c.var.steamId, wait);
+  return c.body(null, 204);
+});
+
+app.put("/api/purchases/:id/added", async (c) => {
+  const appids = parseIds((await readJson(c)).appids, LIMITS.gamesPerGroup);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
+  await purchases.setAdded(c.env.DB, c.var.steamId, c.req.param("id"), appids);
+  return c.body(null, 204);
+});
+
+app.patch("/api/purchases/:id", async (c) => {
+  const { appid, bought } = await readJson(c);
+  const ids = parseIds([appid], 1);
+  if (!ids || typeof bought !== "boolean") return c.json({ error: "bad_request" }, 400);
+  const done = await purchases.decide(c.env.DB, c.var.steamId, c.req.param("id"), ids[0]!, bought, now());
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+app.delete("/api/purchases/:id", async (c) => {
+  const done = await purchases.deletePurchase(c.env.DB, c.var.steamId, c.req.param("id"));
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
 
 // Alerts --------------------------------------------------------------------------------------------
@@ -307,13 +538,27 @@ app.post("/api/devices/test", async (c) => {
 
 app.get("/api/labels", async (c) => c.json(await store.listLabels(c.env.DB, c.var.steamId)));
 
+/** Adding a tag to no games makes an empty one. Removing it without naming games removes the tag itself. */
 app.on(["POST", "DELETE"], "/api/labels", async (c) => {
   const body = await readJson(c);
   const label = parseText(body.label, LIMITS.labelLength);
+  if (label && c.req.method === "DELETE" && body.appids === undefined) {
+    await store.deleteLabel(c.env.DB, c.var.steamId, label);
+    return c.json(await store.listLabels(c.env.DB, c.var.steamId));
+  }
   const appids = parseIds(body.appids, LIMITS.pricesPerRequest);
   if (!label || !appids) return c.json({ error: "bad_request" }, 400);
   const change = c.req.method === "DELETE" ? store.removeLabel : store.addLabel;
   await change(c.env.DB, c.var.steamId, label, appids);
+  return c.json(await store.listLabels(c.env.DB, c.var.steamId));
+});
+
+app.patch("/api/labels", async (c) => {
+  const body = await readJson(c);
+  const label = parseText(body.label, LIMITS.labelLength);
+  const name = parseText(body.name, LIMITS.labelLength);
+  if (!label || !name) return c.json({ error: "bad_request" }, 400);
+  await store.renameLabel(c.env.DB, c.var.steamId, label, name);
   return c.json(await store.listLabels(c.env.DB, c.var.steamId));
 });
 
@@ -421,6 +666,25 @@ function parseIds(value: unknown, max: number): number[] | null {
 
 const isWhole = (value: unknown, min: number, max: number): value is number =>
   Number.isInteger(value) && (value as number) >= min && (value as number) <= max;
+
+/** What is left out keeps its usual value: every review in English. */
+function parseReviewFilter(query: Record<string, string | undefined>): ReviewFilter | null {
+  const { kind = "all", source = "all", period = "ever", languages = "english", deck = "0", quality = "1" } = query;
+  const chosen = languages === "all" ? [] : [...new Set(languages.split(","))];
+  const hours = (text: string | undefined) => (text === undefined ? null : /^\d{1,5}$/.test(text) ? Number(text) : NaN);
+  const minHours = hours(query.min);
+  const maxHours = hours(query.max);
+  const valid =
+    Object.hasOwn(REVIEW_KINDS, kind) &&
+    Object.hasOwn(REVIEW_SOURCES, source) &&
+    Object.hasOwn(REVIEW_PERIODS, period) &&
+    chosen.every((l) => Object.hasOwn(REVIEW_LANGUAGES, l)) &&
+    (minHours === null || isWhole(minHours, 0, LIMITS.reviewHours)) &&
+    // Steam takes a maximum of 0 for no limit.
+    (maxHours === null || isWhole(maxHours, 1, LIMITS.reviewHours));
+  if (!valid) return null;
+  return { kind, source, period, languages: chosen, minHours, maxHours, deck: deck === "1", quality: quality !== "0" } as ReviewFilter;
+}
 
 function isTimeZone(value: unknown): value is string {
   if (typeof value !== "string" || value.length > 60) return false;

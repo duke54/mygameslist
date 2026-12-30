@@ -1,4 +1,4 @@
-import { BellRing, FolderHeart, Gift, History, LogIn, Tags, Wallet } from "lucide-react";
+import { BellRing, FolderHeart, Gift, LogIn, PiggyBank, Tags, Wallet } from "lucide-react";
 import { Footer, Logo } from "../components/Header";
 import { AdSpace } from "../components/ui";
 import { Covers } from "../components/Covers";
@@ -17,14 +17,14 @@ const FEATURES = [
     text: "Collect games into groups such as a weekend with friends. Each group shows its total price and the current saving.",
   },
   {
-    icon: History,
-    title: "Know when a price is good",
-    text: "Choose a date and compare each price with the lowest one recorded since then.",
+    icon: PiggyBank,
+    title: "See the money saved",
+    text: "Every purchase is kept with its savings, for each game, each group and in total.",
   },
   {
     icon: BellRing,
-    title: "Alerts for a whole group",
-    text: "Get one message when a group is worth buying, such as when its total falls below an amount.",
+    title: "Know when a price is good",
+    text: "Compare each price with the lowest one on record, and get a message when a whole group is worth buying.",
   },
   {
     icon: Wallet,

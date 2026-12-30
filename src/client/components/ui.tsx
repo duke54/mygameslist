@@ -1,10 +1,15 @@
-import { useEffect, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type KeyboardEvent, type MouseEvent, type ReactNode } from "react";
 import { Copy, X } from "lucide-react";
 import { AD_SPACES, SHOW_AD_SPACES } from "../ads";
+import { explain } from "../lib/api";
+import { isTouchDevice } from "../lib/links";
 import { navigate } from "../lib/router";
 
+/** Shows a short message. It can offer one action, such as taking the change back. */
+export type Say = (message: string, action?: { label: string; run: () => void }) => void;
+
 /** A link inside the site. Modified clicks keep the browser's own behaviour. */
-export function Link({ to, className, onGo, children, ...rest }: { to: string; className?: string; onGo?: () => void; children: ReactNode; "aria-current"?: "page" | undefined }) {
+export function Link({ to, className, onGo, children, ...rest }: { to: string; className?: string; onGo?: () => void; children: ReactNode; "aria-current"?: "page" | undefined; "data-drop"?: string; "data-name"?: string; "data-sort"?: string; onKeyDown?: (e: KeyboardEvent) => void; title?: string }) {
   const go = (e: MouseEvent) => {
     if (e.metaKey || e.ctrlKey || e.shiftKey || e.button !== 0) return;
     e.preventDefault();
@@ -34,6 +39,8 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
+    // Without this the focus goes to the close button. A touch screen would open its keyboard, so nothing changes there.
+    if (!isTouchDevice()) ref.current?.querySelector<HTMLElement>("[data-focus]")?.focus();
   }, []);
   return (
     <dialog
@@ -41,7 +48,7 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby="dialog-title"
-      className={`panel overscroll-contain text-ink ${wide ? "w-[min(760px,calc(100vw-16px))] max-w-none" : "w-[min(460px,calc(100vw-32px))]"}`}
+      className={`panel ${wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(460px,calc(100vw-32px))]"} overscroll-contain text-ink`}
     >
       <div className="p-5">
         <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-panel px-5 pt-5 pb-2">
@@ -94,6 +101,7 @@ export function Art({ src, name, className = "" }: { src: string | null; name: s
     return (
       <span
         aria-hidden
+        data-art
         className={`flex items-center justify-center bg-linear-135 from-primary/50 to-raised p-2 text-center font-display text-xs leading-tight text-ink/80 ${className}`}
       >
         <span className="line-clamp-2">{name}</span>
@@ -101,7 +109,7 @@ export function Art({ src, name, className = "" }: { src: string | null; name: s
     );
   }
   return (
-    <img src={src} alt="" loading="lazy" decoding="async" className={`object-cover ${className}`} onError={() => setFailed(src)} />
+    <img data-art src={src} alt="" loading="lazy" decoding="async" className={`object-cover ${className}`} onError={() => setFailed(src)} />
   );
 }
 
@@ -115,6 +123,23 @@ export function Notice({ title, children, action }: { title: string; children: R
   );
 }
 
+export function Failed({ error, retry }: { error: unknown; retry: () => void }) {
+  return (
+    <div role="alert" className="mt-3 flex flex-wrap items-center justify-between gap-3 rounded-control border border-line p-3">
+      <p>{explain(error)}</p>
+      <button className="btn" onClick={retry}>
+        Try again
+      </button>
+    </div>
+  );
+}
+
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 }
+
+/** A small box that can be pressed, such as a group in the header. */
+export const TILE = "flex min-h-14 min-w-0 items-center gap-2.5 rounded-control border border-line bg-raised/50 px-3 py-1.5 text-left hover:border-link";
+
+/** The box that selects what it touches, see lib/drag.ts. */
+export const SelectionBox = ({ ref }: { ref: React.Ref<HTMLDivElement> }) => <div ref={ref} aria-hidden className="pointer-events-none fixed z-30 hidden rounded-sm border border-link bg-primary/25" />;

@@ -1,8 +1,9 @@
-import { MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
-import type { Reply } from "../../shared/types";
-import { formatDate } from "../lib/dates";
+import { ChartLine, MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
+import type { Period, Reply } from "../../shared/types";
+import { formatDate, formatExpected, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
+import { PriceTag, ShortPrice } from "./PriceTag";
 import { plural } from "./ui";
 
 /** What every layout receives for one game. */
@@ -11,14 +12,16 @@ export interface ItemProps {
   compact: boolean;
   tagNames: Record<number, string>;
   money: (amount: number) => string;
-  /** Unix seconds of the chosen start date, or null when none is set. */
-  since: number | null;
+  /** The time that lowest prices are shown for, or null where they are not shown. */
+  period: Period | null;
   selected: boolean;
   onSelect?: (appid: number, selected: boolean) => void;
   onRemoveLabel?: (label: string, appid: number) => void;
   onRemove?: (appid: number) => void;
   /** Opens the written reviews. Without it, the reviews link to Steam. */
   onReviews?: (appid: number) => void;
+  /** Opens the price history and the comparison with other shops. Without it, prices are plain text. */
+  onPrices?: (appid: number) => void;
   /** Opens the window that recommends the game to friends. */
   onRecommend?: (appid: number) => void;
   /** Answers the friends who recommended the game. */
@@ -42,16 +45,6 @@ export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<It
   );
 }
 
-export function StoreName({ entry, className = "" }: { entry: Entry; className?: string }) {
-  return (
-    <h3 className={`font-body font-bold leading-snug ${className}`}>
-      <a href={storeUrl(entry.appid)} target="_blank" rel="noopener" className="hover:text-link hover:underline">
-        {entry.name}
-      </a>
-    </h3>
-  );
-}
-
 /** Shortens large counts, such as 912K, so that they fit on a phone. */
 const COUNT = new Intl.NumberFormat("en", { notation: "compact" });
 
@@ -68,7 +61,8 @@ export function Score({ entry, short = false }: { entry: Entry; short?: boolean 
 
 export function releaseText(entry: Entry): string {
   if (entry.released) return formatDate(entry.released);
-  return entry.comingSoon ? (entry.releaseNote ?? "Coming soon") : "";
+  if (!entry.comingSoon) return "";
+  return entry.expected ? formatExpected(entry.expected) : (entry.releaseNote ?? "Coming soon");
 }
 
 export function Facts({ entry }: { entry: Entry }) {
@@ -87,15 +81,15 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
   const tags = entry.tags.flatMap((id) => tagNames[id] ?? []).slice(0, limit);
   if (entry.labels.length + tags.length === 0) return null;
   return (
-    <div className={`flex flex-wrap gap-1.5 ${entry.labels.length || all ? "" : "max-sm:hidden"} ${className}`}>
+    <div className={`flex flex-wrap gap-1.5 ${entry.labels.length || all ? "" : "@max-lg:hidden"} ${className}`}>
       {entry.labels.map((label) => (
-        <span key={label} className="chip border-primary bg-primary text-on-primary">
-          {label}
+        <span key={label} className="chip max-w-full border-primary bg-primary text-on-primary" title={label}>
+          <span className="truncate">{label}</span>
           {onRemoveLabel && (
             <button
               onClick={() => onRemoveLabel(label, entry.appid)}
               aria-label={`Remove tag ${label} from ${entry.name}`}
-              className="-mr-1.5 rounded-full p-1 hover:bg-page/40 touch:-my-1 touch:p-2.5"
+              className="-mr-1.5 shrink-0 rounded-full p-1 hover:bg-page/40 touch:-my-1 touch:p-2.5"
             >
               <X size={13} aria-hidden />
             </button>
@@ -103,7 +97,7 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
         </span>
       ))}
       {tags.map((tag) => (
-        <span key={tag} className={`chip ${all ? "" : "max-sm:hidden"}`}>
+        <span key={tag} className={`chip ${all ? "" : "@max-lg:hidden"}`}>
           {tag}
         </span>
       ))}
@@ -111,21 +105,43 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
   );
 }
 
+/** The price, which opens its history. */
+export function PriceButton({ entry, onPrices, short = false, line, plain = false }: Pick<ItemProps, "entry" | "onPrices"> & { short?: boolean; line?: boolean; /** Leaves out the chart icon, for the narrowest layout. */ plain?: boolean }) {
+  const tag = short ? <ShortPrice game={entry} /> : <PriceTag game={entry} line={line} />;
+  if (!onPrices || !entry.price) return tag;
+  return (
+    <button className="group/price inline-flex items-center gap-1.5 rounded-control hover:text-link touch:min-h-11" onClick={() => onPrices(entry.appid)} title="Price history and other shops">
+      {tag}
+      {!plain && <ChartLine size={short ? 14 : 16} className="shrink-0 text-soft group-hover/price:text-link max-[379px]:hidden" aria-hidden />}
+      <span className="sr-only">, price history of {entry.name} and prices in other shops</span>
+    </button>
+  );
+}
+
 /** Buttons for one game. `words` shows their names beside the icons. */
-export function Actions({ entry, onReviews, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
+export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
   const { appid, name } = entry;
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
+  /** On phones a compact row in a group has room for two buttons beside the price. The game's window has the reviews as well. */
+  const reviews = `${button} ${small && onRemove ? "@max-lg:hidden" : ""}`;
   const text = (label: string) => words && <span>{label}</span>;
   return (
-    <div className={words ? "grid gap-2 sm:grid-cols-2" : "flex shrink-0 gap-1.5"}>
+    <div data-still className={words ? "grid gap-2 sm:grid-cols-2" : "flex shrink-0 gap-1.5"}>
+      {/* In lists the price itself opens this. */}
+      {words && onPrices && (
+        <button className={button} onClick={() => onPrices(appid)}>
+          <ChartLine size={18} aria-hidden />
+          Price history
+        </button>
+      )}
       {entry.reviews &&
         (onReviews ? (
-          <button className={button} onClick={() => onReviews(appid)} title="Read user reviews" aria-label={`Read user reviews of ${name}`}>
+          <button className={reviews} onClick={() => onReviews(appid)} title="Read user reviews" aria-label={`Read user reviews of ${name}`}>
             <MessageSquareText size={18} aria-hidden />
             {text("User reviews")}
           </button>
         ) : (
-          <a href={reviewsUrl(appid)} target="_blank" rel="noopener" className={button} title="User reviews on Steam" aria-label={`Open the user reviews of ${name} on Steam`}>
+          <a href={reviewsUrl(appid)} target="_blank" rel="noopener" className={reviews} title="User reviews on Steam" aria-label={`Open the user reviews of ${name} on Steam`}>
             <MessageSquareText size={18} aria-hidden />
             {text("User reviews")}
           </a>
@@ -155,19 +171,18 @@ export function Actions({ entry, onReviews, onRecommend, onRemove, small = false
   );
 }
 
-export function Low({ entry, money, since }: Pick<ItemProps, "entry" | "money" | "since">) {
-  if (since === null || !entry.since) return null;
-  const { low, at, knownFrom } = entry.since;
+export function Low({ entry, money, period }: Pick<ItemProps, "entry" | "money" | "period">) {
+  const found = period && entry.lows?.[period];
+  if (!found) return null;
+  const { knownFrom } = entry.lows!;
+  const { low, at } = found;
   const atLow = entry.price !== null && entry.price.final <= low;
-  // Without records back to the chosen date, the low only covers the time that is known.
-  const complete = knownFrom <= since;
-  if (atLow) {
-    return complete ? (
-      <p className="text-sm text-good">At its low</p>
-    ) : (
-      <p className="text-sm text-soft">Lowest since {formatDate(knownFrom)}</p>
-    );
+  if (period === "sale") {
+    return atLow ? <p className="text-sm text-good">No more than in the last sale</p> : <p className="text-sm text-soft">Last sale {money(low)}, {formatDate(at)}</p>;
   }
+  // Without records for the whole year, the low only covers the time that is known.
+  const complete = period === "year" && knownFrom <= Date.now() / 1000 - YEAR;
+  if (atLow) return <p className={`text-sm ${complete ? "text-good" : "text-soft"}`}>Lowest {complete ? "in a year" : `since ${formatDate(knownFrom)}`}</p>;
   return (
     <p className="text-sm text-soft">
       Low {money(low)}, {formatDate(at)}

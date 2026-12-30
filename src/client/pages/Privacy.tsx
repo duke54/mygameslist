@@ -1,13 +1,16 @@
+import { CONTACT_URL, DATA_COUNTRY } from "../site";
+
 export function Privacy() {
   return (
     <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
       <h1 className="text-4xl">Privacy</h1>
-      <p className="mt-4 text-soft">Last updated 29 December 2026</p>
+      <p className="mt-4 text-soft">Last updated 30 December 2026</p>
 
       <h2>Information from Steam</h2>
       <ul>
         <li>Signing in gives this site a public Steam ID, and the public name and picture that belong to it. The password is entered on Steam and never reaches this site.</li>
         <li>The public wishlist is requested from Steam while the site is in use. It is shown, not stored.</li>
+        <li>While a purchase waits for confirmation, the site compares it with the wishlist. Where the site has a Steam key, it also asks which games are in the Steam library. That list is not stored.</li>
       </ul>
 
       <h2>Information that is stored</h2>
@@ -15,7 +18,8 @@ export function Privacy() {
         <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
-        <li>Groups, their names and games, and custom tags.</li>
+        <li>Groups, their names, icons and games, the filters saved as dynamic lists, and custom tags.</li>
+        <li>Purchases started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, and whether each was bought, and the chosen time until a game counts as not bought. The site never learns what was paid on Steam.</li>
         <li>Alerts on groups, the reports they produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
@@ -27,13 +31,13 @@ export function Privacy() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        layout and price date on the device.
+        layout and tabs, the parts of the page that are open, review languages, how often to ask Steam, the wishlist's prices at the last visit and games in the Collection on the device, and a purchase in progress until the tab is closed.
       </p>
 
       <h2>Sharing</h2>
       <p>
         A group is private until its owner turns on a shared link. Anyone with that link can see the group's name and
-        games, but not the owner's Steam ID. Turning sharing off stops the link from working.
+        games, with those of the groups inside it, but not the owner's Steam ID. Turning sharing off stops the link from working.
       </p>
       <p className="mt-3">
         Friends see each other's profile and the recommendations they exchange. The name and picture are also visible to
@@ -41,10 +45,15 @@ export function Privacy() {
         is no public list of people. Names typed into the game search are sent to Steam.
       </p>
       <p className="mt-3">
-        Steam receives the IDs of the games being viewed so that it can return prices, artwork and
-        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork and Steam profile pictures load directly
+        Steam receives the IDs of the games being viewed so that it can return prices, descriptions, news and
+        user reviews. Reviewers' Steam IDs are neither shown nor stored. Artwork, videos and Steam profile pictures load directly
         from Steam's servers. If price history import is enabled, IsThereAnyDeal receives game IDs and a country, and
         nothing about the visitor.
+      </p>
+      <p className="mt-3">
+        Opening the prices of a game asks a price service what it costs in other shops. This is either IsThereAnyDeal, as above, or
+        CheapShark. CheapShark is asked directly by the browser, so it receives the game's ID and, as with any website, the
+        visitor's internet address. The browser remembers which shops were turned off.
       </p>
 
       <p className="mt-3">
@@ -52,11 +61,33 @@ export function Privacy() {
         Microsoft. Its content is encrypted, so only the receiving device can read it.
       </p>
 
+      <h2>Browser extension</h2>
+      <p>
+        The optional extension receives a group's name, games and prices when a purchase is started with it. They stay in
+        the browser and are erased when it closes. The extension cannot read Steam's pages, the cart or the Steam account.
+      </p>
+
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, alerts, devices, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic lists, alerts, purchase history, devices, shared links and custom
         tags immediately and permanently.
       </p>
+
+      <h2>About this site</h2>
+      <p>
+        This site is provided as is, without any warranty. Prices can change at any time, and the price on Steam is the one that counts.
+        It runs on servers of Cloudflare, which handles the network address of each visitor to deliver and protect the site.
+        {DATA_COUNTRY && ` Stored information is kept in ${DATA_COUNTRY}.`}
+      </p>
+      {CONTACT_URL && (
+        <p className="mt-3">
+          Questions about privacy can be asked on{" "}
+          <a href={CONTACT_URL} target="_blank" rel="noopener" className="underline hover:text-steam">
+            the project's page on GitHub
+          </a>
+          . Everything written there is public, so private details should be left out.
+        </p>
+      )}
     </article>
   );
 }
