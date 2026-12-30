@@ -1,5 +1,5 @@
-import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Folder as FolderIcon, FolderInput, FolderPlus, Heart, Inbox, Send, Tag, X } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
+import { FolderInput, FolderPlus, Heart, Inbox, Send, Tag, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { inside, tree } from "../../shared/tree";
 import { describe } from "../lib/criteria";
@@ -8,6 +8,7 @@ import { useDrag, type Drag } from "../lib/drag";
 import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
 import { arrange, dynamicPool, filterEntries, filterReplies, isFiltered, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
 import { openGame, type GameTab } from "../lib/gameWindow";
+import { useGroupSelection } from "../lib/groupSelection";
 import type { Library } from "../lib/useLibrary";
 import { useView, type ViewState } from "../lib/view";
 import { useWide } from "../lib/wide";
@@ -16,7 +17,9 @@ import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
 import { DynamicDialog } from "./DynamicDialog";
 import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
 import { GameList } from "./GameList";
-import { DROP_NEW, DROP_WISHLIST } from "./GroupRail";
+import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
+import { GroupIcon } from "./GroupIcon";
+import { DROP_NEW } from "./GroupRail";
 import { PickDialog } from "./PickDialog";
 import { RecommendDialog } from "./RecommendDialog";
 import { SortRow } from "./SortRow";
@@ -98,6 +101,15 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const chosen = useMemo(() => listed.filter((e) => marked.has(e.appid)), [listed, marked]);
   const selected = useMemo(() => new Set(chosen.map((e) => e.appid)), [chosen]);
 
+  // Games and groups have different actions, so one selection ends the other.
+  const { ids: groupIds, clear: clearGroups } = useGroupSelection();
+  useEffect(() => {
+    if (marked.size > 0) clearGroups();
+  }, [marked]);
+  useEffect(() => {
+    if (groupIds.size > 0) setMarked(new Set());
+  }, [groupIds]);
+
   const select = useCallback((appid: number, on: boolean) => {
     setMarked((set) => {
       const next = new Set(set);
@@ -171,6 +183,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
   const { drag, ghost, box } = useDrag(area, {
     selected,
+    canTag: (label, appids) => appids.some((id) => !labels[label]?.includes(id)),
+    onTag: (label, appids) => void tag(label, appids),
     onSelect: setMarked,
     canDrop: (appids, key) => {
       const fromCollection = appids.every((id) => held.has(id));
@@ -285,7 +299,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             <ul data-still aria-label="Groups inside this one" className={`mt-2 grid gap-2 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
               {inner.map((g) => (
                 <li key={g.id} className="min-w-0">
-                  <GroupTile library={library} group={g} wide={!tiled} />
+                  <GroupTile library={library} group={g} wide={!tiled} listed />
                 </li>
               ))}
             </ul>
@@ -366,39 +380,40 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       {wide ? <FilterAside {...filterProps} /> : filtering && <FilterDrawer {...filterProps} shown={matching.length} onClose={() => setFiltering(false)} />}
 
       <div ref={box} aria-hidden className="pointer-events-none fixed z-30 hidden rounded-sm border border-link bg-primary/25" />
-      {drag && <DropTray library={library} current={current} />}
+      {drag && drag.tag === undefined && <DropTray library={library} current={current} />}
       {drag && <Ghost ref={ghost} drag={drag} library={library} />}
 
       {dialog?.kind === "dynamic" && <DynamicDialog library={library} view={view} current={current} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
         <PickDialog
-          title={dialog.kind === "move" ? `Move ${plural(dialog.appids.length, "game")}` : dialog.appids.length ? `New group with ${plural(dialog.appids.length, "game")}` : "Create a group"}
-          newLabel={dialog.kind === "move" ? "New group" : "Group name"}
+          title={dialog.kind === "move" ? `Move ${plural(dialog.appids.length, "game")}` : `Save ${plural(dialog.appids.length, "game")} as a group`}
+          newLabel="New group"
           initialName={dialog.name}
           maxLength={LIMITS.nameLength}
-          choices={
-            dialog.kind === "move"
-              ? [
-                  ...(dialog.appids.some((id) => folders.has(id)) ? [{ key: DROP_WISHLIST, name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
-                  ...tree(groups)
-                    .filter(({ group: g }) => g !== group || deep)
-                    .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), note: plural(g.appids.length, "game") })),
-                ]
-              : []
-          }
+          choices={groupChoices(library, {
+            wishlist: dialog.kind === "move" && dialog.appids.some((id) => folders.has(id)),
+            // A group that holds all of these games already is no choice.
+            except: groups.filter((g) => dialog.appids.every((id) => folders.get(id) === g.id)).map((g) => g.id),
+          })}
+          taken={groups.map((g) => g.name)}
           onCreate={async (name) => {
             const before = whereAre(groups, dialog.appids);
             const made = await actions.createGroup(name, dialog.appids);
-            if (made && dialog.appids.length === 0) say(`Group "${made.name}" created.`);
-            else if (made) {
+            if (made) {
               clear();
               if (dialog.held) letGo(dialog.appids);
               report(`Group "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before);
             }
             return made;
           }}
-          onPick={(key) => move(dialog.appids, key === DROP_WISHLIST ? null : key)}
+          onPick={async (key) => {
+            const to = key === DROP_WISHLIST ? null : key;
+            const away = dialog.appids.filter((id) => (folders.get(id) ?? null) !== to);
+            const done = await move(away, to);
+            if (done && dialog.held) letGo(dialog.appids);
+            return done;
+          }}
           onClose={() => setDialog(null)}
         />
       )}
@@ -443,14 +458,14 @@ function DropTray({ library, current }: { library: Library; current: string | nu
         {current !== null && (
           <div data-drop={DROP_WISHLIST} data-name="Wishlist" className={place}>
             <Heart size={18} className="shrink-0 text-deal" aria-hidden />
-            Wishlist
+            Wishlist (unsorted)
           </div>
         )}
         {tree(library.groups)
           .filter(({ group: g }) => g.id !== current)
           .map(({ group: g }) => (
             <div key={g.id} data-drop={g.id} data-name={pathName(library.groups, g.id)} className={place}>
-              <FolderIcon size={18} className="shrink-0 text-link" aria-hidden />
+              <GroupIcon icon={g.icon} />
               <span className="truncate">{pathName(library.groups, g.id)}</span>
             </div>
           ))}
@@ -465,6 +480,19 @@ function DropTray({ library, current }: { library: Library; current: string | nu
 
 /** The games being dragged, drawn beside the pointer. */
 function Ghost({ ref, drag, library }: { ref: React.Ref<HTMLDivElement>; drag: Drag; library: Library }) {
+  if (drag.tag !== undefined) {
+    return (
+      <div ref={ref} aria-hidden className="pointer-events-none fixed left-0 top-0 z-50" style={{ transform: "translate(-999px, 0)" }}>
+        <div className={`absolute w-max max-w-[260px] ${drag.touch ? "bottom-8 left-0 -translate-x-1/2" : "left-4 top-4"}`}>
+          <span className="flex min-h-8 items-center gap-1.5 rounded-full border border-link bg-primary px-3 text-sm font-semibold text-on-primary shadow-lg">
+            <Tag size={14} className="shrink-0" />
+            <span className="truncate">{drag.tag}</span>
+          </span>
+          <p className={`mt-1 w-max rounded-control border px-2.5 py-1 text-sm font-semibold ${drag.over?.startsWith("Tag") ? "border-link bg-primary text-on-primary" : "border-line bg-raised text-soft"}`}>{drag.over ?? "Drop on a game"}</p>
+        </div>
+      </div>
+    );
+  }
   const games = drag.appids.slice(0, 3).flatMap((id) => library.entries.get(id) ?? []);
   const count = drag.appids.length;
   return (

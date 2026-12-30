@@ -120,7 +120,7 @@
   [data-dragged] {
     opacity: 0.4;
   }
-  .dragging:not(.sorting) [data-drop]:not([data-drop="list"]) {
+  .dragging:not(.sorting, .tagging) [data-drop]:not([data-drop="list"]) {
     outline: 2px dashed var(--color-line);
     outline-offset: -2px;
   }
@@ -137,6 +137,11 @@
   .dragging:not(.sorting) [data-drop="list"][data-over] {
     background: color-mix(in srgb, var(--color-primary) 12%, var(--color-page)) !important;
   }
+  /* The games that a dragged tag would go to. */
+  [data-tagged] {
+    outline: 2px solid var(--color-link);
+    background: color-mix(in srgb, var(--color-primary) 35%, var(--color-panel)) !important;
+  }
   /* The place where a dragged group would go: a line above or below, or beside it in the sideways list. */
   [data-insert="before"] {
     box-shadow: 0 -3px var(--color-link);
@@ -149,6 +154,12 @@
     outline: 2px solid var(--color-link);
     outline-offset: -2px;
     background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;
+  }
+  [data-row] [data-insert="before"] {
+    box-shadow: -3px 0 var(--color-link);
+  }
+  [data-row] [data-insert="after"] {
+    box-shadow: 3px 0 var(--color-link);
   }
   @media (width < 64rem) {
     [data-insert="before"] {

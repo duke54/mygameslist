@@ -4,6 +4,7 @@ import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
 import { COLLECTION } from "../lib/useLibrary";
+import { VISIT } from "../lib/visits";
 import { Picture } from "./Person";
 import { REPORT_URL, isTestSite } from "../site";
 import { Dialog, Link, plural } from "./ui";
@@ -88,7 +89,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
             <p>The profile, friends, recommendations, groups, alerts, purchase history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
-            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => localStorage.removeItem(COLLECTION)))}>
+            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => [COLLECTION, VISIT].forEach((key) => localStorage.removeItem(key))))}>
               Permanently delete stored data
             </button>
           </div>

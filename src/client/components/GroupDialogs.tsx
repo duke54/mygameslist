@@ -5,7 +5,11 @@ import { canLieIn, hasRoom, tree } from "../../shared/tree";
 import { pathName } from "../lib/folders";
 import type { Library } from "../lib/useLibrary";
 import { PickDialog } from "./PickDialog";
-import { Dialog, plural, type Say } from "./ui";
+import { sameName } from "../../shared/names";
+import { Dialog, Link, plural, type Say } from "./ui";
+
+/** The name of the wishlist among the places that take games in. */
+export const DROP_WISHLIST = "wishlist";
 
 const TOP = "top";
 
@@ -15,9 +19,10 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
   const [name, setName] = useState("");
   const [place, setPlace] = useState(parent !== null && hasRoom(groups, parent) ? parent : "");
   const [busy, setBusy] = useState(false);
+  const same = groups.find((g) => sameName(g.name, name));
   const save = async (e: FormEvent) => {
     e.preventDefault();
-    if (!name.trim()) return;
+    if (!name.trim() || same) return;
     setBusy(true);
     const made = await actions.createGroup(name.trim(), [], place || null);
     setBusy(false);
@@ -33,9 +38,19 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
           Group name
         </label>
         <input id="new-group" data-focus className="field" maxLength={LIMITS.nameLength} value={name} onChange={(e) => setName(e.target.value)} />
+        <p role="status" className="mt-1.5 min-h-6 text-sm text-dynamic">
+          {same && (
+            <>
+              This group exists already.{" "}
+              <Link to={`/groups/${same.id}`} className="font-semibold text-link underline" onGo={onClose}>
+                Open it
+              </Link>
+            </>
+          )}
+        </p>
         {places.length > 0 && (
           <>
-            <label className="label mt-3" htmlFor="new-group-place">
+            <label className="label mt-1" htmlFor="new-group-place">
               Inside
             </label>
             <select id="new-group-place" className="field" value={place} onChange={(e) => setPlace(e.target.value)}>
@@ -48,13 +63,23 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
             </select>
           </>
         )}
-        <button className="btn btn-primary mt-4 w-full" disabled={busy || !name.trim()}>
+        <button className="btn btn-primary mt-4 w-full" disabled={busy || same !== undefined || !name.trim()}>
           <FolderPlus size={18} aria-hidden />
           Create
         </button>
       </form>
     </Dialog>
   );
+}
+
+/** Every group as a choice for games, and the wishlist where some of them could go back to it. */
+export function groupChoices({ groups, onWishlist }: Library, { wishlist, except = [] }: { wishlist: boolean; /** Groups that already hold the games. */ except?: string[] }) {
+  return [
+    ...(wishlist ? [{ key: DROP_WISHLIST, name: "Wishlist (unsorted)", label: "Wishlist", note: plural(onWishlist, "game") }] : []),
+    ...tree(groups)
+      .filter(({ group: g }) => !except.includes(g.id))
+      .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), label: g.name, note: plural(g.appids.length, "game") })),
+  ];
 }
 
 /** Puts a group into another one or back to the top level, where dragging is not possible. */

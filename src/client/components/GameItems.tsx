@@ -13,7 +13,7 @@ const HEADER = "aspect-[460/215]";
 function DetailsName({ entry, onDetails, className = "" }: Pick<ItemProps, "entry" | "onDetails"> & { className?: string }) {
   return (
     <h3 className="min-w-0 font-body">
-      <button className={`block w-full truncate text-left font-semibold hover:text-link hover:underline touch:py-2 ${className}`} title={entry.name} onClick={() => onDetails(entry.appid)}>
+      <button className={`block max-w-full truncate text-left font-semibold hover:text-link hover:underline touch:py-2 ${className}`} title={entry.name} onClick={() => onDetails(entry.appid)}>
         {entry.name}
       </button>
     </h3>

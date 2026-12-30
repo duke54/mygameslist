@@ -3,7 +3,7 @@ import type { Group } from "../../src/shared/types";
 import { besides, dropGroup, groupOfGames, moveGames, newGroupName, pathName, placeGroup, placesOf, whereAre } from "../../src/client/lib/folders";
 import { branch, canLieIn, hasRoom, tree } from "../../src/shared/tree";
 
-const group = (id: string, appids: number[], parent: string | null = null): Group => ({ id, name: id, parent, appids, shareSlug: null, alert: null });
+const group = (id: string, appids: number[], parent: string | null = null): Group => ({ id, name: id, parent, appids, shareSlug: null, alert: null, icon: null });
 const contents = (groups: Group[]) => Object.fromEntries(groups.map((g) => [g.id, g.appids]));
 
 describe("folders", () => {

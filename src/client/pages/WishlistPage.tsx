@@ -23,7 +23,7 @@ export function WishlistPage({ library, say }: Props) {
       current={null}
       listed={listed}
       say={say}
-      header={(_, state) => <Dashboard library={library} name="Wishlist" icon={<Heart size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
+      header={(_, state) => <Dashboard library={library} name="Wishlist" note="(unsorted)" icon={<Heart size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
       empty={
         <>
           <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a group" : "The Steam wishlist is empty or private"}</p>

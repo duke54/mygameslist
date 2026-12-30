@@ -1,20 +1,25 @@
-import { useMemo, useState, type ReactNode } from "react";
-import { Bell, BellRing, ChevronDown, ChevronRight, ChevronUp, Ellipsis, ExternalLink, Folder, FolderPlus, FolderTree, LayoutDashboard, PanelRight, PiggyBank, Settings2, ShoppingCart, Tag, TagsIcon, TrendingDown, type LucideIcon } from "lucide-react";
+import { useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
+import { ArrowDownToLine, Bell, BellRing, CalendarClock, Check, ChevronDown, ChevronRight, ChevronUp, Ellipsis, ExternalLink, FolderPlus, FolderTree, GripVertical, Inbox, LayoutDashboard, PanelRight, Pencil, PiggyBank, Plus, RotateCcw, Settings2, ShoppingCart, Square, SquareCheckBig, Tag, TagsIcon, TrendingDown, Users, Wallet, X, type LucideIcon } from "lucide-react";
 import type { Group } from "../../shared/types";
 import { percentOff } from "../../shared/money";
 import { inside } from "../../shared/tree";
 import { alertWords, joinWords } from "../lib/alerts";
 import { formatDate } from "../lib/dates";
 import { pathName } from "../lib/folders";
+import { useReorder } from "../lib/drag";
 import { openGame } from "../lib/gameWindow";
 import { rating, total, type Entry } from "../lib/games";
+import { useGroupSelection } from "../lib/groupSelection";
+import { keepTabs, moveTab, readTabs, TAB_KEYS, type TabKey } from "../lib/headerTabs";
 import { savingsOf } from "../lib/purchases";
 import { useBuying } from "../lib/useBuying";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
-import { ConfirmTabs } from "./GroupSummary";
 import { NewGroupDialog } from "./GroupDialogs";
+import { GroupIcon } from "./GroupIcon";
+import { Budget, Drops, FriendNews, GameLine, Unsorted, Upcoming } from "./HeaderTabs";
 import { Menu, MENU_ITEM } from "./Menu";
+import { OpenPages } from "./OpenPages";
 import { PriceTag } from "./PriceTag";
 import { TagDialog } from "./TagDialog";
 import { Art, Link, plural, type Say } from "./ui";
@@ -33,9 +38,11 @@ export interface Action {
   direct?: boolean;
 }
 
-interface Props {
+export interface DashboardProps {
   library: Library;
   name: string;
+  /** A word after the name. */
+  note?: string;
   /** Stands before the name. */
   icon: ReactNode;
   /** The groups around this one, from the top level. */
@@ -58,36 +65,63 @@ interface Props {
 const TABS = {
   overview: { label: "Overview", Icon: LayoutDashboard },
   groups: { label: "Groups", Icon: FolderTree },
+  unsorted: { label: "Unsorted", Icon: Inbox },
   sales: { label: "Sales", Icon: TrendingDown },
+  drops: { label: "Price drops", Icon: ArrowDownToLine },
+  upcoming: { label: "Upcoming", Icon: CalendarClock },
   alerts: { label: "Alerts", Icon: Bell },
   tags: { label: "My tags", Icon: TagsIcon },
+  friends: { label: "Friends", Icon: Users },
+  budget: { label: "Budget", Icon: Wallet },
   savings: { label: "Savings", Icon: PiggyBank },
-} satisfies Record<string, { label: string; Icon: LucideIcon }>;
-type Tab = keyof typeof TABS;
+} satisfies Record<TabKey, { label: string; Icon: LucideIcon }>;
+
+/** What each tab is for, shown where tabs are added. */
+const ABOUT: Record<TabKey, string> = {
+  overview: "Totals and the best deal of this list",
+  groups: "The groups on this level",
+  unsorted: "Games in no group, and ideas for groups",
+  sales: "Sales that end soon, and the largest discounts",
+  drops: "Games that became cheaper since the last visit",
+  upcoming: "Games that are not out yet, by date",
+  alerts: "How close each watched group is to its alert",
+  tags: "Own tags, to filter by and to drag onto games",
+  friends: "Recommendations and answers of friends",
+  budget: "The best set of games for an amount",
+  savings: "Money saved so far",
+};
 
 /** Where the browser keeps whether the header is open, and its tab. */
 const KEY = "header";
 
-function readHeader(): { open: boolean; tab: Tab } {
+function readHeader(): { open: boolean; tab: TabKey } {
   const [state = "", tab = ""] = (localStorage.getItem(KEY) ?? "").split(" ");
   // Small screens need the room for the list, so there the header starts folded.
-  return { open: state ? state === "open" : matchMedia("(width >= 64rem)").matches, tab: Object.hasOwn(TABS, tab) ? (tab as Tab) : "overview" };
+  return { open: state ? state === "open" : matchMedia("(width >= 64rem)").matches, tab: Object.hasOwn(TABS, tab) ? (tab as TabKey) : "overview" };
 }
 
 /**
  * The top of every list. One line with the name, the total and the actions is always there. The part with
  * the tabs can be folded away, and all tabs have the same height, so that the list below never jumps.
  */
-export function Dashboard(props: Props) {
-  const { library, name, icon, above = [], dynamic = false, games, buy = false, actions = [], say } = props;
+export function Dashboard(props: DashboardProps) {
+  const { library, name, note, icon, above = [], dynamic = false, games, buy = false, actions = [], say } = props;
   const { money } = library;
-  const [{ open, tab }, setHeader] = useState(readHeader);
+  const [{ open, tab: last }, setHeader] = useState(readHeader);
+  const [tabs, setTabs] = useState(readTabs);
+  const [editing, setEditing] = useState(false);
+  // A tab that was removed since makes way for the first one.
+  const tab = tabs.includes(last) ? last : tabs[0]!;
   const buying = useBuying(name, games, say);
   const sum = total(games);
   const saved = sum.regular - sum.final;
-  const turn = (next: { open: boolean; tab: Tab }) => {
+  const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
+  };
+  const arrange = (next: TabKey[]) => {
+    keepTabs(next);
+    setTabs(next);
   };
   const more: Action[] = [
     ...actions,
@@ -96,8 +130,8 @@ export function Dashboard(props: Props) {
   ];
   const Content = CONTENT[tab];
   return (
-    <section data-still aria-label={name} className={`panel @container ${dynamic ? "border-l-4 border-l-dynamic" : ""}`}>
-      <div className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
+    <section data-still data-blank aria-label={name} className={`panel @container ${dynamic ? "border-l-4 border-l-dynamic" : ""}`}>
+      <div data-blank className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
         <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
           {icon}
           <div className="min-w-0">
@@ -115,6 +149,7 @@ export function Dashboard(props: Props) {
             )}
             <h1 className="truncate text-xl" title={name}>
               {name}
+              {note && <span className="font-body text-base font-semibold text-soft"> {note}</span>}
             </h1>
           </div>
         </div>
@@ -166,36 +201,112 @@ export function Dashboard(props: Props) {
       </div>
       {open && (
         <>
-          <div role="tablist" aria-label="Header" data-scroll className="flex overflow-x-auto border-y border-line px-1 sm:px-2 [scrollbar-width:none]">
-            {(Object.keys(TABS) as Tab[]).map((key) => {
-              const { label, Icon } = TABS[key];
-              return (
-                <button
-                  key={key}
-                  role="tab"
-                  id={`header-${key}`}
-                  aria-selected={tab === key}
-                  aria-controls="header-panel"
-                  className={`flex min-h-10 shrink-0 items-center gap-1.5 border-b-2 px-3 text-sm font-semibold touch:min-h-11 ${tab === key ? "border-link text-ink" : "border-transparent text-soft hover:text-ink"}`}
-                  onClick={() => turn({ open, tab: key })}
-                >
-                  <Icon size={16} aria-hidden />
-                  {label}
-                </button>
-              );
-            })}
+          <div className="flex items-center border-y border-line pr-1">
+            <TabRow tabs={tabs} tab={tab} editing={editing} onTab={(key) => turn({ open, tab: key })} onTabs={arrange} />
+            <button className={`btn btn-small shrink-0 px-2.5 ${editing ? "btn-primary" : "btn-quiet text-soft"}`} aria-pressed={editing} onClick={() => setEditing(!editing)} title={editing ? "Finish" : "Add, remove and arrange the tabs"}>
+              {editing ? <Check size={16} aria-hidden /> : <Pencil size={16} aria-hidden />}
+              {editing ? "Done" : "Edit"}
+            </button>
           </div>
-          <div id="header-panel" role="tabpanel" aria-labelledby={`header-${tab}`} data-scroll className="h-[184px] overflow-y-auto overscroll-contain p-3 sm:h-[168px] sm:px-4 [scrollbar-width:thin]">
-            <Content {...props} />
+          <div id="header-panel" role="tabpanel" aria-labelledby={`header-${tab}`} data-scroll data-blank className="h-[184px] overflow-y-auto overscroll-contain p-3 sm:h-[168px] sm:px-4 [scrollbar-width:thin]">
+            {editing ? <EditTabs tabs={tabs} onTabs={arrange} /> : <Content {...props} />}
           </div>
         </>
       )}
-      <ConfirmTabs buying={buying} />
+      <OpenPages buying={buying} />
     </section>
   );
 }
 
-const CONTENT: Record<Tab, (props: Props) => ReactNode> = { overview: Overview, groups: Groups, sales: Sales, alerts: Alerts, tags: MyTags, savings: Savings };
+/** The tabs in one line. They can be dragged into another order, or moved with Alt and the arrow keys. */
+function TabRow({ tabs, tab, editing, onTab, onTabs }: { tabs: TabKey[]; tab: TabKey; editing: boolean; onTab: (key: TabKey) => void; onTabs: (tabs: TabKey[]) => void }) {
+  const row = useRef<HTMLDivElement>(null);
+  /** The tab that would follow, undefined where nothing would change. */
+  const follower = (id: string, target: string | null, side: string) => {
+    const at = tabs.indexOf(id as TabKey);
+    const to = target === null ? tabs.length : tabs.indexOf(target as TabKey) + (side === "after" ? 1 : 0);
+    return at < 0 || to === at || to === at + 1 ? undefined : (tabs[to] ?? null);
+  };
+  useReorder(row, {
+    canPlace: (id, { target, side }) => follower(id, target, side) !== undefined,
+    onPlace: (id, { target, side }) => onTabs(moveTab(tabs, id as TabKey, follower(id, target, side) ?? null)),
+  });
+  const shift = (e: KeyboardEvent, key: TabKey) => {
+    const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+    if (!step) return;
+    const to = tabs.indexOf(key) + step;
+    if (to < 0 || to >= tabs.length) return;
+    e.preventDefault();
+    if (e.altKey) onTabs(moveTab(tabs, key, tabs[step < 0 ? to : to + 1] ?? null));
+    else {
+      onTab(tabs[to]!);
+      document.getElementById(`header-${tabs[to]}`)?.focus();
+    }
+  };
+  return (
+    <div ref={row} role="tablist" aria-label="Header" data-scroll data-row className="flex min-w-0 flex-1 overflow-x-auto px-1 sm:px-2 [scrollbar-width:none]">
+      {tabs.map((key) => {
+        const { label, Icon } = TABS[key];
+        const on = tab === key && !editing;
+        return (
+          <div key={key} data-sort={key} className={`flex shrink-0 items-center ${editing ? "mx-0.5 my-1 rounded-control border border-line bg-raised/60" : ""}`}>
+            <button
+              role="tab"
+              id={`header-${key}`}
+              aria-selected={on}
+              aria-controls="header-panel"
+              tabIndex={tab === key || editing ? 0 : -1}
+              className={`flex min-h-10 items-center gap-1.5 border-b-2 px-2.5 text-sm font-semibold whitespace-nowrap touch:min-h-11 ${on ? "border-link text-ink" : "border-transparent text-soft hover:text-ink"} ${editing ? "min-h-8 cursor-grab border-b-0 pr-1" : ""}`}
+              onClick={() => !editing && onTab(key)}
+              onKeyDown={(e) => shift(e, key)}
+            >
+              {editing ? <GripVertical size={14} aria-hidden /> : <Icon size={16} className="@max-6xl:hidden" aria-hidden />}
+              {label}
+            </button>
+            {editing && (
+              <button className="flex size-8 items-center justify-center rounded-control text-soft hover:text-ink disabled:opacity-40 touch:size-11" disabled={tabs.length === 1} aria-label={`Remove the tab ${label}`} title="Remove this tab" onClick={() => onTabs(tabs.filter((t) => t !== key))}>
+                <X size={14} aria-hidden />
+              </button>
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Takes the place of the tab's content while the tabs are arranged. */
+function EditTabs({ tabs, onTabs }: { tabs: TabKey[]; onTabs: (tabs: TabKey[]) => void }) {
+  const hidden = TAB_KEYS.filter((key) => !tabs.includes(key));
+  return (
+    <>
+      <div className="mb-2 flex flex-wrap items-center justify-between gap-2 text-sm text-soft">
+        <p>Drag the tabs above into another order, or remove them with the cross. {hidden.length ? "These can be added:" : "Every tab is in use."}</p>
+        <button className="btn btn-quiet btn-small" onClick={() => onTabs([...TAB_KEYS])}>
+          <RotateCcw size={14} aria-hidden />
+          Reset
+        </button>
+      </div>
+      <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-2">
+        {hidden.map((key) => {
+          const { label, Icon } = TABS[key];
+          return (
+            <button key={key} className={`${TILE} border-dashed`} onClick={() => onTabs([...tabs, key])} aria-label={`Add the tab ${label}`}>
+              <Icon size={18} className="shrink-0 text-soft" aria-hidden />
+              <span className="min-w-0 flex-1 text-sm">
+                <span className="block font-semibold">{label}</span>
+                <span className="block leading-tight text-soft">{ABOUT[key]}</span>
+              </span>
+              <Plus size={18} className="shrink-0 text-good" aria-hidden />
+            </button>
+          );
+        })}
+      </div>
+    </>
+  );
+}
+
+const CONTENT: Record<TabKey, (props: DashboardProps) => ReactNode> = { overview: Overview, groups: Groups, unsorted: Unsorted, sales: Sales, drops: Drops, upcoming: Upcoming, alerts: Alerts, tags: MyTags, friends: FriendNews, budget: Budget, savings: Savings };
 
 /** The strongest sale of a list: a large discount on a well-reviewed game. */
 export function bestDeal(entries: Entry[]): Entry | null {
@@ -203,7 +314,7 @@ export function bestDeal(entries: Entry[]): Entry | null {
   return entries.reduce<Entry | null>((best, e) => (score(e) > (best ? score(best) : 0) ? e : best), null);
 }
 
-function Overview({ library, games, group, children }: Props) {
+function Overview({ library, games, group, children }: DashboardProps) {
   const { money, held, groups, branches } = library;
   const deal = bestDeal(games);
   const sum = total(games);
@@ -268,7 +379,7 @@ const TILE = "flex min-h-14 min-w-0 items-center gap-2.5 rounded-control border 
 const TILES = "grid grid-cols-[repeat(auto-fill,minmax(min(100%,200px),1fr))] gap-2";
 
 /** The groups on this level of the hierarchy. Games can be dropped on them. */
-function Groups({ library, group, say }: Props) {
+function Groups({ library, group, say }: DashboardProps) {
   const { groups } = library;
   const [naming, setNaming] = useState(false);
   const level = group?.id ?? null;
@@ -297,15 +408,25 @@ function Groups({ library, group, say }: Props) {
 }
 
 /** One group as an item that opens it, and takes games in. */
-export function GroupTile({ library, group, wide = false }: { library: Library; group: Group; /** Shows artwork and more figures, for the list. */ wide?: boolean }) {
+export function GroupTile({ library, group, wide = false, listed = false }: { library: Library; group: Group; /** Shows artwork and more figures. */ wide?: boolean; /** Among the games of a list, with a box to select it. */ listed?: boolean }) {
   const { branches, groups, money } = library;
   const games = branches.get(group.id) ?? [];
   const sum = total(games);
   const saved = sum.regular - sum.final;
   const inner = inside(groups, group.id).length;
+  const selecting = useGroupSelection();
+  const marked = selecting.ids.has(group.id);
+  const Box = marked ? SquareCheckBig : Square;
+  const look = `${wide ? "flex min-h-16 min-w-0 flex-1 items-center gap-3 rounded-card border bg-panel py-2 pr-3 hover:border-link" : `${TILE.replace("border-line", "")} flex-1`} ${listed ? "pl-12" : wide ? "pl-3" : ""} ${marked ? "border-link" : "border-line"}`;
   return (
-    <Link to={`/groups/${group.id}`} className={wide ? "flex min-h-16 min-w-0 items-center gap-3 rounded-card border border-line bg-panel px-3 py-2 hover:border-link" : TILE} data-drop={group.id} data-name={pathName(groups, group.id)}>
-      <Folder size={wide ? 26 : 18} className="shrink-0 fill-link/20 text-link" aria-hidden />
+    <div className="relative flex min-w-0" onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, group.id)}>
+    {listed && (
+      <button className={`absolute inset-y-0 left-0 z-1 flex w-12 items-center justify-center ${marked ? "text-link" : "text-soft hover:text-ink"}`} role="checkbox" aria-checked={marked} aria-label={`Select ${group.name}`} onClick={() => selecting.toggle(group.id)}>
+        <Box size={20} aria-hidden />
+      </button>
+    )}
+    <Link to={`/groups/${group.id}`} className={look} data-drop={group.id} data-name={pathName(groups, group.id)}>
+      {selecting.on && !listed ? <Box size={18} className={`shrink-0 ${marked ? "text-link" : "text-soft"}`} aria-label={marked ? "Selected" : "Not selected"} /> : <GroupIcon icon={group.icon} size={wide ? 28 : 20} />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 font-semibold">
           <span className="truncate">{group.name}</span>
@@ -331,12 +452,13 @@ export function GroupTile({ library, group, wide = false }: { library: Library; 
         </>
       )}
     </Link>
+    </div>
   );
 }
 
 const SHOWN = 8;
 
-function Sales({ games }: Props) {
+function Sales({ games }: DashboardProps) {
   const [ending, largest] = useMemo(() => {
     const onSale = games.filter((e) => (e.price?.discount ?? 0) > 0);
     return [
@@ -352,13 +474,11 @@ function Sales({ games }: Props) {
       <ul>
         {entries.map((e) => (
           <li key={e.appid}>
-            <button className="flex min-h-9 w-full items-center gap-2 rounded-control px-1 text-left text-sm hover:bg-raised touch:min-h-11" onClick={() => openGame(e.appid, "overview", entries.map((x) => x.appid))}>
-              <Art src={e.header} name="" className="h-7 w-[60px] shrink-0 rounded-sm" />
-              <span className="min-w-0 flex-1 truncate font-semibold">{e.name}</span>
+            <GameLine entry={e} list={entries}>
               {dates && <span className="shrink-0 text-soft">{formatDate(e.price!.discountEnds!).replace(/ \d{4}$/, "")}</span>}
               <span className="discount shrink-0 text-xs">-{e.price!.discount}%</span>
               <span className="w-16 shrink-0 text-right font-bold">{e.price!.text}</span>
-            </button>
+            </GameLine>
           </li>
         ))}
       </ul>
@@ -373,7 +493,7 @@ function Sales({ games }: Props) {
 }
 
 /** Every watched group, and how far it is from its report. */
-function Alerts({ library }: Props) {
+function Alerts({ library }: DashboardProps) {
   const { groups, branches, money } = library;
   const watched = groups
     .filter((g) => g.alert)
@@ -423,7 +543,7 @@ export function tagParts(label: string): [heading: string, name: string] {
 }
 
 /** The person's own tags. A click filters the list, and games that are dropped on one get it. */
-function MyTags({ library, state, say }: Props) {
+function MyTags({ library, state, say }: DashboardProps) {
   const { labels } = library;
   const { filters: f } = state.view;
   const [managing, setManaging] = useState(false);
@@ -446,10 +566,11 @@ function MyTags({ library, state, say }: Props) {
               return (
                 <button
                   key={label}
+                  data-tag={label}
                   data-drop={`${DROP_TAG}${label}`}
                   data-says={`Tag as "${label}"`}
                   aria-pressed={on}
-                  title={on ? "Show games without this tag again" : "Show only games with this tag"}
+                  title={on ? "Show games without this tag again" : "Click to show only games with this tag, or drag it onto a game"}
                   className={`${chip} ${on ? "border-link bg-primary/40" : "border-line bg-raised/60 hover:border-link"}`}
                   onClick={() => state.filter({ labels: on ? f.labels.filter((l) => l !== label) : [...f.labels, label], notLabels: f.notLabels.filter((l) => l !== label) })}
                 >
@@ -466,21 +587,19 @@ function MyTags({ library, state, say }: Props) {
             <Tag size={14} aria-hidden />
             Drop games here for a new tag
           </span>
-          {headings.size > 0 && (
-            <button className={`${chip} border-transparent text-soft hover:text-ink`} onClick={() => setManaging(true)}>
-              <Settings2 size={14} aria-hidden />
-              Manage tags
-            </button>
-          )}
+          <button className={`${chip} border-transparent text-soft hover:text-ink`} onClick={() => setManaging(true)}>
+            <Settings2 size={14} aria-hidden />
+            New tag, manage tags
+          </button>
         </div>
       </div>
-      <p className="mt-2 text-sm text-soft">A group is the place where a game is kept, one for each game. Tags say what it is like, and a game can have many.</p>
+      <p className="mt-2 text-sm text-soft">Drag a tag onto a game, or games onto a tag. A tag that is dropped on a selected game goes to every selected one.</p>
       {managing && <TagDialog library={library} say={say} onClose={() => setManaging(false)} />}
     </>
   );
 }
 
-function Savings({ library, games }: Props) {
+function Savings({ library, games }: DashboardProps) {
   const savings = savingsOf(library.purchases);
   const sum = total(games);
   const figure = (key: string, title: string, amount: string, text: string) => (

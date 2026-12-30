@@ -6,13 +6,15 @@ export const PRIVACY_SETTINGS_URL = "https://steamcommunity.com/my/edit/settings
 /** True on phones and tablets, where browsers allow only one new tab for each tap. */
 export const isTouchDevice = () => matchMedia("(hover: none) and (pointer: coarse)").matches;
 
-/** Opens every store page in its own tab. Returns how many the browser blocked. */
+/**
+ * Opens store pages in tabs of their own. Returns how many the browser allowed. Unless the person allows pop-ups
+ * for this site, that is one for each click.
+ */
 export function openStorePages(appids: number[]): number {
-  let blocked = 0;
-  for (const appid of appids) {
+  for (const [i, appid] of appids.entries()) {
     const tab = window.open(storeUrl(appid), "_blank");
-    if (tab) tab.opener = null;
-    else blocked += 1;
+    if (!tab) return i;
+    tab.opener = null;
   }
-  return blocked;
+  return appids.length;
 }

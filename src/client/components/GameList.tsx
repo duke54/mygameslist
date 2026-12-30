@@ -89,11 +89,11 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
         <div className="panel overflow-hidden">
           <table className="w-full border-collapse text-sm">
             <GridHead select={shared.onSelect !== undefined} low={shared.period !== null} sorting={sorting} />
-            <tbody data-loose>{items}</tbody>
+            <tbody>{items}</tbody>
           </table>
         </div>
       ) : (
-        <ul data-loose={layout === "rows" || undefined} className={BOXES[layout][size]}>{items}</ul>
+        <ul className={BOXES[layout][size]}>{items}</ul>
       )}
       {game && <GameDialog {...shared} entry={game} onClose={() => setOpen(null)} />}
     </div>

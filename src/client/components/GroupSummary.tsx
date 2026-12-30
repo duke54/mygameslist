@@ -2,8 +2,9 @@ import { ExternalLink, PanelRight, ShoppingCart } from "lucide-react";
 import type { Game } from "../../shared/types";
 import { percentOff } from "../../shared/money";
 import { total } from "../lib/games";
-import { useBuying, type Buying } from "../lib/useBuying";
-import { Art, Dialog, plural, type Say } from "./ui";
+import { useBuying } from "../lib/useBuying";
+import { OpenPages } from "./OpenPages";
+import { Art, plural, type Say } from "./ui";
 
 interface Props {
   name: string;
@@ -66,20 +67,7 @@ export function GroupSummary({ name, games, money, say }: Props) {
           )}
         </div>
       </div>
-      <ConfirmTabs buying={buying} />
+      <OpenPages buying={buying} />
     </section>
-  );
-}
-
-/** Asks before a click that opens many tabs. */
-export function ConfirmTabs({ buying }: { buying: Buying }) {
-  if (!buying.confirming) return null;
-  return (
-    <Dialog title={`Open ${buying.count} browser tabs?`} onClose={buying.cancel}>
-      <p className="text-soft">Each game opens on Steam in its own tab, where it can be added to the cart.</p>
-      <button className="btn btn-primary mt-5 w-full" onClick={buying.confirm}>
-        Open all store pages
-      </button>
-    </Dialog>
   );
 }

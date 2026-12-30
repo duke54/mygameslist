@@ -27,6 +27,8 @@ export interface Game {
   released: number | null;
   /** Steam's own wording for an unreleased game, such as "To be announced". */
   releaseNote: string | null;
+  /** When an unreleased game is planned for. `at` is the end of the period in Unix seconds. */
+  expected: { at: number; by: "day" | "month" | "quarter" | "year" } | null;
   header: string | null;
   hero: string | null;
   /** Portrait artwork, as in the Steam library. */
@@ -58,6 +60,8 @@ export interface Group {
   shareSlug: string | null;
   appids: number[];
   alert: GroupAlert | null;
+  /** The name of an icon, see client/components/IconSet.tsx, with its colour after a dot. Null shows a folder. */
+  icon: string | null;
 }
 
 /** Any one of the conditions in use is enough for a report. At least one is always in use. */
@@ -112,6 +116,8 @@ export interface Me {
   canImportPrices: boolean;
   /** True when a Steam Web API key is set, so that Steam can be asked which games are owned. */
   canSeeLibrary: boolean;
+  /** Hours after which a game that is still on the wishlist counts as not bought. */
+  purchaseWait: number;
   profile: MyProfile;
   /** Recommended games that have not been looked at yet. */
   newRecommendations: number;
@@ -324,6 +330,11 @@ export interface Achievement {
   percent: number;
   hidden: boolean;
 }
+
+/** Hours after which a game that is still on the wishlist counts as not bought. */
+export const PURCHASE_WAITS = [1, 6, 12, 24, 72] as const;
+/** A game that leaves the wishlist within this time was bought after all, in seconds. */
+export const PURCHASE_SECOND_LOOK = 3 * 86_400;
 
 /** Games that the buying guide led through together. */
 export interface Purchase {

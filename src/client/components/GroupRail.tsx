@@ -1,15 +1,17 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { BellRing, ChevronRight, Folder, FolderOpen, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Wallet } from "lucide-react";
+import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { useReorder, type Place } from "../lib/drag";
 import { besides, pathName } from "../lib/folders";
 import { total } from "../lib/games";
+import { useGroupSelection } from "../lib/groupSelection";
 import { savingsOf } from "../lib/purchases";
 import type { Library } from "../lib/useLibrary";
+import { DROP_WISHLIST } from "./GroupDialogs";
+import { GroupIcon } from "./GroupIcon";
 import { Link, plural } from "./ui";
 
-/** Names of the two drop places that are not groups. */
-export const DROP_WISHLIST = "wishlist";
+/** The drop place that makes a group. */
 export const DROP_NEW = "new";
 
 /** Where the browser keeps which groups show the groups inside them. */
@@ -39,6 +41,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
     "aria-current": active ? ("page" as const) : undefined,
   });
   const nav = useRef<HTMLElement>(null);
+  const selecting = useGroupSelection();
   const { groups, dynamicGroups, branches, actions } = library;
   const dynamicIds = dynamicGroups.map((g) => g.id);
   const [opened, setOpened] = useState(readOpen);
@@ -129,13 +132,22 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
   const savings = savingsOf(library.purchases);
   return (
     <nav ref={nav} aria-label="Wishlist and groups" className="min-w-0">
-      <h2 className="mb-2 text-lg max-lg:sr-only">Folders</h2>
+      <div className="mb-2 flex min-h-8 items-center justify-between max-lg:sr-only">
+        <h2 className="text-lg">Folders</h2>
+        {groups.length > 0 && (
+          <button className="min-h-8 rounded-control px-2 text-sm font-semibold text-link hover:underline max-lg:hidden" aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting groups" : "Select several groups. A click with Ctrl or Shift does the same."}>
+            {selecting.on ? "Done" : "Select"}
+          </button>
+        )}
+      </div>
       {/* On small screens the two other lists follow the wishlist, where they are seen without scrolling sideways. */}
       <div data-scroll className="flex gap-2 max-lg:overflow-x-auto max-lg:pb-2 lg:max-h-[calc(100dvh-235px)] lg:flex-col lg:gap-1 lg:overflow-y-auto">
         <Link to="/" {...page(current === null)} data-drop={DROP_WISHLIST} data-name="Wishlist">
           <Heart size={18} className="shrink-0 text-deal" aria-hidden />
           <span className="min-w-0">
-            <span className="block font-semibold">Wishlist</span>
+            <span className="block font-semibold">
+              Wishlist <span className="font-medium text-soft">(unsorted)</span>
+            </span>
             <span className="block text-sm text-soft">{plural(library.onWishlist, "game")}</span>
           </span>
         </Link>
@@ -143,10 +155,11 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           const games = branches.get(g.id) ?? [];
           const inner = inside(groups, g.id).length;
           const isOpen = opened.has(g.id);
-          const Icon = isOpen && inner > 0 ? FolderOpen : Folder;
+          const marked = selecting.ids.has(g.id);
+          const Box = marked ? SquareCheckBig : Square;
           return (
             // Groups inside others are indented in the column. The strip of small screens names the group around them.
-            <div key={g.id} className="relative shrink-0 max-lg:order-2" style={{ "--in": `${level * 14 + (nested ? 14 : 0)}px` } as CSSProperties}>
+            <div key={g.id} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 14 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
               <Link
                 to={`/groups/${g.id}`}
                 {...page(current === g.id, inner > 0 ? "max-lg:pl-9" : "")}
@@ -157,7 +170,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
                 {...(inner > 0 && !isOpen && { "data-folded": g.id })}
                 onKeyDown={(e) => shiftGroup(e, g.id)}
               >
-                <Icon size={18} className="shrink-0 text-link" aria-hidden />
+                {selecting.on ? <Box size={18} className={`shrink-0 ${marked ? "text-link" : "text-soft"}`} aria-label={marked ? "Selected" : "Not selected"} /> : <GroupIcon icon={g.icon} open={isOpen && inner > 0} />}
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-semibold">
                     <span className="truncate">{g.name}</span>
@@ -188,6 +201,12 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           <FolderPlus size={18} className="shrink-0" aria-hidden />
           <span className="font-semibold">New group</span>
         </button>
+        {groups.length > 0 && (
+          <button className={`${item} border-line bg-panel text-soft max-lg:order-3 lg:hidden`} aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)}>
+            <SquareCheckBig size={18} className="shrink-0" aria-hidden />
+            <span className="font-semibold">{selecting.on ? "Stop selecting" : "Select groups"}</span>
+          </button>
+        )}
         <div role="group" aria-label="Dynamic lists" className="contents max-lg:[&>a]:order-4">
           <h2 className="mt-4 mb-1 text-lg max-lg:hidden">Dynamic lists</h2>
           {dynamicGroups.map((g) => {
@@ -236,7 +255,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
       </div>
       {hints && (
         <>
-          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden [@media(height<46rem)]:hidden touch:hidden">Drag games onto a folder, or a group onto another group to put it inside.</p>
+          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden [@media(height<46rem)]:hidden touch:hidden">Drag games onto a folder, or a group onto another group to put it inside. Dragging from an empty spot selects games with a box, and with Shift it can start anywhere.</p>
           <p className={`hidden text-sm text-soft touch:block ${groups.length ? "touch:max-lg:hidden" : ""}`}>Press and hold a game, then drag it onto a folder.</p>
         </>
       )}

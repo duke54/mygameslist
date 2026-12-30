@@ -9,6 +9,26 @@ export const GOALS = {
 } as const;
 export type Goal = keyof typeof GOALS;
 
+const SAVED = "budget";
+
+/** What the budget planner was set to last, in this browser. */
+export interface BudgetSettings {
+  /** In whole currency units. */
+  amount: number;
+  goal: Goal;
+  onSale: boolean;
+}
+
+export function readBudget(): BudgetSettings {
+  try {
+    const { amount, goal, onSale } = JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Partial<BudgetSettings>;
+    return { amount: amount && amount > 0 ? amount : 40, goal: goal && Object.hasOwn(GOALS, goal) ? goal : "wanted", onSale: onSale ?? true };
+  } catch {
+    return { amount: 40, goal: "wanted", onSale: true };
+  }
+}
+export const saveBudget = (settings: BudgetSettings) => localStorage.setItem(SAVED, JSON.stringify(settings));
+
 /** Games that can be bought now and are still wanted. */
 export const isBuyable = (e: Entry) => !e.isFree && !e.comingSoon && (e.price?.final ?? 0) > 0 && !isSetAside(e);
 

@@ -1,4 +1,5 @@
 import { LIMITS, type DynamicGroup, type Group, type Labels } from "../shared/types";
+import { sameName } from "../shared/names";
 
 export async function saveUser(db: D1Database, steamId: string, country: string, now: number) {
   await db
@@ -47,6 +48,7 @@ interface GroupRow {
   parent_id: string | null;
   name: string;
   share_slug: string | null;
+  icon: string | null;
   appids: string;
   alert: string | null;
 }
@@ -57,7 +59,7 @@ export const BRANCH_GAMES = `(WITH RECURSIVE branch(id) AS
   SELECT json_group_array(appid) FROM
     (SELECT appid FROM group_games WHERE group_id IN branch ORDER BY added_at, appid LIMIT ${LIMITS.gamesPerBranch}))`;
 
-const GROUP_COLUMNS = `g.id, g.parent_id, g.name, g.share_slug,
+const GROUP_COLUMNS = `g.id, g.parent_id, g.name, g.share_slug, g.icon,
   (SELECT json_group_array(appid) FROM
     (SELECT appid FROM group_games WHERE group_id = g.id ORDER BY added_at, appid)) AS appids,
   (SELECT json_object('maxTotal', max_total, 'onSale', on_sale, 'lowSince', low_since,
@@ -72,6 +74,7 @@ function toGroup(row: GroupRow): Group {
     shareSlug: row.share_slug,
     appids: JSON.parse(row.appids),
     alert: row.alert ? JSON.parse(row.alert) : null,
+    icon: row.icon,
   };
 }
 
@@ -134,6 +137,10 @@ export async function setParent(db: D1Database, id: string, parent: string | nul
 
 export async function renameGroup(db: D1Database, id: string, name: string) {
   await db.prepare("UPDATE groups SET name = ?2 WHERE id = ?1").bind(id, name).run();
+}
+
+export async function setIcon(db: D1Database, id: string, icon: string | null) {
+  await db.prepare("UPDATE groups SET icon = ?2 WHERE id = ?1").bind(id, icon).run();
 }
 
 export async function setShareSlug(db: D1Database, id: string, slug: string | null) {
@@ -215,16 +222,20 @@ export async function deleteDynamicGroup(db: D1Database, steamId: string, id: st
   return meta.changes > 0;
 }
 
+/** Stands in for a game, so that a tag which was made by itself exists before any game has it. */
+const NO_GAME = 0;
+
 export async function listLabels(db: D1Database, steamId: string): Promise<Labels> {
   const { results } = await db
     .prepare(
-      "SELECT label, json_group_array(appid) AS appids FROM labels WHERE steam_id = ?1 GROUP BY label ORDER BY label",
+      `SELECT label, json_group_array(appid) FILTER (WHERE appid <> ${NO_GAME}) AS appids FROM labels WHERE steam_id = ?1 GROUP BY label ORDER BY label`,
     )
     .bind(steamId)
     .all<{ label: string; appids: string }>();
   return Object.fromEntries(results.map((r) => [r.label, JSON.parse(r.appids) as number[]]));
 }
 
+/** Without games, this makes a tag that waits for some. */
 export async function addLabel(db: D1Database, steamId: string, label: string, appids: number[]) {
   await db
     .prepare(
@@ -232,7 +243,7 @@ export async function addLabel(db: D1Database, steamId: string, label: string, a
        SELECT ?1, COALESCE((SELECT label FROM labels WHERE steam_id = ?1 AND label = ?2 LIMIT 1), ?2), value
        FROM json_each(?3)`,
     )
-    .bind(steamId, label, JSON.stringify(appids))
+    .bind(steamId, label, JSON.stringify(appids.length ? appids : [NO_GAME]))
     .run();
 }
 
@@ -244,4 +255,28 @@ export async function removeLabel(db: D1Database, steamId: string, label: string
     )
     .bind(steamId, label, JSON.stringify(appids))
     .run();
+}
+
+/** Takes a tag away from every game. */
+export async function deleteLabel(db: D1Database, steamId: string, label: string) {
+  await db.prepare("DELETE FROM labels WHERE steam_id = ?1 AND label = ?2").bind(steamId, label).run();
+}
+
+/** Renames a tag. When the new name is in use, that tag takes the games in. */
+export async function renameLabel(db: D1Database, steamId: string, label: string, name: string) {
+  // The table takes both names for the same one here, so nothing can collide.
+  if (sameName(label, name)) {
+    await db.prepare("UPDATE labels SET label = ?3 WHERE steam_id = ?1 AND label = ?2").bind(steamId, label, name).run();
+    return;
+  }
+  await db.batch([
+    db
+      .prepare(
+        `INSERT OR IGNORE INTO labels (steam_id, label, appid)
+         SELECT steam_id, COALESCE((SELECT label FROM labels WHERE steam_id = ?1 AND label = ?3 LIMIT 1), ?3), appid
+         FROM labels WHERE steam_id = ?1 AND label = ?2`,
+      )
+      .bind(steamId, label, name),
+    db.prepare("DELETE FROM labels WHERE steam_id = ?1 AND label = ?2").bind(steamId, label),
+  ]);
 }

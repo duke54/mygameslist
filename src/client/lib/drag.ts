@@ -7,12 +7,14 @@ import { followDrags, type Handlers, type Motion } from "./pointer";
  * Markup that takes part:
  *   data-game="<appid>"   a game in the list. It can be selected and dragged.
  *   data-held="<appid>"   a game in the collection. It can be dragged.
- *   data-loose            a list whose games touch each other. There, only the artwork and the name of a game
- *                         that is not selected drag it, and its blank parts start a selection box.
+ *                         Unless it is selected, only its artwork and its name drag it. Its other parts start
+ *                         a selection box, as the space around the games does. With Shift or Ctrl every part does.
+ *   data-tag="<label>"    a tag, which can be dragged onto a game.
  *   data-drop="<key>"     a place that accepts games. data-name is its name, data-says replaces "Move to" and the name.
  *   data-scroll           an area with its own scroll bar that follows the pointer during a drag.
  *   data-top              a part that stays at the top of the window while the list scrolls below it.
- *   data-still            a part that leaves the pointer alone, such as buttons and filters.
+ *   data-still            a part that leaves the pointer alone, such as buttons and filters. A selection box can
+ *                         start on the empty space of one that is also marked data-blank.
  */
 interface Options {
   selected: ReadonlySet<number>;
@@ -21,10 +23,15 @@ interface Options {
   canDrop: (appids: number[], key: string) => boolean;
   /** `held` tells that the game came from the collection. */
   onDrop: (appids: number[], key: string, held: boolean) => void;
+  /** True when some of these games do not have the tag yet. */
+  canTag: (label: string, appids: number[]) => boolean;
+  onTag: (label: string, appids: number[]) => void;
 }
 
 export interface Drag {
   appids: number[];
+  /** Set while a tag is dragged. Then `appids` are the games below the pointer. */
+  tag?: string;
   /** What letting go would do, or null where nothing would happen. */
   over: string | null;
   touch: boolean;
@@ -37,6 +44,9 @@ const HEADER = 64;
 /** How far outside the list of groups a dragged group can still be dropped. */
 const NEAR = 60;
 const STILL = "input, select, textarea, label, nav, dialog, [data-still]";
+
+/** True on the empty space of a part marked data-blank: not on a control, and not on text that could be copied. */
+const isBlank = (el: Element) => el.closest("[data-blank]") !== null && !el.closest("a, button, input, select, label, nav, dialog, p, h1, h2, dl, ul") && ![...el.childNodes].some((n) => n.nodeType === Node.TEXT_NODE && n.textContent!.trim());
 
 /** Scrolls the list, or a small list under the pointer, when the pointer is near an edge. */
 function scroll(m: Motion, under: Element | null, area: Element, box: boolean) {
@@ -132,6 +142,39 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
       };
     };
 
+    /** A tag that is dropped on a selected game goes to every selected one. */
+    const dragTag = (label: string): Handlers => {
+      let target: HTMLElement | null = null;
+      let appids: number[] = [];
+      return {
+        start: ({ touch }) => {
+          document.documentElement.classList.add("tagging");
+          setDrag({ appids: [], tag: label, over: null, touch });
+        },
+        frame: (m, under) => {
+          if (m.moved) scroll(m, under, root, false);
+          const place = under?.closest<HTMLElement>("[data-game], [data-held]") ?? null;
+          if (place !== target) {
+            for (const el of root.querySelectorAll("[data-tagged]")) el.removeAttribute("data-tagged");
+            target = place;
+            const { selected, canTag } = latest.current;
+            appids = place ? (selected.has(idOf(place)) && place.hasAttribute("data-game") ? [...selected] : [idOf(place)]) : [];
+            const change = appids.length > 0 && canTag(label, appids);
+            if (change) for (const el of root.querySelectorAll("[data-game], [data-held]")) if (appids.includes(idOf(el))) el.setAttribute("data-tagged", "");
+            const what = appids.length === 1 ? "this game" : `${appids.length} selected games`;
+            setDrag({ appids, tag: label, touch: m.touch, over: change ? `Tag ${what}` : place ? "Has this tag already" : null });
+          }
+          if (ghost.current) ghost.current.style.transform = `translate(${m.x}px, ${m.y}px)`;
+        },
+        end: (_, done) => {
+          document.documentElement.classList.remove("tagging");
+          for (const el of root.querySelectorAll("[data-tagged]")) el.removeAttribute("data-tagged");
+          setDrag(null);
+          if (done && appids.length > 0 && latest.current.canTag(label, appids)) latest.current.onTag(label, appids);
+        },
+      };
+    };
+
     const drawBox = (): Handlers => {
       const before = latest.current.selected;
       // The start stays at its place in the page while the page scrolls.
@@ -167,11 +210,14 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
       const target = e.target as Element;
       const held = target.closest("[data-held]");
       if (held && !target.closest("[data-remove]")) return dragGames(held);
-      if (target.closest(STILL)) return null;
+      const tag = target.closest<HTMLElement>("[data-tag]");
+      if (tag) return dragTag(tag.dataset.tag!);
+      const touch = e.pointerType === "touch";
+      if (target.closest(STILL) && (touch || !isBlank(target))) return null;
       const item = target.closest("[data-game]");
-      if (!item) return e.pointerType === "touch" || target.closest("a, button") ? null : drawBox();
-      const grip = e.pointerType === "touch" || latest.current.selected.has(idOf(item)) || !item.closest("[data-loose]") || target.closest("h3, [data-art]");
-      return grip ? dragGames(item) : drawBox();
+      if (!item) return touch || target.closest("a, button") ? null : drawBox();
+      if (!touch && (e.shiftKey || e.ctrlKey || e.metaKey)) return drawBox();
+      return touch || latest.current.selected.has(idOf(item)) || target.closest("h3 button, [data-art]") ? dragGames(item) : drawBox();
     });
 
     const click = (e: MouseEvent) => {

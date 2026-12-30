@@ -1,7 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, Send, ShoppingCart, X } from "lucide-react";
 import { LIMITS, type Game, type GameDetails } from "../../shared/types";
-import { tree } from "../../shared/tree";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/dates";
 import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
@@ -16,6 +15,7 @@ import { DetailsTab } from "./DetailsTab";
 import { Gallery } from "./Gallery";
 import { releaseText, Score, TagChips } from "./GameParts";
 import { NewsTab } from "./NewsTab";
+import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
 import { PickDialog } from "./PickDialog";
 import { PricesTab } from "./PricesTab";
 import { PriceTag } from "./PriceTag";
@@ -378,11 +378,9 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
           newLabel="New group"
           initialName={groups.length === 0 ? newGroupName(groups) : ""}
           maxLength={LIMITS.nameLength}
-          choices={[
-            ...(place !== null ? [{ key: "wishlist", name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
-            ...tree(groups).filter(({ group: g }) => g.id !== place).map(({ group: g }) => ({ key: `group:${g.id}`, name: pathName(groups, g.id), note: plural(g.appids.length, "game") })),
-          ]}
-          onPick={(key) => move(key === "wishlist" ? null : key.slice("group:".length))}
+          choices={groupChoices(library, { wishlist: place !== null, except: place ? [place] : [] })}
+          taken={groups.map((g) => g.name)}
+          onPick={(key) => move(key === DROP_WISHLIST ? null : key)}
           onCreate={async (title) => {
             const from = whereAre(groups, [appid]);
             const made = await actions.createGroup(title, [appid]);

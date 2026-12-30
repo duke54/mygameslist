@@ -26,6 +26,7 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
     comingSoon: false,
     released: null,
     releaseNote: null,
+    expected: null,
     header: null,
     hero: null,
     capsule: null,
@@ -196,7 +197,7 @@ describe("dynamic lists", () => {
     expect(pool({ from: ["a"], reply: "declined" })).toEqual([4]);
   });
 
-  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], groups: [{ id: "rpg", name: "Role play", parent: "genres", shareSlug: null, appids: [], alert: null }, { id: "genres", name: "Genres", parent: null, shareSlug: null, appids: [], alert: null }] };
+  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], groups: [{ id: "rpg", name: "Role play", parent: "genres", shareSlug: null, appids: [], alert: null, icon: null }, { id: "genres", name: "Genres", parent: null, shareSlug: null, appids: [], alert: null, icon: null }] };
   it("put their criteria into words", () => {
     const f: typeof NO_FILTERS = { ...NO_FILTERS, onSale: true, atLow: true, maxPrice: 10, tags: [5], folder: "rpg", from: ["a", "gone"] };
     const list = inWords(f, "sale", lists);

@@ -4,6 +4,7 @@ import {
   LIMITS,
   PROFILE_COLORS,
   PROFILE_PICTURES,
+  PURCHASE_WAITS,
   REPLIES,
   REVIEW_KINDS,
   REVIEW_LANGUAGES,
@@ -18,6 +19,7 @@ import {
   type WishlistItem,
 } from "../shared/types";
 import { branch, canLieIn, hasRoom, pathTo } from "../shared/tree";
+import { sameName } from "../shared/names";
 import * as alerts from "./alerts";
 import { itadKey, steamKey, type Env } from "./env";
 import * as friends from "./friends";
@@ -164,6 +166,7 @@ app.get("/api/me", async (c) => {
     country: c.var.country,
     canImportPrices: itadKey(c.env) !== null,
     canSeeLibrary: steamKey(c.env) !== null,
+    purchaseWait: await purchases.waitOf(DB, steamId),
   };
   return c.json(me);
 });
@@ -171,7 +174,7 @@ app.get("/api/me", async (c) => {
 app.get("/api/wishlist", async (c) => {
   const { DB } = c.env;
   const { steamId } = c.var;
-  const [items, waiting] = await Promise.all([fetchWishlist(steamId), purchases.isWaiting(DB, steamId)]);
+  const [items, waiting] = await Promise.all([fetchWishlist(steamId), purchases.isWaiting(DB, steamId, now())]);
   if (waiting) await purchases.settlePurchases(DB, steamId, await evidence(c.env, steamId, items), now());
   return c.json(items);
 });
@@ -295,6 +298,7 @@ app.post("/api/groups", async (c) => {
   const before = await store.listGroups(c.env.DB, c.var.steamId);
   const parent = body.parent ?? null;
   if (parent !== null && !before.some((g) => g.id === parent)) return c.json({ error: "bad_request" }, 400);
+  if (before.some((g) => sameName(g.name, name))) return c.json({ error: "name_taken" }, 409);
   if (!hasRoom(before, parent as string | null)) return c.json({ error: "too_deep" }, 409);
   const id = await store.createGroup(c.env.DB, c.var.steamId, name, parent as string | null, now());
   if (!id) return c.json({ error: "too_many_groups" }, 409);
@@ -328,6 +332,9 @@ function isOrderOf(ids: unknown, groups: { id: string }[]): ids is string[] {
   return Array.isArray(ids) && ids.length === known.size && new Set(ids).size === ids.length && ids.every((id) => known.has(id));
 }
 
+/** The name of an icon, and its colour. The browser shows a folder for names that it does not know. */
+const ICON = /^[a-z0-9-]{1,40}(\.[a-z]{1,12})?$/;
+
 app.patch("/api/groups/:id", async (c) => {
   const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
   if (!group) return c.json({ error: "not_found" }, 404);
@@ -335,7 +342,13 @@ app.patch("/api/groups/:id", async (c) => {
   if (body.name !== undefined) {
     const name = parseText(body.name, LIMITS.nameLength);
     if (!name) return c.json({ error: "bad_request" }, 400);
+    const others = await store.listGroups(c.env.DB, c.var.steamId);
+    if (others.some((g) => g.id !== group.id && sameName(g.name, name))) return c.json({ error: "name_taken" }, 409);
     await store.renameGroup(c.env.DB, group.id, name);
+  }
+  if (body.icon !== undefined) {
+    if (body.icon !== null && !(typeof body.icon === "string" && ICON.test(body.icon))) return c.json({ error: "bad_request" }, 400);
+    await store.setIcon(c.env.DB, group.id, body.icon);
   }
   if (typeof body.shared === "boolean" && body.shared !== Boolean(group.shareSlug)) {
     const slug = body.shared ? crypto.randomUUID().replaceAll("-", "") : null;
@@ -437,6 +450,14 @@ app.post("/api/purchases", async (c) => {
   return c.json({ id }, 201);
 });
 
+app.put("/api/purchases/wait", async (c) => {
+  const { hours } = await readJson(c);
+  const wait = PURCHASE_WAITS.find((h) => h === hours);
+  if (!wait) return c.json({ error: "bad_request" }, 400);
+  await purchases.setWait(c.env.DB, c.var.steamId, wait);
+  return c.body(null, 204);
+});
+
 app.put("/api/purchases/:id/added", async (c) => {
   const appids = parseIds((await readJson(c)).appids, LIMITS.gamesPerGroup);
   if (!appids) return c.json({ error: "bad_ids" }, 400);
@@ -517,13 +538,27 @@ app.post("/api/devices/test", async (c) => {
 
 app.get("/api/labels", async (c) => c.json(await store.listLabels(c.env.DB, c.var.steamId)));
 
+/** Adding a tag to no games makes an empty one. Removing it without naming games removes the tag itself. */
 app.on(["POST", "DELETE"], "/api/labels", async (c) => {
   const body = await readJson(c);
   const label = parseText(body.label, LIMITS.labelLength);
+  if (label && c.req.method === "DELETE" && body.appids === undefined) {
+    await store.deleteLabel(c.env.DB, c.var.steamId, label);
+    return c.json(await store.listLabels(c.env.DB, c.var.steamId));
+  }
   const appids = parseIds(body.appids, LIMITS.pricesPerRequest);
   if (!label || !appids) return c.json({ error: "bad_request" }, 400);
   const change = c.req.method === "DELETE" ? store.removeLabel : store.addLabel;
   await change(c.env.DB, c.var.steamId, label, appids);
+  return c.json(await store.listLabels(c.env.DB, c.var.steamId));
+});
+
+app.patch("/api/labels", async (c) => {
+  const body = await readJson(c);
+  const label = parseText(body.label, LIMITS.labelLength);
+  const name = parseText(body.name, LIMITS.labelLength);
+  if (!label || !name) return c.json({ error: "bad_request" }, 400);
+  await store.renameLabel(c.env.DB, c.var.steamId, label, name);
   return c.json(await store.listLabels(c.env.DB, c.var.steamId));
 });
 

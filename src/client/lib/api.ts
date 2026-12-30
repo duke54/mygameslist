@@ -115,7 +115,7 @@ export const api = {
 
   groups: () => send<Group[]>("GET", "/api/groups"),
   createGroup: (name: string, appids: number[], parent: string | null = null) => send<Group>("POST", "/api/groups", { name, appids, parent }),
-  updateGroup: (id: string, change: { name?: string; shared?: boolean }) =>
+  updateGroup: (id: string, change: { name?: string; shared?: boolean; icon?: string | null }) =>
     send<Group>("PATCH", `/api/groups/${id}`, change),
   deleteGroup: (id: string) => send<void>("DELETE", `/api/groups/${id}`),
   /** `move` puts one of the groups inside another one, or at the top level. */
@@ -143,10 +143,14 @@ export const api = {
   startPurchase: (name: string, appids: number[]) => send<{ id: string | null }>("POST", "/api/purchases", { name, appids }),
   setAdded: (id: string, appids: number[]) => send<void>("PUT", `/api/purchases/${id}/added`, { appids }),
   decidePurchase: (id: string, appid: number, bought: boolean) => send<void>("PATCH", `/api/purchases/${id}`, { appid, bought }),
+  setPurchaseWait: (hours: number) => send<void>("PUT", "/api/purchases/wait", { hours }),
   deletePurchase: (id: string) => send<void>("DELETE", `/api/purchases/${id}`),
 
   labels: () => send<Labels>("GET", "/api/labels"),
   addLabel: (label: string, appids: number[]) => send<Labels>("POST", "/api/labels", { label, appids }),
+  /** Takes the tag away from every game. */
+  deleteLabel: (label: string) => send<Labels>("DELETE", "/api/labels", { label }),
+  renameLabel: (label: string, name: string) => send<Labels>("PATCH", "/api/labels", { label, name }),
   removeLabel: (label: string, appids: number[]) => send<Labels>("DELETE", "/api/labels", { label, appids }),
 
   saveProfile: (change: ProfileChange) => send<MyProfile>("PUT", "/api/profile", change),
@@ -176,6 +180,7 @@ export function explain(error: unknown): string {
       signed_out: "The session has ended. Please sign in again.",
       groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
+      name_taken: "Another group has this name already. Every group needs a name of its own.",
       too_deep: `Groups can lie inside each other up to ${LIMITS.groupLevels} levels deep, and not inside themselves.`,
       too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic lists has been reached.`,
       shops_busy: "The price service has been asked too often. Please try again in a few minutes.",

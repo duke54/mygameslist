@@ -1,6 +1,6 @@
 import { ChartLine, MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
 import type { Period, Reply } from "../../shared/types";
-import { formatDate, YEAR } from "../lib/dates";
+import { formatDate, formatExpected, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
 import { PriceTag, ShortPrice } from "./PriceTag";
@@ -61,7 +61,8 @@ export function Score({ entry, short = false }: { entry: Entry; short?: boolean 
 
 export function releaseText(entry: Entry): string {
   if (entry.released) return formatDate(entry.released);
-  return entry.comingSoon ? (entry.releaseNote ?? "Coming soon") : "";
+  if (!entry.comingSoon) return "";
+  return entry.expected ? formatExpected(entry.expected) : (entry.releaseNote ?? "Coming soon");
 }
 
 export function Facts({ entry }: { entry: Entry }) {

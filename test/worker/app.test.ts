@@ -389,6 +389,9 @@ describe("Steam data", () => {
       platforms: { windows: true, steamos_linux: true, steam_deck_compat_category: 3 },
       supported_languages: [{ elanguage: 0 }, { elanguage: -1, eadditionallanguage: 8 }, { eadditionallanguage: 99 }],
     });
+    const planned = (coming_soon_display: string, is_coming_soon = true) => toGame({ id: 9, name: "Nine", release: { is_coming_soon, steam_release_date: 1_800_000_000, coming_soon_display } }).expected;
+    expect(planned("date_quarter")).toEqual({ at: 1_800_000_000, by: "quarter" });
+    expect([planned("text_comingsoon"), planned("date_full", false), game.expected]).toEqual([null, null, null]);
     expect(game).toMatchObject({ kind: "dlc", traits: [2, 22, 23, 28], systems: ["windows", "linux"], deck: "verified", languages: [0, 108] });
     expect(toGame({ id: 8, name: "Eight", platforms: { steam_deck_compat_category: 1 } })).toMatchObject({ kind: "game", traits: [], systems: [], deck: null, languages: [] });
     expect(game).toMatchObject({
@@ -417,6 +420,44 @@ describe("groups and tags", () => {
     expect((await call("DELETE", `${path}/games`, { appids: [1] })).body.appids.sort()).toEqual([2, 3]);
     expect((await call("DELETE", path)).status).toBe(204);
     expect((await call("GET", "/api/groups")).body).toEqual([]);
+  });
+
+  it("gives every group a name of its own", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: a } = await call("POST", "/api/groups", { name: "Co-op", appids: [1] });
+    const { body: b } = await call("POST", "/api/groups", { name: "Inside", parent: a.id });
+    expect(await call("POST", "/api/groups", { name: " CO-OP ", appids: [2] })).toMatchObject({ status: 409, body: { error: "name_taken" } });
+    expect((await call("PATCH", `/api/groups/${b.id}`, { name: "co-op" })).status).toBe(409);
+    expect((await call("PATCH", `/api/groups/${a.id}`, { name: "CO-OP" })).body.name).toBe("CO-OP");
+    expect((await call("GET", "/api/groups")).body.map((g: any) => [g.name, g.appids])).toEqual([["CO-OP", [1]], ["Inside", []]]);
+    // Someone else can use the same name.
+    expect((await as((await signIn(OTHER_ID)).cookie)("POST", "/api/groups", { name: "Co-op" })).status).toBe(201);
+  });
+
+  it("gives a group an icon", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: group } = await call("POST", "/api/groups", { name: "Fights" });
+    const path = `/api/groups/${group.id}`;
+    expect(group.icon).toBeNull();
+    expect((await call("PATCH", path, { icon: "swords.red" })).body).toMatchObject({ name: "Fights", icon: "swords.red" });
+    for (const icon of ["", "<svg>", "a b", "x".repeat(41), 5]) expect((await call("PATCH", path, { icon })).status, String(icon)).toBe(400);
+    expect((await call("GET", "/api/groups")).body[0].icon).toBe("swords.red");
+    expect((await call("PATCH", path, { icon: null })).body.icon).toBeNull();
+  });
+
+  it("creates empty tags, and renames, merges and deletes tags", async () => {
+    const call = as((await signIn()).cookie);
+    expect((await call("POST", "/api/labels", { label: "Short", appids: [] })).body).toEqual({ Short: [] });
+    expect((await call("POST", "/api/labels", { label: "short", appids: [4] })).body).toEqual({ Short: [4] });
+    await call("DELETE", "/api/labels", { label: "Short", appids: [4] });
+    expect((await call("POST", "/api/labels", { label: "Long", appids: [1, 2] })).body).toEqual({ Long: [1, 2], Short: [] });
+    expect((await call("PATCH", "/api/labels", { label: "Long", name: "LONG" })).body).toEqual({ LONG: [1, 2], Short: [] });
+    await call("POST", "/api/labels", { label: "Short", appids: [2, 3] });
+    expect((await call("PATCH", "/api/labels", { label: "LONG", name: "short" })).body).toEqual({ Short: [1, 2, 3] });
+    expect((await call("PATCH", "/api/labels", { label: "Short", name: " " })).status).toBe(400);
+    expect((await as((await signIn(OTHER_ID)).cookie)("DELETE", "/api/labels", { label: "Short" })).body).toEqual({});
+    expect((await call("GET", "/api/labels")).body).toEqual({ Short: [1, 2, 3] });
+    expect((await call("DELETE", "/api/labels", { label: "SHORT" })).body).toEqual({});
   });
 
   it("keeps a game in one group at a time", async () => {
@@ -665,6 +706,27 @@ describe("purchases", () => {
     await age(30);
     expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist, 9 missed"]);
     expect(keys).toEqual([]);
+  });
+
+  it("waits as long as the person likes, and looks again for three days", async () => {
+    const call = await start();
+    const hours = (n: number) => age(n / 24);
+    expect((await call("GET", "/api/me")).body.purchaseWait).toBe(1);
+    await call("POST", "/api/purchases", { name: "Co-op", appids: [1, 2] });
+    expect(await states(call)).toEqual(["Co-op: 1 waiting, 2 waiting"]);
+    expect((await call("PUT", "/api/purchases/wait", { hours: 6 })).status).toBe(204);
+    expect((await call("PUT", "/api/purchases/wait", { hours: 2 })).status).toBe(400);
+    expect((await call("GET", "/api/me")).body.purchaseWait).toBe(6);
+    await hours(2);
+    expect(await states(call)).toEqual(["Co-op: 1 waiting, 2 waiting"]);
+    await hours(5);
+    expect(await states(call)).toEqual(["Co-op: 1 missed wishlist, 2 missed wishlist"]);
+    // The filled cart was paid later.
+    wishlist = [2, 3];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist"]);
+    await hours(72);
+    wishlist = [3];
+    expect(await states(call)).toEqual(["Co-op: 1 bought wishlist, 2 missed wishlist"]);
   });
 
   it("asks Steam which games are owned when a key is set", async () => {

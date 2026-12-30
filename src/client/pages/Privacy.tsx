@@ -18,8 +18,8 @@ export function Privacy() {
         <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
-        <li>Groups, their names and games, the filters saved as dynamic lists, and custom tags.</li>
-        <li>Purchases started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, and whether each was bought. The site never learns what was paid on Steam.</li>
+        <li>Groups, their names, icons and games, the filters saved as dynamic lists, and custom tags.</li>
+        <li>Purchases started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, and whether each was bought, and the chosen time until a game counts as not bought. The site never learns what was paid on Steam.</li>
         <li>Alerts on groups, the reports they produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
@@ -31,7 +31,7 @@ export function Privacy() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        layout, the parts of the page that are open, review languages and games in the Collection on the device, and a purchase in progress until the tab is closed.
+        layout and tabs, the parts of the page that are open, review languages, how often to ask Steam, the wishlist's prices at the last visit and games in the Collection on the device, and a purchase in progress until the tab is closed.
       </p>
 
       <h2>Sharing</h2>

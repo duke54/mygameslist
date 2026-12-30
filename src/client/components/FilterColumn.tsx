@@ -111,7 +111,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         )}
       </div>
 
-      <Fold id="price" title="Narrow by price" used={used(f.maxPrice !== null) + used(f.onSale) + used(f.hideFree) + used(f.minDiscount !== null) + used(f.atLow)} open>
+      <Fold id="price" title="Filter by price" used={used(f.maxPrice !== null) + used(f.onSale) + used(f.hideFree) + used(f.minDiscount !== null) + used(f.atLow)} open>
         <PriceLimit highest={highest} value={f.maxPrice} money={library.money} onChange={(maxPrice) => filter({ maxPrice })} />
         <hr className="my-1.5 border-line" />
         <Check label="On sale" checked={f.onSale} onChange={(onSale) => filter({ onSale })} />
@@ -126,19 +126,19 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         )}
       </Fold>
 
-      <Fold id="reviews" title="Narrow by user reviews" used={used(f.minReviews !== null)}>
+      <Fold id="reviews" title="Filter by user reviews" used={used(f.minReviews !== null)}>
         {REVIEWS.map((n) => (
           <Check key={n} label={`${n}% positive or more`} checked={f.minReviews === n} onChange={(on) => filter({ minReviews: on ? n : null })} />
         ))}
       </Fold>
 
-      <Fold id="tags" title="Narrow by tag" used={f.tags.length + f.notTags.length} open>
+      <Fold id="tags" title="Filter by tag" used={f.tags.length + f.notTags.length} open>
         <Long items={common.tags} short={SHORT.tags} chosen={[...f.tags, ...f.notTags]} find="search for more tags">
           {({ id, name }) => <Check key={id} label={name} count={counts.tags.get(id) ?? 0} checked={f.tags.includes(id)} onChange={() => tagFlip.want(id)} refused={f.notTags.includes(id)} onRefuse={() => tagFlip.refuse(id)} />}
         </Long>
       </Fold>
 
-      <Fold id="labels" title="Narrow by my tags" used={f.labels.length + f.notLabels.length} open>
+      <Fold id="labels" title="Filter by my tags" used={f.labels.length + f.notLabels.length} open>
         {Object.keys(labels).length === 0 && <p className="py-1 text-sm text-soft">Tags of one's own appear here. Select games in the list, then choose "Tag".</p>}
         <Long items={Object.keys(labels).map((label) => ({ id: label, name: label }))} short={SHORT.labels} chosen={[...f.labels, ...f.notLabels]} find="search for more tags">
           {({ id, name }) => <Check key={id} label={name} count={counts.labels.get(id) ?? 0} checked={f.labels.includes(id)} onChange={() => labelFlip.want(id)} refused={f.notLabels.includes(id)} onRefuse={() => labelFlip.refuse(id)} />}
@@ -146,7 +146,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
       </Fold>
 
       {kind !== "folder" && (
-        <Fold id="folder" title="Narrow by group" used={used(f.folder !== null)} open>
+        <Fold id="folder" title="Filter by group" used={used(f.folder !== null)} open>
           <Pick
             label="Group"
             hidden
@@ -163,7 +163,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
       )}
 
       {(friends || kind === "recommended" || asksFriends(f)) && (
-        <Fold id="friends" title="Narrow by friends" used={used(f.recommended) + f.from.length + used(f.reply !== "open")}>
+        <Fold id="friends" title="Filter by friends" used={used(f.recommended) + f.from.length + used(f.reply !== "open")}>
           {kind !== "recommended" && <Check label="Recommended by friends" checked={f.recommended} onChange={(recommended) => filter({ recommended })} />}
           {friends && <FriendFilter library={library} entries={entries} filters={f} onChange={filter} />}
           {(kind === "recommended" || (kind === "dynamic" && asksFriends(f))) && (
@@ -178,7 +178,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         ))}
       </Fold>
 
-      <Fold id="release" title="Narrow by release" used={used(f.status !== "all")}>
+      <Fold id="release" title="Filter by release" used={used(f.status !== "all")}>
         <Check label="Released" checked={f.status === "released"} onChange={(on) => filter({ status: on ? "released" : "all" })} />
         <Check label="Not released yet" checked={f.status === "upcoming"} onChange={(on) => filter({ status: on ? "upcoming" : "all" })} />
       </Fold>
@@ -206,7 +206,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         );
         // Steam has the Deck between accessibility and VR.
         return key !== "vr" ? section : [
-          <Fold key="deck" id="deck" title="Narrow by Deck compatibility" used={f.deck.length}>
+          <Fold key="deck" id="deck" title="Filter by Deck compatibility" used={f.deck.length}>
             {(Object.keys(DECK_NAMES) as Deck[]).map((d) => (
               <Check key={d} label={DECK_NAMES[d]} count={counts.deck.get(d) ?? 0} checked={f.deck.includes(d)} onChange={() => filter({ deck: toggled(f.deck, d) })} />
             ))}
@@ -215,7 +215,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         ];
       })}
 
-      <Fold id="systems" title="Narrow by OS" used={f.systems.length}>
+      <Fold id="systems" title="Filter by OS" used={f.systems.length}>
         {SYSTEMS.map((s) => (
           <Check key={s} label={SYSTEM_NAMES[s]} count={counts.systems.get(s) ?? 0} checked={f.systems.includes(s)} onChange={() => filter({ systems: toggled(f.systems, s) })} />
         ))}

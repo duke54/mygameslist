@@ -2,48 +2,30 @@ import { useDeferredValue, useMemo, useState } from "react";
 import { FolderPlus, Pin, X } from "lucide-react";
 import { tree } from "../../shared/tree";
 import { LIMITS } from "../../shared/types";
-import { DROP_WISHLIST } from "../components/GroupRail";
+import { DROP_WISHLIST, groupChoices } from "../components/GroupDialogs";
 import { PickDialog } from "../components/PickDialog";
 import { PriceTag } from "../components/PriceTag";
 import { Art, Link, plural } from "../components/ui";
-import { GOALS, isBuyable, planBudget, type Goal } from "../lib/budget";
+import { GOALS, isBuyable, planBudget, readBudget, saveBudget, type BudgetSettings, type Goal } from "../lib/budget";
 import { pathName } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { openGame } from "../lib/gameWindow";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
-const SAVED = "budget";
-
-interface Settings {
-  /** In whole currency units. */
-  amount: number;
-  goal: Goal;
-  onSale: boolean;
-}
-
-function readSettings(): Settings {
-  try {
-    const { amount, goal, onSale } = JSON.parse(localStorage.getItem(SAVED) ?? "{}") as Partial<Settings>;
-    return { amount: amount && amount > 0 ? amount : 40, goal: goal && Object.hasOwn(GOALS, goal) ? goal : "wanted", onSale: onSale ?? true };
-  } catch {
-    return { amount: 40, goal: "wanted", onSale: true };
-  }
-}
-
 /** Suggests the set of games that makes the most of an amount of money. */
 export function BudgetPage({ library, say }: { library: Library; say: (message: string) => void }) {
   const { entries, groups, branches, folders, money, actions } = library;
-  const [settings, setSettings] = useState(readSettings);
+  const [settings, setSettings] = useState(readBudget);
   const [source, setSource] = useState("");
   const [pinned, setPinned] = useState<ReadonlySet<number>>(new Set());
   const [skipped, setSkipped] = useState<ReadonlySet<number>>(new Set());
   const [saving, setSaving] = useState(false);
   const { amount, goal, onSale } = settings;
 
-  const change = (part: Partial<Settings>) => {
+  const change = (part: Partial<BudgetSettings>) => {
     const next = { ...settings, ...part };
-    localStorage.setItem(SAVED, JSON.stringify(next));
+    saveBudget(next);
     setSettings(next);
   };
   const toggle = (set: ReadonlySet<number>, appid: number, on: boolean) => {
@@ -111,7 +93,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
             </label>
             <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="">Wishlist and all groups</option>
-              <option value={DROP_WISHLIST}>Wishlist</option>
+              <option value={DROP_WISHLIST}>Wishlist (unsorted)</option>
               {tree(groups).map(({ group: g }) => (
                 <option key={g.id} value={g.id}>
                   {pathName(groups, g.id)}
@@ -201,7 +183,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
           newLabel="New group"
           initialName={`Plan for ${money(limit)}`}
           maxLength={LIMITS.nameLength}
-          choices={[]}
+          choices={groupChoices(library, { wishlist: false })}
           onCreate={async (name) => {
             const group = await actions.createGroup(name, plan.games.map((e) => e.appid));
             if (group) {
@@ -210,7 +192,11 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
             }
             return group;
           }}
-          onPick={async () => null}
+          onPick={async (key) => {
+            const done = await actions.moveGames(plan.games.map((e) => e.appid), key);
+            if (done) navigate(`/groups/${key}`);
+            return done;
+          }}
           onClose={() => setSaving(false)}
         />
       )}

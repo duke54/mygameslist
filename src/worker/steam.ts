@@ -176,6 +176,8 @@ interface StoreItem {
     steam_release_date?: number;
     is_coming_soon?: boolean;
     custom_release_date_message?: string;
+    /** How exact the date of an unreleased game is, such as "date_quarter". */
+    coming_soon_display?: string;
   };
   best_purchase_option?: {
     final_price_in_cents?: string;
@@ -185,6 +187,14 @@ interface StoreItem {
     discount_pct?: number;
     active_discounts?: { discount_end_date?: number }[];
   };
+}
+
+const PRECISION: Record<string, NonNullable<Game["expected"]>["by"]> = { date_full: "day", date_month: "month", date_quarter: "quarter", date_year: "year" };
+
+/** Steam dates an unreleased game with the end of the month, quarter or year that is announced. */
+function expectedRelease({ is_coming_soon, steam_release_date: at, coming_soon_display = "" }: NonNullable<StoreItem["release"]>): Game["expected"] {
+  const by = PRECISION[coming_soon_display];
+  return is_coming_soon && at && by ? { at, by } : null;
 }
 
 /** Finds games by name, for recommending a game that is not on the wishlist. */
@@ -259,6 +269,7 @@ export function toGame(item: StoreItem): Game {
     comingSoon: release.is_coming_soon === true,
     released: release.is_coming_soon ? null : (release.steam_release_date ?? null),
     releaseNote: release.custom_release_date_message ?? null,
+    expected: expectedRelease(release),
     header: assetUrl(item, item.assets?.header),
     hero: assetUrl(item, item.assets?.library_hero),
     capsule: assetUrl(item, item.assets?.library_capsule),

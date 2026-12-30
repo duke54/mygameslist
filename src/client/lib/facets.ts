@@ -34,7 +34,7 @@ export const VR_SUPPORTED = 53;
 export const TRAIT_SECTIONS: TraitSection[] = [
   {
     key: "players",
-    title: "Narrow by number of players",
+    title: "Filter by number of players",
     parts: [
       {
         options: [
@@ -46,7 +46,7 @@ export const TRAIT_SECTIONS: TraitSection[] = [
   },
   {
     key: "features",
-    title: "Narrow by feature",
+    title: "Filter by feature",
     parts: [
       {
         options: [
@@ -59,7 +59,7 @@ export const TRAIT_SECTIONS: TraitSection[] = [
   },
   {
     key: "controller",
-    title: "Narrow by controller support",
+    title: "Filter by controller support",
     parts: [
       {
         options: [
@@ -71,7 +71,7 @@ export const TRAIT_SECTIONS: TraitSection[] = [
   },
   {
     key: "accessibility",
-    title: "Narrow by accessibility feature",
+    title: "Filter by accessibility feature",
     parts: [
       { title: "Gameplay", options: [[78, "Adjustable Difficulty"], [79, "Save Anytime"]] },
       {
@@ -91,7 +91,7 @@ export const TRAIT_SECTIONS: TraitSection[] = [
       },
     ],
   },
-  { key: "vr", title: "Narrow by VR support", parts: [{ options: [[VR_ONLY, "VR Only"], [VR_SUPPORTED, "VR Supported"]] }] },
+  { key: "vr", title: "Filter by VR support", parts: [{ options: [[VR_ONLY, "VR Only"], [VR_SUPPORTED, "VR Supported"]] }] },
 ];
 
 export const TRAIT_NAMES: Readonly<Record<number, string>> = Object.fromEntries(TRAIT_SECTIONS.flatMap((s) => s.parts.flatMap((p) => p.options)));

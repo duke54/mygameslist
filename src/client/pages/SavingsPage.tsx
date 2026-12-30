@@ -1,16 +1,17 @@
 import { useState, type ReactNode } from "react";
 import { Check, ChevronRight, CircleHelp, PiggyBank, RefreshCw, Trash2, X } from "lucide-react";
-import type { Purchase, PurchaseGame } from "../../shared/types";
+import { PURCHASE_WAITS, type Purchase, type PurchaseGame } from "../../shared/types";
 import { percentOff } from "../../shared/money";
 import { Art, Dialog, Link, plural, type Say } from "../components/ui";
-import { formatDate } from "../lib/dates";
+import { formatDate, formatMoment } from "../lib/dates";
 import { openGame } from "../lib/gameWindow";
+import { REFRESH_HOURS } from "../lib/refresh";
 import { boughtIn, savingOf, savingsOf, type Saving } from "../lib/purchases";
 import type { Library } from "../lib/useLibrary";
 
 /** What was bought with this site, and how much less it cost than at the standard prices. */
 export function SavingsPage({ library, say }: { library: Library; say: Say }) {
-  const { purchases, entries, canSeeLibrary, actions } = library;
+  const { purchases, entries, canSeeLibrary, actions, purchaseWait, readAt } = library;
   const [checking, setChecking] = useState(false);
   const [removing, setRemoving] = useState<Purchase | null>(null);
   const totals = savingsOf(purchases);
@@ -52,9 +53,12 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
               <h2 className="text-xl">{plural(count, "game")} waiting for confirmation</h2>
               <p className="mt-1 max-w-[65ch] text-soft">
                 {canSeeLibrary
-                  ? "A game counts as bought once it is in the Steam library or, where Steam does not show the library, once it has left the wishlist."
-                  : "A game counts as bought once it has left the Steam wishlist."}{" "}
-                A game that stays on the wishlist for three days counts as not bought.
+                  ? "A game counts as bought as soon as it is in the Steam library or, where Steam does not show the library, as soon as it has left the wishlist."
+                  : "A game counts as bought as soon as it has left the Steam wishlist."}{" "}
+                Steam is asked every two minutes at first, and at every return to this page. A game that is still on the wishlist after {hoursText(purchaseWait)} counts as not bought. It changes to bought if it leaves the wishlist within three days.
+              </p>
+              <p role="status" className="mt-1 text-sm text-soft">
+                {readAt > 0 && `Last checked: ${formatMoment(readAt)}`}
               </p>
             </div>
             <button className="btn max-sm:w-full" disabled={checking} onClick={() => void check()}>
@@ -167,6 +171,8 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
         </div>
       )}
 
+      <Updates library={library} say={say} />
+
       <p className="mt-5 flex gap-2 text-sm text-soft">
         <CircleHelp size={18} className="mt-0.5 shrink-0" aria-hidden />
         <span>
@@ -194,6 +200,54 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
         </Dialog>
       )}
     </>
+  );
+}
+
+const hoursText = (hours: number) => (hours === 72 ? "3 days" : hours === 24 ? "1 day" : plural(hours, "hour"));
+
+/** How often Steam is asked, and when a game counts as not bought. */
+function Updates({ library, say }: { library: Library; say: Say }) {
+  const { refreshHours, purchaseWait, readAt, actions } = library;
+  return (
+    <section className="panel mt-4 p-4 sm:p-5" aria-label="Updates from Steam">
+      <h2 className="text-xl">Updates from Steam</h2>
+      <div className="mt-3 grid gap-x-6 gap-y-4 sm:grid-cols-2">
+        <div>
+          <label className="label" htmlFor="refresh-hours">
+            Read the wishlist and the prices again
+          </label>
+          <select id="refresh-hours" className="field" value={refreshHours} onChange={(e) => actions.setRefreshHours(Number(e.target.value))}>
+            {REFRESH_HOURS.map((h) => (
+              <option key={h} value={h}>
+                {h === 0 ? "Only when the site is opened" : h === 1 ? "Every hour" : `Every ${h} hours`}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-sm text-soft">Applies while the site is open in this browser. Opening the site always reads both.{readAt > 0 && ` Last read: ${formatMoment(readAt)}.`}</p>
+        </div>
+        <div>
+          <label className="label" htmlFor="purchase-wait">
+            A game still on the wishlist counts as not bought after
+          </label>
+          <select
+            id="purchase-wait"
+            className="field"
+            value={purchaseWait}
+            onChange={async (e) => {
+              const hours = Number(e.target.value);
+              if (await actions.setPurchaseWait(hours)) say(`Games count as not bought after ${hoursText(hours)}.`);
+            }}
+          >
+            {PURCHASE_WAITS.map((h) => (
+              <option key={h} value={h}>
+                {hoursText(h)}
+              </option>
+            ))}
+          </select>
+          <p className="mt-1.5 text-sm text-soft">A longer time suits carts that are paid later. A bought game is recognised at the next check in any case.</p>
+        </div>
+      </div>
+    </section>
   );
 }
 

@@ -1,8 +1,7 @@
-import { LIMITS, type Game, type Purchase, type PurchaseGame } from "../shared/types";
+import { LIMITS, PURCHASE_SECOND_LOOK, type Game, type Purchase, type PurchaseGame } from "../shared/types";
 
-const DAY = 86_400;
-/** A game that is still on the wishlist after this time was not bought. */
-const WAIT = 3 * DAY;
+const HOUR = 3600;
+const DAY = 24 * HOUR;
 /** Games that Steam gives no sign about are asked about for this long. */
 const ASK = 30 * DAY;
 
@@ -65,41 +64,61 @@ export async function setAdded(db: D1Database, steamId: string, id: string, appi
   return meta.changes > 0;
 }
 
-export async function isWaiting(db: D1Database, steamId: string): Promise<boolean> {
+/** Hours after which a game that is still on the wishlist counts as not bought. */
+export async function waitOf(db: D1Database, steamId: string): Promise<number> {
+  const row = await db.prepare("SELECT purchase_wait AS hours FROM users WHERE steam_id = ?1").bind(steamId).first<{ hours: number }>();
+  return row?.hours ?? 1;
+}
+
+export async function setWait(db: D1Database, steamId: string, hours: number) {
+  await db.prepare("UPDATE users SET purchase_wait = ?2 WHERE steam_id = ?1").bind(steamId, hours).run();
+}
+
+/**
+ * Games without a final answer. Someone may leave a filled cart for a day, so a game that counted as not bought
+ * because it was still wished for gets a second look. Needs the purchase as p, its game as g, and the time as ?2.
+ */
+const UNDECIDED = `(g.state = 'waiting' OR (g.state = 'missed' AND g.decided_by = 'wishlist' AND p.started_at > ?2 - ${PURCHASE_SECOND_LOOK}))`;
+
+export async function isWaiting(db: D1Database, steamId: string, now: number): Promise<boolean> {
   const row = await db
-    .prepare("SELECT 1 AS yes FROM purchases p JOIN purchase_games g ON g.purchase_id = p.id WHERE p.steam_id = ?1 AND g.state = 'waiting' LIMIT 1")
-    .bind(steamId)
+    .prepare(`SELECT 1 AS yes FROM purchases p JOIN purchase_games g ON g.purchase_id = p.id WHERE p.steam_id = ?1 AND ${UNDECIDED} LIMIT 1`)
+    .bind(steamId, now)
     .first();
   return row !== null;
 }
 
 /**
- * Decides which waiting games were bought. A game in the library was. Without a view of the library, and for
- * add-ons, which the library may leave out, a game counts as bought once it has left the wishlist.
+ * Decides which games were bought. A game in the library was. Without a view of the library, and for
+ * add-ons, which the library may leave out, a game counts as bought as soon as it has left the wishlist.
+ * One that stays there proves nothing at first, because the cart may be paid later. It counts as not bought
+ * after the time that the person has chosen.
  */
 export async function settlePurchases(db: D1Database, steamId: string, { wishlist, owned }: Evidence, now: number) {
+  const wait = (await waitOf(db, steamId)) * HOUR;
   const waiting = "state = 'waiting' AND purchase_id IN (SELECT id FROM purchases WHERE steam_id = ?1)";
+  const undecided = `(purchase_id, appid) IN (SELECT g.purchase_id, g.appid FROM purchases p JOIN purchase_games g ON g.purchase_id = p.id WHERE p.steam_id = ?1 AND ${UNDECIDED})`;
   const olderThan = "purchase_id IN (SELECT id FROM purchases WHERE steam_id = ?1 AND started_at < ?3)";
   const wished = JSON.stringify([...wishlist]);
   const steps = [];
   if (owned) {
     steps.push(
       db
-        .prepare(`UPDATE purchase_games SET state = 'bought', decided_by = 'library', decided_at = ?3 WHERE ${waiting} AND appid IN (SELECT value FROM json_each(?2))`)
-        .bind(steamId, JSON.stringify([...owned]), now),
+        .prepare(`UPDATE purchase_games SET state = 'bought', decided_by = 'library', decided_at = ?2 WHERE ${undecided} AND appid IN (SELECT value FROM json_each(?3))`)
+        .bind(steamId, now, JSON.stringify([...owned])),
     );
   }
   if (wishlist.size > 0) {
     steps.push(
       db
         .prepare(
-          `UPDATE purchase_games SET state = 'bought', decided_by = 'wishlist', decided_at = ?3
-           WHERE ${waiting} AND wished = 1 AND (is_dlc = 1 OR ?4) AND appid NOT IN (SELECT value FROM json_each(?2))`,
+          `UPDATE purchase_games SET state = 'bought', decided_by = 'wishlist', decided_at = ?2
+           WHERE ${undecided} AND wished = 1 AND (is_dlc = 1 OR ?4) AND appid NOT IN (SELECT value FROM json_each(?3))`,
         )
-        .bind(steamId, wished, now, owned ? 0 : 1),
+        .bind(steamId, now, wished, owned ? 0 : 1),
       db
         .prepare(`UPDATE purchase_games SET state = 'missed', decided_by = 'wishlist', decided_at = ?4 WHERE ${waiting} AND ${olderThan} AND appid IN (SELECT value FROM json_each(?2))`)
-        .bind(steamId, wished, now - WAIT, now),
+        .bind(steamId, wished, now - wait, now),
     );
   }
   steps.push(

@@ -8,7 +8,9 @@ import { byGame, dynamicPool, filterEntries, toEntries, type Entry } from "./gam
 import { formatLike, percentOff } from "../../shared/money";
 import { confirmedSince, PURCHASES_CHANGED, savingOf } from "./purchases";
 import { navigate } from "./router";
+import { checkGap, keepRefreshHours, openPurchase, readRefreshHours } from "./refresh";
 import { readView } from "./view";
+import { nextVisit, readVisit, VISIT, type Visit } from "./visits";
 
 /** Where the browser keeps the games in the collection. */
 export const COLLECTION = "collection";
@@ -43,6 +45,8 @@ export function useLibrary(me: Me, say: Say) {
   const [labels, setLabels] = useState<Labels>({});
   const [purchases, setPurchases] = useState<Purchase[]>([]);
   const checkedAt = useRef(0);
+  /** The last check that Steam answered, in Unix seconds. */
+  const [checkedOnce, setCheckedOnce] = useState(0);
   const [friends, setFriends] = useState<Friend[]>([]);
   const [received, setReceived] = useState<Received[]>([]);
   const [sent, setSent] = useState<Sent[]>([]);
@@ -51,6 +55,11 @@ export function useLibrary(me: Me, say: Say) {
   const [lows, setLows] = useState<Record<number, PastLows>>({});
   const [importing, setImporting] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const [visit, setVisit] = useState<Visit | null>(null);
+  const [refreshHours, setRefreshHours] = useState(readRefreshHours);
+  const [purchaseWait, setPurchaseWait] = useState(me.purchaseWait);
+  /** When Steam was last read, in Unix seconds. */
+  const [readAt, setReadAt] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -83,7 +92,9 @@ export function useLibrary(me: Me, say: Say) {
       await api.games(ids, (batch) => {
         if (current) setGames((map) => new Map([...map, ...batch.map((g) => [g.appid, g] as const)]));
       });
-      if (current) setSettled(true);
+      if (!current) return;
+      setReadAt(unixNow());
+      setSettled(true);
     })().catch((e) => {
       if (!current) return;
       setError(explain(e));
@@ -93,6 +104,15 @@ export function useLibrary(me: Me, say: Say) {
       current = false;
     };
   }, [attempt]);
+
+  // The prices of this visit are kept, so that the next one can tell which have fallen.
+  useEffect(() => {
+    if (!settled) return;
+    const prices = Object.fromEntries([...games.values()].flatMap((g) => (g.price && !g.isFree ? [[g.appid, g.price.final]] : [])));
+    const next = nextVisit(readVisit(), `${me.steamId} ${me.country}`, prices, unixNow());
+    localStorage.setItem(VISIT, JSON.stringify(next));
+    setVisit(next);
+  }, [settled, games, me.steamId, me.country]);
 
   // Lowest prices are read once all games are in, because loading them also records today's prices.
   useEffect(() => {
@@ -197,6 +217,7 @@ export function useLibrary(me: Me, say: Say) {
   const checkPurchases = useCallback(async () => {
     checkedAt.current = Date.now();
     const items = await api.wishlist();
+    setCheckedOnce(unixNow());
     // A wishlist that suddenly looks empty has become private.
     if (items.length > 0) {
       setWishlist(items);
@@ -204,6 +225,28 @@ export function useLibrary(me: Me, say: Say) {
     }
     await readPurchases();
   }, [load, readPurchases]);
+
+  /** Reads the wishlist and every price again, without disturbing the page. */
+  const refresh = useCallback(async () => {
+    setReadAt(unixNow());
+    await checkPurchases();
+    const fresh: Game[] = [];
+    await api.games([...requested.current], (batch) => fresh.push(...batch));
+    setGames((map) => new Map([...map, ...fresh.map((g) => [g.appid, g] as const)]));
+  }, [checkPurchases]);
+
+  // Looks once a minute whether something is due. A computer that slept catches up this way.
+  useEffect(() => {
+    if (!settled) return;
+    const timer = setInterval(() => {
+      const now = unixNow();
+      const started = openPurchase(purchases, now);
+      // The person may be paying on Steam, so purchases are checked in the background too.
+      if (started !== null && now - checkedAt.current / 1000 >= checkGap(now - started)) void checkPurchases().catch(() => {});
+      else if (refreshHours && document.visibilityState === "visible" && now - readAt >= refreshHours * 3600) void refresh().catch(() => {});
+    }, 60_000);
+    return () => clearInterval(timer);
+  }, [settled, purchases, refreshHours, readAt, checkPurchases, refresh]);
 
   useEffect(() => {
     if (status !== "ready") return;
@@ -214,7 +257,7 @@ export function useLibrary(me: Me, say: Say) {
   }, [status, readPurchases]);
 
   // A purchase ends on Steam, so the return to this page is the moment to look.
-  const waiting = purchases.some((p) => p.games.some((g) => g.state === "waiting"));
+  const waiting = openPurchase(purchases, unixNow()) !== null;
   useEffect(() => {
     if (!waiting) return;
     const look = () => {
@@ -299,7 +342,7 @@ export function useLibrary(me: Me, say: Say) {
         }
         return done;
       },
-      async updateGroup(id: string, change: { name?: string; shared?: boolean }) {
+      async updateGroup(id: string, change: { name?: string; shared?: boolean; icon?: string | null }) {
         const group = await attemptChange(api.updateGroup(id, change));
         if (group) replace(group);
         return group;
@@ -342,20 +385,26 @@ export function useLibrary(me: Me, say: Say) {
         if (map) setLabels(map);
         return map;
       },
-      /** Gives every game with the old tag the new one. An existing tag of that name takes the games in. */
-      async renameLabel(label: string, name: string, appids: number[]) {
-        const change = async () => {
-          // To the server, tags that differ in upper and lower case only are the same tag.
-          if (label.toLowerCase() === name.toLowerCase()) {
-            await api.removeLabel(label, appids);
-            return api.addLabel(name, appids);
-          }
-          await api.addLabel(name, appids);
-          return api.removeLabel(label, appids);
-        };
-        const map = await attemptChange(change());
+      /** Takes the tag away from every game. */
+      async deleteLabel(label: string) {
+        const map = await attemptChange(api.deleteLabel(label));
         if (map) setLabels(map);
         return map;
+      },
+      /** An existing tag of the new name takes the games in. */
+      async renameLabel(label: string, name: string) {
+        const map = await attemptChange(api.renameLabel(label, name));
+        if (map) setLabels(map);
+        return map;
+      },
+      setRefreshHours(hours: number) {
+        keepRefreshHours(hours);
+        setRefreshHours(hours);
+      },
+      async setPurchaseWait(hours: number) {
+        const done = await attemptChange(api.setPurchaseWait(hours).then(() => true));
+        if (done) setPurchaseWait(hours);
+        return done;
       },
       async acceptInvite(code: string) {
         const list = await attemptChange(api.acceptInvite(code));
@@ -416,6 +465,11 @@ export function useLibrary(me: Me, say: Say) {
     labels,
     purchases,
     canSeeLibrary: me.canSeeLibrary,
+    visit,
+    refreshHours,
+    purchaseWait,
+    /** When the wishlist was last read, in Unix seconds. */
+    readAt: Math.max(readAt, checkedOnce),
     friends,
     received,
     sent,
@@ -426,6 +480,8 @@ export function useLibrary(me: Me, say: Say) {
     actions,
   };
 }
+
+const unixNow = () => Math.floor(Date.now() / 1000);
 
 const inOrder = <T extends { id: string }>(list: T[], ids: string[]) => [...list].sort((a, b) => ids.indexOf(a.id) - ids.indexOf(b.id));
 

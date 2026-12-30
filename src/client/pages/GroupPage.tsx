@@ -1,11 +1,13 @@
 import { useMemo, useState } from "react";
-import { Bell, Folder as FolderIcon, FolderInput, FolderPlus, Link2, Pencil, Send, Trash2 } from "lucide-react";
+import { Bell, FolderInput, FolderPlus, Link2, Pencil, Send, Shapes, Trash2 } from "lucide-react";
 import type { Group } from "../../shared/types";
 import { branch, hasRoom, inside, pathTo } from "../../shared/tree";
 import { AlertDialog } from "../components/AlertDialog";
 import { Dashboard } from "../components/Dashboard";
 import { Folder } from "../components/Folder";
 import { MoveGroupDialog, NewGroupDialog } from "../components/GroupDialogs";
+import { GroupIcon } from "../components/GroupIcon";
+import { IconDialog } from "../components/IconDialog";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { RenameDialog } from "../components/RenameDialog";
 import { CopyField, Dialog, Link, plural, type Say } from "../components/ui";
@@ -20,7 +22,7 @@ interface Props {
 
 export function GroupPage({ library, group, say }: Props) {
   const { entries, groups, branches, actions } = library;
-  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | "move" | "new" | null>(null);
+  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | "move" | "new" | "icon" | null>(null);
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
   /** With the games of the groups inside, for everything that is done with the whole group. */
   const all = branches.get(group.id) ?? games;
@@ -39,7 +41,11 @@ export function GroupPage({ library, group, say }: Props) {
           <Dashboard
             library={library}
             name={group.name}
-            icon={<FolderIcon size={24} className="shrink-0 fill-link/20 text-link" aria-hidden />}
+            icon={
+              <button className="btn btn-quiet btn-icon -mx-1.5 shrink-0" onClick={() => setDialog("icon")} aria-label="Change the icon" title="Change the icon">
+                <GroupIcon icon={group.icon} size={26} />
+              </button>
+            }
             above={pathTo(groups, group.parent)}
             group={group}
             games={all}
@@ -51,6 +57,7 @@ export function GroupPage({ library, group, say }: Props) {
               { label: group.shareSlug ? "Shared link" : "Share", Icon: Link2, run: () => setDialog("share"), direct: true },
               { label: "Recommend", Icon: Send, run: () => setDialog("recommend"), disabled: all.length === 0, direct: true },
               { label: "Rename", Icon: Pencil, run: () => setDialog("rename") },
+              { label: "Change icon", Icon: Shapes, run: () => setDialog("icon") },
               { label: "Move into a group", Icon: FolderInput, run: () => setDialog("move") },
               { label: "New group inside", Icon: FolderPlus, run: () => setDialog("new"), disabled: !hasRoom(groups, group.id) },
               { label: "Delete", Icon: Trash2, run: () => setDialog("delete") },
@@ -72,7 +79,8 @@ export function GroupPage({ library, group, say }: Props) {
 
       {dialog === "alert" && <AlertDialog library={library} group={group} games={all} say={say} onClose={close} />}
       {dialog === "recommend" && <RecommendDialog library={library} appids={[...new Set(all.map((e) => e.appid))]} say={say} onClose={close} />}
-      {dialog === "rename" && <RenameDialog name={group.name} onSave={(name) => actions.updateGroup(group.id, { name })} onClose={close} />}
+      {dialog === "rename" && <RenameDialog name={group.name} taken={groups.filter((g) => g !== group).map((g) => g.name)} onSave={(name) => actions.updateGroup(group.id, { name })} onClose={close} />}
+      {dialog === "icon" && <IconDialog title={`Icon for "${group.name}"`} icon={group.icon} onSave={(icon) => actions.updateGroup(group.id, { icon })} onClose={close} />}
       {dialog === "move" && <MoveGroupDialog library={library} group={group} say={say} onClose={close} />}
       {dialog === "new" && <NewGroupDialog library={library} parent={group.id} say={say} onClose={close} />}
       {dialog === "share" && <Share group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}

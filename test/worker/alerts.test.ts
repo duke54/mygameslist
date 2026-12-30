@@ -16,7 +16,7 @@ const HOUR = 3600;
 
 function game(appid: number, cents: number | null, off = 0, ends: number | null = null): Game {
   return {
-    appid, name: `Game ${appid}`, isDlc: false, kind: "game", traits: [], systems: [], deck: null, languages: [], isFree: false, comingSoon: false, released: null, releaseNote: null,
+    appid, name: `Game ${appid}`, isDlc: false, kind: "game", traits: [], systems: [], deck: null, languages: [], isFree: false, comingSoon: false, released: null, releaseNote: null, expected: null,
     header: null, hero: null, capsule: null, tags: [], reviews: null,
     price: cents === null ? null : { final: cents, regular: Math.round(cents / (1 - off / 100)), discount: off, text: `$${(cents / 100).toFixed(2)}`, regularText: "", discountEnds: ends },
   };
