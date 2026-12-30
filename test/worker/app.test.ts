@@ -115,6 +115,22 @@ const as = (cookie: string) => async (method: string, path: string, json?: unkno
   return { status: res.status, body: res.status === 204 ? null : ((await res.json()) as any) };
 };
 
+describe("encryption", () => {
+  it("moves public addresses to https before anything else happens", async () => {
+    const res = await app.request("http://games.example.dev/auth/steam?to=%2F", {}, env);
+    expect(res.status).toBe(308);
+    expect(res.headers.get("Location")).toBe("https://games.example.dev/auth/steam?to=%2F");
+    expect(res.headers.getSetCookie()).toEqual([]);
+  });
+
+  it("leaves computers and home networks alone", async () => {
+    for (const host of ["localhost:5173", "192.168.1.20:5173", "[::1]:5173", "my-desktop:5173", "my-desktop.local:5173"]) {
+      const res = await app.request(`http://${host}/api/me`, {}, env);
+      expect([host, res.status, res.headers.get("Strict-Transport-Security")]).toEqual([host, 401, null]);
+    }
+  });
+});
+
 describe("sign-in", () => {
   it("sends the visitor to Steam with the required values", async () => {
     const { steam } = await signIn();

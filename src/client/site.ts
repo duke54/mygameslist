@@ -13,4 +13,4 @@ export const REPORT_URL = "https://github.com/duke54/mygameslist/issues";
 export const CONTACT_URL = "https://github.com/duke54/mygameslist/issues";
 
 /** Steam's terms ask for the country in which data is stored. Empty leaves it out. */
-export const DATA_COUNTRY = "";
+export const DATA_COUNTRY = "the United States";

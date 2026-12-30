@@ -47,13 +47,22 @@ app.onError((error, c) => {
     : c.json({ error: "server_error" }, 500);
 });
 
+/** A public address, unlike localhost, a computer's name or an address in the home network. */
+const PUBLIC_HOST = /\.(?!local(host)?$|lan$|home$|internal$)[a-z][a-z0-9-]+$/;
+
 app.use(async (c, next) => {
-  if (c.req.method !== "GET" && c.req.header("Origin") !== new URL(c.req.url).origin) {
+  const url = new URL(c.req.url);
+  if (url.protocol === "http:" && PUBLIC_HOST.test(url.hostname)) {
+    url.protocol = "https:";
+    return c.redirect(url.href, 308);
+  }
+  if (c.req.method !== "GET" && c.req.header("Origin") !== url.origin) {
     return c.json({ error: "wrong_origin" }, 403);
   }
   await next();
   c.header("Cache-Control", c.res.headers.get("Cache-Control") ?? "no-store");
   c.header("X-Content-Type-Options", "nosniff");
+  if (url.protocol === "https:") c.header("Strict-Transport-Security", "max-age=31536000");
 });
 
 // Sign-in ---------------------------------------------------------------------------------------
