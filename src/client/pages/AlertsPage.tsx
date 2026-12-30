@@ -5,6 +5,7 @@ import { PushSetup } from "../components/PushSetup";
 import { Link, plural } from "../components/ui";
 import { alertWords, hourLabel, joinWords } from "../lib/alerts";
 import { api, explain } from "../lib/api";
+import { pathName } from "../lib/folders";
 import { formatMoment } from "../lib/dates";
 import type { Library } from "../lib/useLibrary";
 
@@ -90,7 +91,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
                   <Link to={`/groups/${g.id}`} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
                     <BellRing size={18} className="mt-1 shrink-0 text-good" aria-hidden />
                     <span className="min-w-0">
-                      <span className="block break-words font-semibold">{g.name}</span>
+                      <span className="block break-words font-semibold">{pathName(library.groups, g.id)}</span>
                       <span className="block text-sm text-soft">Reports when {joinWords(alertWords(g.alert!, library.money))}.</span>
                     </span>
                   </Link>

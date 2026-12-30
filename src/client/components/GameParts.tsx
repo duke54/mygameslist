@@ -80,15 +80,15 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
   const tags = entry.tags.flatMap((id) => tagNames[id] ?? []).slice(0, limit);
   if (entry.labels.length + tags.length === 0) return null;
   return (
-    <div className={`flex flex-wrap gap-1.5 ${entry.labels.length || all ? "" : "max-sm:hidden"} ${className}`}>
+    <div className={`flex flex-wrap gap-1.5 ${entry.labels.length || all ? "" : "@max-lg:hidden"} ${className}`}>
       {entry.labels.map((label) => (
-        <span key={label} className="chip border-primary bg-primary text-on-primary">
-          {label}
+        <span key={label} className="chip max-w-full border-primary bg-primary text-on-primary" title={label}>
+          <span className="truncate">{label}</span>
           {onRemoveLabel && (
             <button
               onClick={() => onRemoveLabel(label, entry.appid)}
               aria-label={`Remove tag ${label} from ${entry.name}`}
-              className="-mr-1.5 rounded-full p-1 hover:bg-page/40 touch:-my-1 touch:p-2.5"
+              className="-mr-1.5 shrink-0 rounded-full p-1 hover:bg-page/40 touch:-my-1 touch:p-2.5"
             >
               <X size={13} aria-hidden />
             </button>
@@ -96,7 +96,7 @@ export function TagChips({ entry, tagNames, onRemoveLabel, limit = 4, all = fals
         </span>
       ))}
       {tags.map((tag) => (
-        <span key={tag} className={`chip ${all ? "" : "max-sm:hidden"}`}>
+        <span key={tag} className={`chip ${all ? "" : "@max-lg:hidden"}`}>
           {tag}
         </span>
       ))}
@@ -121,6 +121,8 @@ export function PriceButton({ entry, onPrices, short = false, line, plain = fals
 export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
   const { appid, name } = entry;
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
+  /** On phones a compact row in a group has room for two buttons beside the price. The game's window has the reviews as well. */
+  const reviews = `${button} ${small && onRemove ? "@max-lg:hidden" : ""}`;
   const text = (label: string) => words && <span>{label}</span>;
   return (
     <div data-still className={words ? "grid gap-2 sm:grid-cols-2" : "flex shrink-0 gap-1.5"}>
@@ -133,12 +135,12 @@ export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, sma
       )}
       {entry.reviews &&
         (onReviews ? (
-          <button className={button} onClick={() => onReviews(appid)} title="Read user reviews" aria-label={`Read user reviews of ${name}`}>
+          <button className={reviews} onClick={() => onReviews(appid)} title="Read user reviews" aria-label={`Read user reviews of ${name}`}>
             <MessageSquareText size={18} aria-hidden />
             {text("User reviews")}
           </button>
         ) : (
-          <a href={reviewsUrl(appid)} target="_blank" rel="noopener" className={button} title="User reviews on Steam" aria-label={`Open the user reviews of ${name} on Steam`}>
+          <a href={reviewsUrl(appid)} target="_blank" rel="noopener" className={reviews} title="User reviews on Steam" aria-label={`Open the user reviews of ${name} on Steam`}>
             <MessageSquareText size={18} aria-hidden />
             {text("User reviews")}
           </a>

@@ -1,6 +1,8 @@
-import { useRef, type KeyboardEvent } from "react";
-import { BellRing, Folder, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Wallet } from "lucide-react";
-import { useReorder } from "../lib/drag";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { BellRing, ChevronRight, Folder, FolderOpen, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Wallet } from "lucide-react";
+import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
+import { useReorder, type Place } from "../lib/drag";
+import { besides, pathName } from "../lib/folders";
 import { total } from "../lib/games";
 import { savingsOf } from "../lib/purchases";
 import type { Library } from "../lib/useLibrary";
@@ -10,41 +12,118 @@ import { Link, plural } from "./ui";
 export const DROP_WISHLIST = "wishlist";
 export const DROP_NEW = "new";
 
+/** Where the browser keeps which groups show the groups inside them. */
+const OPEN = "groups-open";
+const readOpen = (): ReadonlySet<string> => {
+  try {
+    const list: unknown = JSON.parse(localStorage.getItem(OPEN) ?? "[]");
+    return new Set(Array.isArray(list) ? list.filter((id) => typeof id === "string") : []);
+  } catch {
+    return new Set();
+  }
+};
+
 /**
- * The folders, which are the wishlist and the groups, then the dynamic groups, and two more lists below them.
- * A column on wide screens, a sideways strip on small ones. Games can be dropped on the folders.
+ * The folders, which are the wishlist and the groups, then the dynamic lists, and more pages below them.
+ * A column on wide screens, a sideways strip on small ones. Games and groups can be dropped on the groups.
  */
 export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item =
     "flex min-h-14 shrink-0 items-center gap-3 rounded-control border px-3 py-2 max-lg:max-w-[240px] transition-colors";
   const state = (active: boolean) =>
     active ? "border-primary bg-primary/25" : "border-line bg-panel hover:border-link/60 lg:border-transparent lg:bg-transparent";
-  const page = (active: boolean) => ({ className: `${item} ${state(active)}`, "aria-current": active ? ("page" as const) : undefined });
-  /** Dynamic groups are tinted and carry a coloured edge, which sets them apart from the folders. */
+  const page = (active: boolean, more = "") => ({ className: `${item} lg:pl-[calc(12px+var(--in,0px))] ${state(active)} ${more}`, "aria-current": active ? ("page" as const) : undefined });
+  /** Dynamic lists are tinted and carry a coloured edge, which sets them apart from the folders. */
   const dynamicPage = (active: boolean, more = "") => ({
     className: `${item} border-l-4 border-l-dynamic ${active ? "border-dynamic bg-dynamic/20" : "border-dynamic/25 bg-dynamic/7 hover:border-dynamic/70"} ${more}`,
     "aria-current": active ? ("page" as const) : undefined,
   });
   const nav = useRef<HTMLElement>(null);
-  const groupIds = library.groups.map((g) => g.id);
-  const dynamicIds = library.dynamicGroups.map((g) => g.id);
-  /** Both lists can be put into another order, each on its own. */
-  const listOf = (id: string) => (dynamicIds.includes(id) ? dynamicIds : groupIds);
-  const place = (id: string, before: string | null) => {
-    const ids = listOf(id);
-    const rest = ids.filter((other) => other !== id);
-    rest.splice(before === null ? rest.length : rest.indexOf(before), 0, id);
-    void (ids === dynamicIds ? library.actions.orderDynamic(rest, dynamicIds) : library.actions.orderGroups(rest));
+  const { groups, dynamicGroups, branches, actions } = library;
+  const dynamicIds = dynamicGroups.map((g) => g.id);
+  const [opened, setOpened] = useState(readOpen);
+  const turn = (id: string, on: boolean) =>
+    setOpened((set) => {
+      if (set.has(id) === on) return set;
+      const next = new Set(set);
+      if (on) next.add(id);
+      else next.delete(id);
+      localStorage.setItem(OPEN, JSON.stringify([...next].filter((x) => groups.some((g) => g.id === x))));
+      return next;
+    });
+  // The group on the page is always in sight, so the groups around it open.
+  const around = pathTo(groups, current).slice(0, -1).map((g) => g.id).join();
+  useEffect(() => {
+    for (const id of around.split(",")) if (id) turn(id, true);
+  }, [around]);
+  const shown = tree(groups).filter(({ group }) => pathTo(groups, group.parent).every((g) => opened.has(g.id)));
+  const nested = groups.some((g) => g.parent !== null);
+
+  /** The group around the new place, and the one that would follow there. */
+  const spot = (id: string, { target, side }: Place): { parent: string | null; before: string | null } | null => {
+    if (target === null) return { parent: null, before: null };
+    if (target === id) return null;
+    const group = groups.find((g) => g.id === target);
+    if (!group) return null;
+    if (side === "into") return { parent: target, before: null };
+    if (side === "before") return { parent: group.parent, before: target };
+    // Below an open group is the place in front of the first group inside it.
+    const first = opened.has(target) ? inside(groups, target)[0] : undefined;
+    return first ? { parent: target, before: first.id } : { parent: group.parent, before: besides(groups, target)[1]?.id ?? null };
   };
-  useReorder(nav, place);
-  /** Alt with an arrow key moves a group without a mouse. */
-  const shift = (e: KeyboardEvent, id: string) => {
+  const changes = (id: string, to: { parent: string | null; before: string | null } | null) => {
+    if (!to || to.before === id || !canLieIn(groups, id, to.parent)) return false;
+    const now = groups.find((g) => g.id === id);
+    return now?.parent !== to.parent || (besides(groups, id)[1]?.id ?? null) !== to.before;
+  };
+  const orderDynamic = (id: string, before: string | null) => {
+    const rest = dynamicIds.filter((other) => other !== id);
+    rest.splice(before === null ? rest.length : rest.indexOf(before), 0, id);
+    void actions.orderDynamic(rest, dynamicIds);
+  };
+  /** The dynamic list that would follow, undefined where nothing would change. */
+  const follower = (id: string, { target, side }: Place) => {
+    const at = dynamicIds.indexOf(id);
+    const to = target === null ? dynamicIds.length : dynamicIds.indexOf(target) + (side === "after" ? 1 : 0);
+    return to === at || to === at + 1 ? undefined : (dynamicIds[to] ?? null);
+  };
+  useReorder(nav, {
+    canPlace: (id, place) => (dynamicIds.includes(id) ? follower(id, place) !== undefined : changes(id, spot(id, place))),
+    onPlace: (id, place) => {
+      if (dynamicIds.includes(id)) return orderDynamic(id, follower(id, place) ?? null);
+      const to = spot(id, place)!;
+      if (to.parent) turn(to.parent, true);
+      void actions.placeGroup(id, to.parent, to.before);
+    },
+  });
+  useEffect(() => {
+    const el = nav.current;
+    const open = (e: Event) => turn((e as CustomEvent<string>).detail, true);
+    el?.addEventListener("linger", open);
+    return () => el?.removeEventListener("linger", open);
+  });
+  /** Alt with the arrow keys moves a group without a mouse: up and down in its order, right into the group above, left out of its group. */
+  const shiftGroup = (e: KeyboardEvent, id: string) => {
+    if (!e.altKey || !e.key.startsWith("Arrow")) return;
+    e.preventDefault();
+    const { parent } = groups.find((g) => g.id === id)!;
+    const [above, below] = besides(groups, id);
+    const go = (to: string | null, before: string | null) => {
+      if (!canLieIn(groups, id, to)) return;
+      if (to) turn(to, true);
+      void actions.placeGroup(id, to, before);
+    };
+    if (e.key === "ArrowUp" && above) go(parent, above.id);
+    else if (e.key === "ArrowDown" && below) go(parent, besides(groups, below.id)[1]?.id ?? null);
+    else if (e.key === "ArrowRight" && above) go(above.id, null);
+    else if (e.key === "ArrowLeft" && parent) go(groups.find((g) => g.id === parent)!.parent, besides(groups, parent)[1]?.id ?? null);
+  };
+  const shiftDynamic = (e: KeyboardEvent, id: string) => {
     const step = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[e.key];
     if (!e.altKey || !step) return;
     e.preventDefault();
-    const ids = listOf(id);
-    const to = ids.indexOf(id) + step;
-    if (to >= 0 && to < ids.length) place(id, ids[step < 0 ? to : to + 1] ?? null);
+    const to = dynamicIds.indexOf(id) + step;
+    if (to >= 0 && to < dynamicIds.length) orderDynamic(id, dynamicIds[step < 0 ? to : to + 1] ?? null);
   };
   const recommended = new Set(library.received.map((r) => r.appid)).size;
   const savings = savingsOf(library.purchases);
@@ -60,24 +139,48 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
             <span className="block text-sm text-soft">{plural(library.onWishlist, "game")}</span>
           </span>
         </Link>
-        {library.groups.map((g) => {
-          const shown = g.appids.filter((id) => !library.held.has(id));
-          const sum = total(shown.flatMap((id) => library.entries.get(id) ?? []));
+        {shown.map(({ group: g, level }) => {
+          const games = branches.get(g.id) ?? [];
+          const inner = inside(groups, g.id).length;
+          const isOpen = opened.has(g.id);
+          const Icon = isOpen && inner > 0 ? FolderOpen : Folder;
           return (
-            <div key={g.id} className="contents max-lg:[&>a]:order-2">
-              <Link to={`/groups/${g.id}`} {...page(current === g.id)} data-drop={g.id} data-name={g.name} data-sort={g.id} onKeyDown={(e) => shift(e, g.id)}>
-                <Folder size={18} className="shrink-0 text-link" aria-hidden />
+            // Groups inside others are indented in the column. The strip of small screens names the group around them.
+            <div key={g.id} className="relative shrink-0 max-lg:order-2" style={{ "--in": `${level * 14 + (nested ? 14 : 0)}px` } as CSSProperties}>
+              <Link
+                to={`/groups/${g.id}`}
+                {...page(current === g.id, inner > 0 ? "max-lg:pl-9" : "")}
+                data-drop={g.id}
+                data-name={pathName(groups, g.id)}
+                data-sort={g.id}
+                data-nests
+                {...(inner > 0 && !isOpen && { "data-folded": g.id })}
+                onKeyDown={(e) => shiftGroup(e, g.id)}
+              >
+                <Icon size={18} className="shrink-0 text-link" aria-hidden />
                 <span className="min-w-0">
                   <span className="flex items-center gap-1.5 font-semibold">
                     <span className="truncate">{g.name}</span>
                     {g.shareSlug && <Link2 size={14} className="shrink-0 text-soft" aria-label="Shared" />}
                     {g.alert && <BellRing size={14} className="shrink-0 text-good" aria-label="Alert set" />}
                   </span>
-                  <span className="block text-sm text-soft">
-                    {plural(shown.length, "game")}, {library.money(sum.final)}
+                  <span className="block truncate text-sm text-soft">
+                    {level > 0 && <span className="lg:hidden">in {groups.find((p) => p.id === g.parent)?.name}, </span>}
+                    {plural(games.length, "game")}, {library.money(total(games).final)}
                   </span>
                 </span>
               </Link>
+              {inner > 0 && (
+                <button
+                  className="absolute inset-y-0 left-0 flex w-8 items-center justify-center rounded-control text-soft hover:text-ink lg:left-[calc(var(--in)-14px)] lg:w-6 touch:w-9"
+                  aria-expanded={isOpen}
+                  aria-label={`${isOpen ? "Hide" : "Show"} the groups inside ${g.name}`}
+                  title={isOpen ? "Hide the groups inside" : "Show the groups inside"}
+                  onClick={() => turn(g.id, !isOpen)}
+                >
+                  <ChevronRight size={16} className={isOpen ? "rotate-90" : ""} aria-hidden />
+                </button>
+              )}
             </div>
           );
         })}
@@ -85,12 +188,12 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           <FolderPlus size={18} className="shrink-0" aria-hidden />
           <span className="font-semibold">New group</span>
         </button>
-        <div role="group" aria-label="Dynamic groups" className="contents max-lg:[&>a]:order-4">
-          <h2 className="mt-4 mb-1 text-lg max-lg:hidden">Dynamic groups</h2>
-          {library.dynamicGroups.map((g) => {
-            const games = (library.dynamicGames.get(g.id) ?? []).filter((e) => !library.held.has(e.appid));
+        <div role="group" aria-label="Dynamic lists" className="contents max-lg:[&>a]:order-4">
+          <h2 className="mt-4 mb-1 text-lg max-lg:hidden">Dynamic lists</h2>
+          {dynamicGroups.map((g) => {
+            const games = library.dynamicGames.get(g.id) ?? [];
             return (
-              <Link key={g.id} to={`/dynamic/${g.id}`} {...dynamicPage(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shift(e, g.id)}>
+              <Link key={g.id} to={`/dynamic/${g.id}`} {...dynamicPage(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shiftDynamic(e, g.id)}>
                 <ListFilter size={18} className="shrink-0 text-dynamic" aria-hidden />
                 <span className="min-w-0">
                   <span className="block truncate font-semibold">{g.name}</span>
@@ -103,7 +206,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
           })}
           <Link to="/dynamic" {...dynamicPage(current === "dynamic", "border-dashed text-soft hover:text-ink")} data-fills>
             <ListPlus size={18} className="shrink-0 text-dynamic" aria-hidden />
-            <span className="font-semibold">New dynamic group</span>
+            <span className="font-semibold">New dynamic list</span>
           </Link>
         </div>
         <div className="contents max-lg:[&>a]:order-1">
@@ -133,8 +236,8 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
       </div>
       {hints && (
         <>
-          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden touch:hidden">Drag a game onto a folder to move it. Drag across an empty area to select several. Groups can be dragged into another order. Dynamic groups fill themselves from saved filters.</p>
-          <p className={`hidden text-sm text-soft touch:block ${library.groups.length ? "touch:max-lg:hidden" : ""}`}>Press and hold a game, then drag it onto a folder.</p>
+          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden [@media(height<46rem)]:hidden touch:hidden">Drag games onto a folder, or a group onto another group to put it inside.</p>
+          <p className={`hidden text-sm text-soft touch:block ${groups.length ? "touch:max-lg:hidden" : ""}`}>Press and hold a game, then drag it onto a folder.</p>
         </>
       )}
     </nav>

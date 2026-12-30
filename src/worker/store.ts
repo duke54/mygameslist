@@ -44,13 +44,20 @@ export async function deleteUser(db: D1Database, steamId: string) {
 
 interface GroupRow {
   id: string;
+  parent_id: string | null;
   name: string;
   share_slug: string | null;
   appids: string;
   alert: string | null;
 }
 
-const GROUP_COLUMNS = `g.id, g.name, g.share_slug,
+/** The games of group `g` and of every group inside it. UNION leaves a circle, should there ever be one. */
+export const BRANCH_GAMES = `(WITH RECURSIVE branch(id) AS
+    (SELECT g.id UNION SELECT c.id FROM groups c JOIN branch b ON c.parent_id = b.id)
+  SELECT json_group_array(appid) FROM
+    (SELECT appid FROM group_games WHERE group_id IN branch ORDER BY added_at, appid LIMIT ${LIMITS.gamesPerBranch}))`;
+
+const GROUP_COLUMNS = `g.id, g.parent_id, g.name, g.share_slug,
   (SELECT json_group_array(appid) FROM
     (SELECT appid FROM group_games WHERE group_id = g.id ORDER BY added_at, appid)) AS appids,
   (SELECT json_object('maxTotal', max_total, 'onSale', on_sale, 'lowSince', low_since,
@@ -60,6 +67,7 @@ const GROUP_COLUMNS = `g.id, g.name, g.share_slug,
 function toGroup(row: GroupRow): Group {
   return {
     id: row.id,
+    parent: row.parent_id,
     name: row.name,
     shareSlug: row.share_slug,
     appids: JSON.parse(row.appids),
@@ -86,23 +94,24 @@ export async function getGroup(db: D1Database, steamId: string, id: string): Pro
 export async function getSharedGroup(db: D1Database, slug: string) {
   const row = await db
     .prepare(
-      `SELECT ${GROUP_COLUMNS}, u.country FROM groups g
+      `SELECT ${GROUP_COLUMNS}, u.country, ${BRANCH_GAMES} AS branch FROM groups g
        JOIN users u ON u.steam_id = g.steam_id WHERE g.share_slug = ?1`,
     )
     .bind(slug)
-    .first<GroupRow & { country: string }>();
-  return row ? { ...toGroup(row), country: row.country } : null;
+    .first<GroupRow & { country: string; branch: string }>();
+  // Groups inside a shared one are part of it, as with folders.
+  return row ? { ...toGroup(row), appids: JSON.parse(row.branch) as number[], country: row.country } : null;
 }
 
-export async function createGroup(db: D1Database, steamId: string, name: string, now: number) {
+export async function createGroup(db: D1Database, steamId: string, name: string, parent: string | null, now: number) {
   const id = crypto.randomUUID();
   const { meta } = await db
     .prepare(
-      `INSERT INTO groups (id, steam_id, name, created_at, position)
-       SELECT ?1, ?2, ?3, ?4, (SELECT COALESCE(MAX(position), -1) + 1 FROM groups WHERE steam_id = ?2)
+      `INSERT INTO groups (id, steam_id, name, created_at, parent_id, position)
+       SELECT ?1, ?2, ?3, ?4, ?6, (SELECT COALESCE(MAX(position), -1) + 1 FROM groups WHERE steam_id = ?2)
        WHERE (SELECT COUNT(*) FROM groups WHERE steam_id = ?2) < ?5`,
     )
-    .bind(id, steamId, name, now, LIMITS.groups)
+    .bind(id, steamId, name, now, LIMITS.groups, parent)
     .run();
   return meta.changes ? id : null;
 }
@@ -118,6 +127,11 @@ export async function orderGroups(db: D1Database, table: "groups" | "dynamic_gro
     .run();
 }
 
+/** Puts a group inside another one, or at the top level. */
+export async function setParent(db: D1Database, id: string, parent: string | null) {
+  await db.prepare("UPDATE groups SET parent_id = ?2 WHERE id = ?1").bind(id, parent).run();
+}
+
 export async function renameGroup(db: D1Database, id: string, name: string) {
   await db.prepare("UPDATE groups SET name = ?2 WHERE id = ?1").bind(id, name).run();
 }
@@ -126,9 +140,12 @@ export async function setShareSlug(db: D1Database, id: string, slug: string | nu
   await db.prepare("UPDATE groups SET share_slug = ?2 WHERE id = ?1").bind(id, slug).run();
 }
 
-export async function deleteGroup(db: D1Database, id: string) {
+/** What the group holds moves up one level: to the group around it, or to the wishlist and the top level. */
+export async function deleteGroup(db: D1Database, { id, parent }: Group) {
   await db.batch([
     db.prepare("DELETE FROM alerts WHERE group_id = ?1").bind(id),
+    db.prepare("UPDATE groups SET parent_id = ?2 WHERE parent_id = ?1").bind(id, parent),
+    ...(parent ? [db.prepare("UPDATE group_games SET group_id = ?2 WHERE group_id = ?1").bind(id, parent)] : []),
     db.prepare("DELETE FROM group_games WHERE group_id = ?1").bind(id),
     db.prepare("DELETE FROM groups WHERE id = ?1").bind(id),
   ]);

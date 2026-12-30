@@ -1,8 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { DealBanner } from "../components/DealBanner";
+import { Gift, Heart, Users } from "lucide-react";
+import { Dashboard } from "../components/Dashboard";
 import { Folder } from "../components/Folder";
-import { Link, plural, type Say } from "../components/ui";
+import type { Say } from "../components/ui";
 import { api } from "../lib/api";
+import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
 interface Props {
@@ -12,29 +14,27 @@ interface Props {
 
 /** The wishlist: the folder of every game that is not in a group. It cannot be renamed or deleted. */
 export function WishlistPage({ library, say }: Props) {
-  const { entries, folders, held, money } = library;
+  const { entries, folders } = library;
   const listed = useMemo(() => [...entries.values()].filter((e) => e.wishlist && !folders.has(e.appid)), [entries, folders]);
   return (
-    <>
-      <DealBanner entries={listed.filter((e) => !held.has(e.appid))} money={money} />
-      <Folder
-        library={library}
-        path="/"
-        current={null}
-        listed={listed}
-        say={say}
-        empty={
-          <>
-            <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a group" : "The Steam wishlist is empty or private"}</p>
-            <p className="mt-2 text-soft">
-              {library.wishlist.length
-                ? "Games return here when they are dragged onto the wishlist or their group is deleted."
-                : 'Games appear here once Steam shows them. "Game details" must be public in the Steam privacy settings.'}
-            </p>
-          </>
-        }
-      />
-    </>
+    <Folder
+      library={library}
+      path="/"
+      current={null}
+      listed={listed}
+      say={say}
+      header={(_, state) => <Dashboard library={library} name="Wishlist" icon={<Heart size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
+      empty={
+        <>
+          <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a group" : "The Steam wishlist is empty or private"}</p>
+          <p className="mt-2 text-soft">
+            {library.wishlist.length
+              ? "Games return here when they are dragged onto the wishlist or their group is deleted."
+              : 'Games appear here once Steam shows them. "Game details" must be public in the Steam privacy settings.'}
+          </p>
+        </>
+      }
+    />
   );
 }
 
@@ -44,34 +44,40 @@ export function RecommendedPage({ library, say, onSeen }: Props & { /** Called o
   const listed = useMemo(() => [...entries.values()].filter((e) => e.recs.length > 0), [entries]);
   const [markSeen] = useState(() => () => void api.markSeen().then(onSeen, () => {}));
   useEffect(() => markSeen(), [markSeen]);
+  const hasFriends = friends.length > 0;
+  const toFriends = () => navigate("/friends");
   return (
-    <>
-      <RecommendedHead count={listed.length} hasFriends={friends.length > 0} loading={loading} />
-      <Folder library={library} path="/recommended" current="recommended" listed={listed} sortFirst="friendDate" say={say} empty={null} />
-    </>
-  );
-}
-
-function RecommendedHead({ count, hasFriends, loading }: { count: number; hasFriends: boolean; loading: boolean }) {
-  return (
-    <section className="panel">
-      <div className="flex flex-wrap items-center justify-between gap-4 p-5 sm:p-7">
-        <div className="max-w-[640px]">
-          <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">{count ? `${plural(count, "game")} from friends` : "Games from friends"}</h1>
-          <p className="mt-2 text-ink/90 sm:text-lg">
-            {count
-              ? "Open a game to read the notes and to send an answer."
-              : loading
-                ? "Loading…"
-                : hasFriends
-                  ? "Nothing has been recommended yet. Games appear here as soon as a friend sends one."
-                  : "Friends can recommend games here. An invitation link adds the first friend."}
-          </p>
-        </div>
-        <Link to="/friends" className={`btn ${count ? "" : "btn-primary"}`}>
-          {hasFriends ? "Friends" : "Invite a friend"}
-        </Link>
-      </div>
-    </section>
+    <Folder
+      library={library}
+      path="/recommended"
+      current="recommended"
+      listed={listed}
+      sortFirst="friendDate"
+      say={say}
+      header={(_, state) => (
+        <Dashboard
+          library={library}
+          name="From friends"
+          icon={<Gift size={24} className="shrink-0 text-good" aria-hidden />}
+          games={listed}
+          state={state}
+          actions={[{ label: hasFriends ? "Friends" : "Invite a friend", Icon: Users, run: toFriends, direct: true }]}
+          say={say}
+        >
+          Games that friends recommend. Open one to read the notes and to send an answer.
+        </Dashboard>
+      )}
+      empty={
+        loading ? null : (
+          <>
+            <p className="text-lg font-semibold">{hasFriends ? "Nothing has been recommended yet" : "Friends can recommend games here"}</p>
+            <p className="mt-2 text-soft">{hasFriends ? "Games appear here as soon as a friend sends one." : "An invitation link adds the first friend."}</p>
+            <button className={`btn mt-5 ${hasFriends ? "" : "btn-primary"}`} onClick={toFriends}>
+              {hasFriends ? "Friends" : "Invite a friend"}
+            </button>
+          </>
+        )
+      }
+    />
   );
 }

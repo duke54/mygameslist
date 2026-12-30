@@ -31,13 +31,29 @@ export interface Game {
   hero: string | null;
   /** Portrait artwork, as in the Steam library. */
   capsule: string | null;
+  /** Steam's tags, the most fitting first. */
   tags: number[];
+  kind: GameKind;
+  /** Steam's numbers for what a game offers, such as 38 for online co-op. See client/lib/facets.ts. */
+  traits: number[];
+  systems: System[];
+  /** Steam's test result for the Steam Deck. Null when there is none, or when the game does not work on it. */
+  deck: "verified" | "playable" | null;
+  /** Numbers of the languages that the game has text or speech in, see languages.ts. */
+  languages: number[];
   reviews: { percent: number; count: number; label: string } | null;
   price: Price | null;
 }
 
+export const GAME_KINDS = ["game", "software", "dlc", "demo", "soundtrack", "playtest", "video", "mod", "hardware"] as const;
+export type GameKind = (typeof GAME_KINDS)[number];
+export const SYSTEMS = ["windows", "mac", "linux"] as const;
+export type System = (typeof SYSTEMS)[number];
+
 export interface Group {
   id: string;
+  /** The group that this one lies in, or null at the top level. */
+  parent: string | null;
   name: string;
   shareSlug: string | null;
   appids: number[];
@@ -462,6 +478,10 @@ export const LIMITS = {
   reviewHours: 10_000,
   importsPerRequest: 20,
   groups: 200,
+  /** How deep groups can lie inside each other. */
+  groupLevels: 5,
+  /** Games in a group with everything inside it, for alerts and shared links. */
+  gamesPerBranch: 1000,
   dynamicGroups: 50,
   purchases: 500,
   queryLength: 4000,

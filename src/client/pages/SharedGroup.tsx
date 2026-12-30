@@ -1,8 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import type { Game } from "../../shared/types";
-import { DisplaySwitch } from "../components/DisplaySwitch";
 import { GameList } from "../components/GameList";
 import { GroupSummary } from "../components/GroupSummary";
+import { DisplayMenu } from "../components/SortRow";
 import { AdSpace, Link, Notice } from "../components/ui";
 import { api, ApiError, explain } from "../lib/api";
 import { useDisplay } from "../lib/display";
@@ -57,7 +57,7 @@ export function SharedGroup({ slug, say }: { slug: string; say: (message: string
       </div>
       <div className="page max-w-[1100px]!">
         <div className="mb-3">
-          <DisplaySwitch display={display} onChange={setDisplay} />
+          <DisplayMenu display={display} onChange={setDisplay} />
         </div>
         <GameList entries={entries} display={display} tagNames={NO_TAGS} money={money} period={null} />
       </div>

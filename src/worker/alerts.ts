@@ -4,6 +4,7 @@ import { pushKeys, type Env } from "./env";
 import { lowestSince, recordPrices } from "./prices";
 import { publicKey, sendPush, type Device, type PushMessage } from "./push";
 import { fetchGames } from "./steam";
+import { BRANCH_GAMES } from "./store";
 
 const HOUR = 3600;
 const DAY = 24 * HOUR;
@@ -106,7 +107,7 @@ interface AlertRow {
 }
 
 const ALERTS = `SELECT a.*, g.steam_id, g.name, u.quiet_from, u.quiet_to, u.time_zone,
-    (SELECT json_group_array(appid) FROM group_games WHERE group_id = g.id) AS appids
+    ${BRANCH_GAMES} AS appids
   FROM alerts a JOIN groups g ON g.id = a.group_id JOIN users u ON u.steam_id = g.steam_id`;
 
 const toAlert = (row: AlertRow): AlertConditions => ({

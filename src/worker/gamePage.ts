@@ -1,3 +1,4 @@
+import { LANGUAGE_NAMES, languageOf } from "../shared/languages";
 import type { Achievement, Edition, GameDetails, GameImage, GameVideo, NewsPage, StoreDetails } from "../shared/types";
 import { ASSETS, call, reuse, SteamError } from "./steam";
 import { plainText } from "./plainText";
@@ -90,7 +91,7 @@ export async function fetchDetails(appid: number, country: string): Promise<Game
     videos: [...(item.trailers?.highlights ?? []), ...(item.trailers?.other_trailers ?? [])].map(toVideo).filter((v) => v.stream || v.preview),
     adultsOnly: (item.content_descriptorids ?? []).some((id) => ADULTS_ONLY.includes(id)),
     languages: (item.supported_languages ?? []).flatMap((l) => {
-      const name = LANGUAGES[l.elanguage ?? -1] ?? MORE_LANGUAGES[l.eadditionallanguage ?? -1];
+      const name = LANGUAGE_NAMES[languageOf(l) ?? -1];
       return name ? { name, interface: l.supported === true, audio: l.full_audio === true, subtitles: l.subtitles === true } : [];
     }),
     systems: [platforms.windows && "Windows", platforms.mac && "macOS", (platforms.steamos_linux || platforms.linux) && "Linux"].filter((s) => typeof s === "string"),
@@ -133,14 +134,6 @@ function agencyOf(image = ""): string | null {
 }
 const RATINGS: Record<string, string> = { ec: "Early Childhood", e: "Everyone", e10: "Everyone 10+", t: "Teen", m: "Mature 17+", ao: "Adults Only 18+", rp: "Rating Pending" };
 const LINKS: Record<number, string> = { 1: "YouTube", 2: "Facebook", 3: "X", 4: "Twitch", 5: "Discord" };
-/** Steam sends numbers only. Checked against the names in its store on 29 December 2026. */
-const LANGUAGES = [
-  "English", "German", "French", "Italian", "Korean", "Spanish (Spain)", "Simplified Chinese", "Traditional Chinese", "Russian", "Thai", "Japanese",
-  "Portuguese (Portugal)", "Polish", "Danish", "Dutch", "Finnish", "Norwegian", "Swedish", "Hungarian", "Czech", "Romanian", "Turkish",
-  "Portuguese (Brazil)", "Bulgarian", "Greek", "Arabic", "Ukrainian", "Spanish (Latin America)", "Vietnamese", undefined, "Indonesian",
-];
-const MORE_LANGUAGES: Record<number, string> = { 8: "Belarusian", 10: "Catalan", 17: "Georgian", 28: "Kazakh" };
-
 function toImages(list: Screenshot[] = [], mature: boolean): GameImage[] {
   return [...list]
     .sort((a, b) => (a.ordinal ?? 0) - (b.ordinal ?? 0))

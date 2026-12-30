@@ -385,7 +385,12 @@ describe("Steam data", () => {
       assets: { asset_url_format: "steam/apps/7/${FILENAME}?t=1", header: "abc/header.jpg", library_capsule: "abc/library.jpg" },
       reviews: { summary_filtered: { review_count: 10, percent_positive: 90, review_score_label: "Positive" } },
       release: { is_coming_soon: true, custom_release_date_message: "To be announced" },
+      categories: { supported_player_categoryids: [2], feature_categoryids: [22, 23], controller_categoryids: [28] },
+      platforms: { windows: true, steamos_linux: true, steam_deck_compat_category: 3 },
+      supported_languages: [{ elanguage: 0 }, { elanguage: -1, eadditionallanguage: 8 }, { eadditionallanguage: 99 }],
     });
+    expect(game).toMatchObject({ kind: "dlc", traits: [2, 22, 23, 28], systems: ["windows", "linux"], deck: "verified", languages: [0, 108] });
+    expect(toGame({ id: 8, name: "Eight", platforms: { steam_deck_compat_category: 1 } })).toMatchObject({ kind: "game", traits: [], systems: [], deck: null, languages: [] });
     expect(game).toMatchObject({
       header: "https://shared.akamai.steamstatic.com/store_item_assets/steam/apps/7/abc/header.jpg?t=1",
       hero: null,
@@ -446,7 +451,48 @@ describe("groups and tags", () => {
     expect(await names()).toBe("CABD");
   });
 
-  it("saves criteria as dynamic groups", async () => {
+  it("puts groups inside groups", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const make = async (name: string, parent: unknown = null, appids: number[] = []) => call("POST", "/api/groups", { name, parent, appids });
+    const theirs = (await other("POST", "/api/groups", { name: "Theirs" })).body.id;
+    const a = (await make("A", null, [1])).body.id;
+    const b = (await make("B", a, [2])).body;
+    expect(b.parent).toBe(a);
+    const c = (await make("C", b.id, [3])).body.id;
+    for (const bad of [theirs, "gone", 5]) expect((await make("Bad", bad)).status).toBe(400);
+    const drawn = async () => (await call("GET", "/api/groups")).body.map((g: any) => `${g.name}<${g.parent ?? ""}`).join(" ");
+    const place = (id: string, parent: unknown) => call("PUT", "/api/groups/order", { ids: [c, a, b.id], move: { id, parent } });
+    // Never inside itself, nor in someone else's group.
+    expect((await place(a, c)).status).toBe(409);
+    expect((await place(a, theirs)).status).toBe(409);
+    expect((await place(theirs, null)).status).toBe(400);
+    expect(await drawn()).toBe(`A< B<${a} C<${b.id}`);
+    expect((await place(c, a)).status).toBe(204);
+    expect(await drawn()).toBe(`C<${a} A< B<${a}`);
+    await place(c, b.id);
+
+    // What a deleted group held moves up one level.
+    expect((await call("DELETE", `/api/groups/${b.id}`)).status).toBe(204);
+    expect(await drawn()).toBe(`C<${a} A<`);
+    expect((await call("GET", "/api/groups")).body.find((g: any) => g.name === "A").appids.sort()).toEqual([1, 2]);
+    expect((await call("DELETE", `/api/groups/${a}`)).status).toBe(204);
+    expect(await drawn()).toBe("C<");
+
+    let last = c;
+    for (const name of ["2", "3", "4", "5"]) last = (await make(name, last)).body.id;
+    expect(await make("6", last)).toMatchObject({ status: 409, body: { error: "too_deep" } });
+  });
+
+  it("does not delete a group when its games find no room one level up", async () => {
+    const call = as((await signIn()).cookie);
+    const full = (await call("POST", "/api/groups", { name: "Full", appids: Array.from({ length: 500 }, (_, i) => i + 1) })).body.id;
+    const inner = (await call("POST", "/api/groups", { name: "Inner", appids: [501], parent: full })).body.id;
+    expect(await call("DELETE", `/api/groups/${inner}`)).toMatchObject({ status: 409, body: { error: "group_full" } });
+    expect((await call("GET", "/api/groups")).body).toHaveLength(2);
+  });
+
+  it("saves filters as dynamic lists", async () => {
     const call = as((await signIn()).cookie);
     const other = as((await signIn(OTHER_ID)).cookie);
     const make = async (name: string, query: unknown = "sale=1&off=50") => call("POST", "/api/dynamic", { name, query });
@@ -537,6 +583,18 @@ describe("groups and tags", () => {
     expect(body).not.toContain(STEAM_ID);
     await call("PATCH", `/api/groups/${group.id}`, { shared: false });
     expect((await request(`/api/shared/${shared.shareSlug}`)).status).toBe(404);
+  });
+
+  it("shares the groups inside a shared one as part of it", async () => {
+    const call = as((await signIn()).cookie);
+    const outer = (await call("POST", "/api/groups", { name: "Outer", appids: [10] })).body.id;
+    const inner = (await call("POST", "/api/groups", { name: "Inner", appids: [20], parent: outer })).body.id;
+    const { shareSlug } = (await call("PATCH", `/api/groups/${outer}`, { shared: true })).body;
+    const own = (await call("PATCH", `/api/groups/${inner}`, { shared: true })).body.shareSlug;
+    stubFetch((url) => ({ response: { store_items: JSON.parse(url.searchParams.get("input_json")!).ids.map(({ appid }: any) => storeItem(appid, 500)) } }));
+    const games = async (slug: string) => ((await (await request(`/api/shared/${slug}`)).json()) as any).games.map((g: any) => g.appid).sort();
+    expect(await games(shareSlug)).toEqual([10, 20]);
+    expect(await games(own)).toEqual([20]);
   });
 
   it("treats tags that differ only in capitals as one tag", async () => {

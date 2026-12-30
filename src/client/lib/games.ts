@@ -1,4 +1,5 @@
-import type { Friend, Game, Labels, PastLows, Period, Received, Reply, WishlistItem } from "../../shared/types";
+import type { Friend, Game, GameKind, Labels, PastLows, Period, Received, Reply, System, WishlistItem } from "../../shared/types";
+import { hasTrait, isJoined, VR_ONLY, VR_SUPPORTED, type Deck } from "./facets";
 
 /** A friend's recommendation of one game. */
 export interface Recommendation extends Omit<Received, "appid" | "from"> {
@@ -147,20 +148,36 @@ const byName = (a: Entry, b: Entry) => a.name.localeCompare(b.name);
 
 // Filtering -------------------------------------------------------------------------------------
 
+/**
+ * What a list is narrowed to. Of kinds, systems, Deck results and languages one match is enough. Tags and
+ * features must all be there. Steam's own search combines them in the same way.
+ */
 export interface Filters {
   text: string;
   onSale: boolean;
+  hideFree: boolean;
   /** On sale for the lowest price of the chosen period, or for less. */
   atLow: boolean;
   /** Highest price, in whole currency units. */
   maxPrice: number | null;
   minDiscount: number | null;
   minReviews: number | null;
-  tag: number | null;
-  label: string | null;
+  tags: readonly number[];
+  notTags: readonly number[];
+  labels: readonly string[];
+  notLabels: readonly string[];
+  kinds: readonly GameKind[];
+  /** Players, features, controllers, accessibility and VR, by Steam's numbers. */
+  traits: readonly number[];
+  notTraits: readonly number[];
+  deck: readonly Deck[];
+  systems: readonly System[];
+  languages: readonly number[];
   status: "all" | "released" | "upcoming";
-  /** The ID of a group, or "wishlist" for games that are in none. */
+  /** The ID of a group, which includes the groups inside it, or "wishlist" for games that are in none. */
   folder: string | null;
+  /** On the page of a group: lists the games of the groups inside it as well. */
+  deep: boolean;
   /** Recommended by any friend. */
   recommended: boolean;
   /** Profile IDs of the friends whose recommendations are wanted. Empty means no such condition. */
@@ -174,14 +191,24 @@ export interface Filters {
 export const NO_FILTERS: Filters = {
   text: "",
   onSale: false,
+  hideFree: false,
   atLow: false,
   maxPrice: null,
   minDiscount: null,
   minReviews: null,
-  tag: null,
-  label: null,
+  tags: [],
+  notTags: [],
+  labels: [],
+  notLabels: [],
+  kinds: [],
+  traits: [],
+  notTraits: [],
+  deck: [],
+  systems: [],
+  languages: [],
   status: "all",
   folder: null,
+  deep: false,
   recommended: false,
   from: [],
   fromAll: false,
@@ -197,8 +224,12 @@ export function isAtLow(e: Entry, period: Period): boolean {
   return low !== undefined && e.price !== null && e.price.discount > 0 && e.price.final <= low;
 }
 
-/** `folders` holds the group of each game that is in one. */
-export function filterEntries(entries: Entry[], f: Filters, folders: ReadonlyMap<number, string>, period: Period = "year"): Entry[] {
+/** For each game in a group, the IDs of that group and of those around it. */
+export type Places = ReadonlyMap<number, readonly string[]>;
+
+export function filterEntries(entries: Entry[], f: Filters, places: Places, period: Period = "year"): Entry[] {
+  // Every game for VR only supports VR, so the wider choice wins when both are ticked.
+  const traits = f.traits.includes(VR_SUPPORTED) ? f.traits.filter((id) => id !== VR_ONLY) : f.traits;
   const words = f.text.toLocaleLowerCase().split(/\s+/).filter(Boolean);
   return entries.filter((e) => {
     const cost = price(e);
@@ -206,20 +237,30 @@ export function filterEntries(entries: Entry[], f: Filters, folders: ReadonlyMap
     return (
       words.every((w) => name.includes(w)) &&
       (!f.onSale || (e.price?.discount ?? 0) > 0) &&
+      (!f.hideFree || !e.isFree) &&
       (!f.atLow || isAtLow(e, period)) &&
       (f.maxPrice === null || (cost !== null && cost <= f.maxPrice * 100)) &&
       (f.minDiscount === null || (e.price?.discount ?? 0) >= f.minDiscount) &&
       (f.minReviews === null || (e.reviews?.percent ?? 0) >= f.minReviews) &&
-      (f.tag === null || e.tags.includes(f.tag)) &&
-      (f.label === null || e.labels.includes(f.label)) &&
+      f.tags.every((id) => e.tags.includes(id)) &&
+      !f.notTags.some((id) => e.tags.includes(id)) &&
+      f.labels.every((l) => e.labels.includes(l)) &&
+      !f.notLabels.some((l) => e.labels.includes(l)) &&
+      anyOf(f.kinds, (kind) => e.kind === kind) &&
+      traits.every((id) => hasTrait(e.traits, id)) &&
+      !f.notTraits.some((id) => hasTrait(e.traits, id)) &&
+      anyOf(f.deck, (result) => e.deck === result) &&
+      anyOf(f.systems, (system) => e.systems.includes(system)) &&
+      anyOf(f.languages, (id) => e.languages.includes(id)) &&
       (f.status === "all" || e.comingSoon === (f.status === "upcoming")) &&
       (!f.recommended || e.recs.length > 0) &&
-      (f.folder === null || (folders.get(e.appid) ?? ON_WISHLIST) === f.folder) &&
+      (f.folder === null || (places.get(e.appid) ?? [ON_WISHLIST]).includes(f.folder)) &&
       (f.from.length === 0 || (f.fromAll ? f.from.every(recommends(e)) : f.from.some(recommends(e))))
     );
   });
 }
 
+const anyOf = <T>(wanted: readonly T[], has: (value: T) => boolean) => wanted.length === 0 || wanted.some(has);
 const recommends = (e: Entry) => (friend: string) => e.recs.some((r) => r.friend.id === friend);
 
 /** True when the game was answered with "Owned" or "Not for me", so it needs no more attention. */
@@ -231,18 +272,52 @@ export function filterReplies(entries: Entry[], reply: Filters["reply"]): Entry[
 }
 
 /** The games that a dynamic group chooses from: the wishlist and all groups, and what friends sent once they are asked for. */
-export function dynamicPool(entries: Iterable<Entry>, f: Filters, folders: ReadonlyMap<number, string>): Entry[] {
+export function dynamicPool(entries: Iterable<Entry>, f: Filters, places: Places): Entry[] {
   const fromFriends = asksFriends(f);
-  const pool = [...entries].filter((e) => e.wishlist || folders.has(e.appid) || (fromFriends && e.recs.length > 0));
+  const pool = [...entries].filter((e) => e.wishlist || places.has(e.appid) || (fromFriends && e.recs.length > 0));
   return fromFriends ? filterReplies(pool, f.reply) : pool;
 }
 
 export const asksFriends = (f: Filters) => f.recommended || f.from.length > 0;
 
-export function countFilters(f: Filters): number {
-  return (Object.keys(NO_FILTERS) as (keyof Filters)[]).filter(
-    (key) => key !== "text" && key !== "fromAll" && String(f[key]) !== String(NO_FILTERS[key]),
-  ).length;
+/** True when the list can be shorter than without the filters. */
+export const isFiltered = (f: Filters) => (Object.keys(NO_FILTERS) as (keyof Filters)[]).some((key) => key !== "fromAll" && key !== "deep" && String(f[key]).trim() !== String(NO_FILTERS[key]));
+
+/** How many games each choice of the filter column would leave, or add where one match is enough. */
+export interface FacetCounts {
+  tags: Map<number, number>;
+  labels: Map<string, number>;
+  traits: (id: number) => number;
+  kinds: Map<GameKind, number>;
+  deck: Map<Deck, number>;
+  systems: Map<System, number>;
+  languages: Map<number, number>;
+}
+
+export function countFacets(entries: Entry[], f: Filters, places: Places, period: Period): FacetCounts {
+  const tally = <T>(list: Entry[], of: (e: Entry) => readonly T[]) => {
+    const counts = new Map<T, number>();
+    for (const e of list) for (const value of of(e)) counts.set(value, (counts.get(value) ?? 0) + 1);
+    return counts;
+  };
+  const shown = filterEntries(entries, f, places, period);
+  /** Where one match is enough, the present choice does not limit what another one would add. */
+  const without = (part: Partial<Filters>, inUse: boolean) => (inUse ? filterEntries(entries, { ...f, ...part }, places, period) : shown);
+  const traits = tally(shown, (e) => [...new Set(e.traits)]);
+  const several = new Map<number, number>();
+  return {
+    tags: tally(shown, (e) => e.tags),
+    labels: tally(shown, (e) => e.labels),
+    traits(id) {
+      if (!isJoined(id)) return traits.get(id) ?? 0;
+      if (!several.has(id)) several.set(id, shown.filter((e) => hasTrait(e.traits, id)).length);
+      return several.get(id)!;
+    },
+    kinds: tally(without({ kinds: [] }, f.kinds.length > 0), (e) => [e.kind]),
+    deck: tally(without({ deck: [] }, f.deck.length > 0), (e) => (e.deck ? [e.deck] : [])),
+    systems: tally(without({ systems: [] }, f.systems.length > 0), (e) => e.systems),
+    languages: tally(without({ languages: [] }, f.languages.length > 0), (e) => [...new Set(e.languages)]),
+  };
 }
 
 // Grouping --------------------------------------------------------------------------------------

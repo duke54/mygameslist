@@ -1,3 +1,4 @@
+import { languageOf } from "../shared/languages";
 import {
   LIMITS,
   REVIEW_KINDS,
@@ -6,6 +7,7 @@ import {
   REVIEW_SOURCES,
   type FoundGame,
   type Game,
+  type GameKind,
   type Price,
   type ReviewCounts,
   type ReviewFilter,
@@ -163,6 +165,9 @@ interface StoreItem {
   type?: number;
   is_free?: boolean;
   tagids?: number[];
+  categories?: { supported_player_categoryids?: number[]; feature_categoryids?: number[]; controller_categoryids?: number[] };
+  platforms?: { windows?: boolean; mac?: boolean; steamos_linux?: boolean; steam_deck_compat_category?: number };
+  supported_languages?: { elanguage?: number; eadditionallanguage?: number }[];
   reviews?: {
     summary_filtered?: { review_count: number; percent_positive: number; review_score_label: string };
   };
@@ -223,7 +228,9 @@ export async function fetchPerson(steamId: string): Promise<SteamPerson | null> 
   }
 }
 
-const TYPE_DLC = 4;
+/** Steam's numbers for kinds of items. Films, series and episodes count as videos, as in its store. */
+const KINDS: Record<number, GameKind> = { 0: "game", 1: "demo", 2: "mod", 3: "video", 4: "dlc", 6: "software", 7: "video", 8: "video", 9: "video", 10: "hardware", 11: "soundtrack", 12: "playtest" };
+const DECK: Record<number, Game["deck"]> = { 2: "playable", 3: "verified" };
 
 /** With `pricesOnly`, artwork, reviews and tags are left out, which makes the answer much smaller. */
 export async function fetchGames(appids: number[], country: string, pricesOnly = false): Promise<Game[]> {
@@ -234,7 +241,7 @@ export async function fetchGames(appids: number[], country: string, pricesOnly =
       context: { language: "english", country_code: country },
       data_request: pricesOnly
         ? { include_release: true }
-        : { include_assets: true, include_release: true, include_reviews: true, include_tag_count: 8 },
+        : { include_assets: true, include_release: true, include_reviews: true, include_tag_count: 20, include_platforms: true, include_supported_languages: true },
     }),
   });
   return (data.store_items ?? []).filter((i) => i.name).map(toGame);
@@ -242,11 +249,12 @@ export async function fetchGames(appids: number[], country: string, pricesOnly =
 
 export function toGame(item: StoreItem): Game {
   const summary = item.reviews?.summary_filtered;
-  const release = item.release ?? {};
+  const { release = {}, categories = {}, platforms = {} } = item;
+  const kind = KINDS[item.type ?? 0] ?? "game";
   return {
     appid: item.appid ?? item.id,
     name: item.name ?? "",
-    isDlc: item.type === TYPE_DLC,
+    isDlc: kind === "dlc",
     isFree: item.is_free === true,
     comingSoon: release.is_coming_soon === true,
     released: release.is_coming_soon ? null : (release.steam_release_date ?? null),
@@ -255,6 +263,11 @@ export function toGame(item: StoreItem): Game {
     hero: assetUrl(item, item.assets?.library_hero),
     capsule: assetUrl(item, item.assets?.library_capsule),
     tags: item.tagids ?? [],
+    kind,
+    traits: [...(categories.supported_player_categoryids ?? []), ...(categories.feature_categoryids ?? []), ...(categories.controller_categoryids ?? [])],
+    systems: (["windows", "mac", "linux"] as const).filter((s) => platforms[s === "linux" ? "steamos_linux" : s]),
+    deck: DECK[platforms.steam_deck_compat_category ?? 0] ?? null,
+    languages: (item.supported_languages ?? []).flatMap((l) => languageOf(l) ?? []),
     reviews: summary?.review_count
       ? {
           percent: summary.percent_positive,

@@ -98,7 +98,7 @@
     @apply rounded-control bg-deal px-1.5 font-bold text-on-deal;
   }
   .page {
-    @apply mx-auto w-full max-w-[1560px] px-4 sm:px-6 lg:px-8;
+    @apply mx-auto w-full max-w-[1760px] px-4 sm:px-6 lg:px-8;
   }
   /* Games outside the screen are not drawn, which keeps lists of thousands quick. --item is a typical height. */
   .item {
@@ -124,7 +124,7 @@
     outline: 2px dashed var(--color-line);
     outline-offset: -2px;
   }
-  /* Dynamic groups fill themselves, so games cannot be dropped on them. */
+  /* Dynamic lists fill themselves, so games cannot be dropped on them. */
   .dragging:not(.sorting) [data-fills] {
     opacity: 0.35;
   }
@@ -143,6 +143,12 @@
   }
   [data-insert="after"] {
     box-shadow: 0 3px var(--color-link);
+  }
+  /* It goes inside this group. */
+  [data-insert="into"] {
+    outline: 2px solid var(--color-link);
+    outline-offset: -2px;
+    background: color-mix(in srgb, var(--color-primary) 45%, var(--color-panel)) !important;
   }
   @media (width < 64rem) {
     [data-insert="before"] {

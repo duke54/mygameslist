@@ -100,6 +100,7 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
       const held = item.hasAttribute("data-held");
       const { selected } = latest.current;
       const appids = !held && selected.has(appid) ? [...selected] : [appid];
+      const linger = lingering();
       let target: HTMLElement | null = null;
       return {
         start: ({ touch }) => {
@@ -109,6 +110,7 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
         },
         frame: (m, under) => {
           if (m.moved) scroll(m, under, root, false);
+          linger(under);
           const place = under?.closest<HTMLElement>("[data-drop]") ?? null;
           const next = place && latest.current.canDrop(appids, place.dataset.drop!) ? place : null;
           if (next !== target) {
@@ -215,11 +217,45 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
   return { drag, ghost, box };
 }
 
-/** Lets the elements marked data-sort="<id>" inside an area be dragged into another order. */
-export function useReorder(area: RefObject<HTMLElement | null>, onOrder: (id: string, before: string | null) => void) {
-  const latest = useRef(onOrder);
+/** Where a dragged group goes: next to another one, into it, or behind all others when `target` is null. */
+export interface Place {
+  target: string | null;
+  side: "before" | "after" | "into";
+}
+
+interface OrderOptions {
+  /** False where the place would change nothing or is not allowed. */
+  canPlace: (id: string, place: Place) => boolean;
+  onPlace: (id: string, place: Place) => void;
+}
+
+/** How long a drag rests on a folded group before it opens, in milliseconds. */
+const LINGER_MS = 700;
+
+/** Opens folded groups under a resting drag. They are marked data-folded, and the list hears a "linger" event from them. */
+function lingering() {
+  let on: Element | null = null;
+  let since = 0;
+  return (under: Element | null) => {
+    const folded = under?.closest("[data-folded]") ?? null;
+    if (folded !== on) {
+      on = folded;
+      since = performance.now();
+    } else if (on && performance.now() - since > LINGER_MS) {
+      on.dispatchEvent(new CustomEvent("linger", { bubbles: true, detail: on.getAttribute("data-folded") }));
+      since = Infinity;
+    }
+  };
+}
+
+/**
+ * Lets the elements marked data-sort="<id>" inside an area be dragged into another order, within lists of the
+ * same data-list. Those with data-nests also take others in, when they are dropped on their middle.
+ */
+export function useReorder(area: RefObject<HTMLElement | null>, options: OrderOptions) {
+  const latest = useRef(options);
   useEffect(() => {
-    latest.current = onOrder;
+    latest.current = options;
   });
   useEffect(() => {
     const root = area.current;
@@ -228,20 +264,21 @@ export function useReorder(area: RefObject<HTMLElement | null>, onOrder: (id: st
       const item = (e.target as Element).closest<HTMLElement>("[data-sort]");
       if (!item) return null;
       const id = item.dataset.sort!;
-      let line: HTMLElement | null = null;
-      /** The group that the dragged one goes in front of, null for the end, or undefined while nothing changes. */
-      let before: string | null | undefined;
-      const mark = (el: HTMLElement | null, side: string) => {
-        if (line !== el) line?.removeAttribute("data-insert");
-        el?.setAttribute("data-insert", side);
-        line = el;
+      const linger = lingering();
+      let marked: HTMLElement | null = null;
+      let place: Place | null = null;
+      const mark = (el: HTMLElement | null, next: Place | null) => {
+        if (marked !== el) marked?.removeAttribute("data-insert");
+        if (el && next) el.setAttribute("data-insert", next.side);
+        marked = el;
+        place = next;
       };
       return {
         start: () => {
           document.documentElement.classList.add("sorting");
           item.setAttribute("data-dragged", "");
         },
-        frame: (m) => {
+        frame: (m, under) => {
           const list = item.closest<HTMLElement>("[data-scroll]");
           const all = [...root.querySelectorAll<HTMLElement>("[data-sort]")].filter((el) => el.dataset.list === item.dataset.list);
           const rects = all.map((el) => el.getBoundingClientRect());
@@ -256,25 +293,29 @@ export function useReorder(area: RefObject<HTMLElement | null>, onOrder: (id: st
           // A pointer that has left the list by more than a little changes nothing.
           const near = root.getBoundingClientRect();
           const outside = m.x < near.left - NEAR || m.x > near.right + NEAR || m.y < near.top - NEAR || m.y > near.bottom + NEAR;
-          if (!m.moved || outside) {
-            before = undefined;
-            return mark(null, "");
+          if (!m.moved || outside) return mark(null, null);
+          linger(under);
+          const at = row ? m.x : m.y;
+          const ends = rects.map((r) => (row ? [r.left, r.right] : [r.top, r.bottom]) as [number, number]);
+          const index = ends.findIndex(([, end]) => at < end);
+          const el = all[index < 0 ? all.length - 1 : index]!;
+          let next: Place;
+          if (index < 0) next = { target: null, side: "after" };
+          else {
+            const [start, end] = ends[index]!;
+            const part = (at - start) / (end - start);
+            const nests = el.hasAttribute("data-nests");
+            next = { target: el.dataset.sort!, side: part < (nests ? 0.27 : 0.5) ? "before" : nests && part <= 0.73 ? "into" : "after" };
           }
-          const next = rects.findIndex((r) => (row ? m.x < r.left + r.width / 2 : m.y < r.top + r.height / 2));
-          before = next < 0 ? null : all[next]!.dataset.sort!;
-          const own = all.indexOf(item);
-          if (next === own || next === own + 1 || (next < 0 && own === all.length - 1)) {
-            before = undefined;
-            return mark(null, "");
-          }
-          if (next < 0) mark(all.at(-1)!, "after");
-          else mark(all[next]!, "before");
+          if (latest.current.canPlace(id, next)) mark(el, next);
+          else mark(null, null);
         },
         end: (_, done) => {
           document.documentElement.classList.remove("sorting");
           item.removeAttribute("data-dragged");
-          mark(null, "");
-          if (done && before !== undefined) latest.current(id, before);
+          const last = place;
+          mark(null, null);
+          if (done && last) latest.current.onPlace(id, last);
         },
       };
     });

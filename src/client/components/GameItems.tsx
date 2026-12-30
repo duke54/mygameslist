@@ -4,6 +4,8 @@ import { Actions, Facts, Low, PriceButton, releaseText, Score, SelectBox, TagChi
 import { RecommendedLine, RecommendedMark } from "./Recommended";
 import { Art } from "./ui";
 
+/* Sizes with an @ follow the width of the list, which depends on the columns beside it. */
+
 const chosen = (selected: boolean) => (selected ? "border-link bg-raised" : "hover:border-link/60");
 const HEADER = "aspect-[460/215]";
 
@@ -38,26 +40,26 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
         <div className="flex shrink-0 items-center">
           <SelectBox {...props} />
           <div className="relative">
-            <Art src={entry.header} name={entry.name} className={`${HEADER} w-[76px] rounded-control sm:w-[92px]`} />
+            <Art src={entry.header} name={entry.name} className={`${HEADER} w-[76px] rounded-control @lg:w-[92px]`} />
             {/* Phones have no room for this beside the price. */}
-            <div className="absolute -bottom-1.5 -right-1 flex sm:hidden">
+            <div className="absolute -bottom-1.5 -right-1 flex @lg:hidden">
               <RecommendedMark entry={entry} />
             </div>
           </div>
         </div>
-        <div className="flex min-w-0 flex-1 gap-x-4 max-sm:flex-col sm:items-center sm:justify-between">
+        <div className="flex min-w-0 flex-1 gap-x-4 @max-lg:flex-col @lg:items-center @lg:justify-between">
           <DetailsName {...props} />
           <div className="flex items-center gap-4 text-sm">
-            <span className="text-soft max-sm:hidden">
+            <span className="text-soft @max-lg:hidden">
               <Score entry={entry} short />
             </span>
-            <span className="max-sm:hidden">
+            <span className="@max-lg:hidden">
               <RecommendedMark entry={entry} />
             </span>
-            <span className="sm:hidden">
+            <span className="@lg:hidden">
               <PriceButton {...props} short />
             </span>
-            <span className="min-w-[164px] max-sm:hidden">
+            <span className="min-w-[164px] @max-lg:hidden">
               <PriceButton {...props} line />
             </span>
           </div>
@@ -67,21 +69,21 @@ export const RowItem = memo(function RowItem(props: ItemProps) {
     );
   }
   return (
-    <li data-game={entry.appid} className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] sm:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
-      <div className="flex items-center gap-3 self-start sm:self-center">
+    <li data-game={entry.appid} className={`item panel grid grid-cols-[auto_minmax(0,1fr)] items-center gap-x-4 gap-y-3 p-3 transition-colors [--item:118px] @lg:grid-cols-[auto_minmax(0,1fr)_auto] ${chosen(selected)}`}>
+      <div className="flex items-center gap-3 self-start @lg:self-center">
         <SelectBox {...props} className="-m-2" />
-        <Art src={entry.header} name={entry.name} className={`${HEADER} w-[116px] rounded-control sm:w-[196px] lg:max-xl:w-[140px]`} />
+        <Art src={entry.header} name={entry.name} className={`${HEADER} w-[116px] rounded-control @lg:w-[140px] @4xl:w-[196px]`} />
       </div>
       <div className="min-w-0">
         <DetailsName {...props} className="text-lg font-bold" />
         <Facts entry={entry} />
-        <TagChips {...props} className="mt-1.5" />
-        <RecommendedLine {...props} className="mt-1.5 max-sm:hidden" />
+        <TagChips {...props} className="mt-1.5 max-h-[62px] overflow-hidden touch:max-h-none" />
+        <RecommendedLine {...props} className="mt-1.5 @max-lg:hidden" />
       </div>
       {/* On phones the note takes the whole width. */}
-      <RecommendedLine {...props} className="col-span-2 sm:hidden" />
-      <div className="col-span-2 flex items-center justify-between gap-4 max-[359px]:flex-wrap max-[359px]:gap-y-2 sm:col-span-1 sm:justify-end">
-        <div className="text-right max-sm:text-left">
+      <RecommendedLine {...props} className="col-span-2 @lg:hidden" />
+      <div className="col-span-2 flex items-center justify-between gap-4 max-[359px]:flex-wrap max-[359px]:gap-y-2 @lg:col-span-1 @lg:justify-end @lg:@max-4xl:flex-col @lg:@max-4xl:items-end @lg:@max-4xl:gap-2">
+        <div className="text-right @max-lg:text-left">
           <PriceButton {...props} />
           <Low {...props} />
         </div>
@@ -200,14 +202,14 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
       )}
       <td className={`${cell} w-full max-w-0`}>
         <div className="flex items-center gap-3">
-          {!compact && <Art src={entry.header} name="" className={`${HEADER} w-[92px] shrink-0 rounded-control max-md:hidden`} />}
+          {!compact && <Art src={entry.header} name="" className={`${HEADER} w-[92px] shrink-0 rounded-control @max-xl:hidden`} />}
           <div className="min-w-0 flex-1">
             <DetailsName {...props} />
             {!compact && (
               <>
-                <RecommendedLine {...props} className="mt-1 max-sm:[&>.chip]:hidden" />
-                <TagChips {...props} limit={2} className="mt-1 max-sm:hidden" />
-                <span className="text-soft md:hidden">
+                <RecommendedLine {...props} className="mt-1 @max-lg:[&>.chip]:hidden" />
+                <TagChips {...props} limit={2} className="mt-1 @max-lg:hidden" />
+                <span className="text-soft @xl:hidden">
                   <Score entry={entry} />
                 </span>
               </>
@@ -216,24 +218,24 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
           {compact && <RecommendedMark entry={entry} />}
         </div>
       </td>
-      <td className={`${cell} whitespace-nowrap text-right max-md:hidden`}>
+      <td className={`${cell} whitespace-nowrap text-right @max-xl:hidden`}>
         <Score entry={entry} short={compact} />
       </td>
-      <td className={`${cell} whitespace-nowrap text-right text-soft max-xl:hidden`}>{releaseText(entry)}</td>
-      <td className={`${cell} text-right max-sm:hidden`}>{entry.price && entry.price.discount > 0 && <span className="discount">-{entry.price.discount}%</span>}</td>
+      <td className={`${cell} whitespace-nowrap text-right text-soft @max-5xl:hidden`}>{releaseText(entry)}</td>
+      <td className={`${cell} text-right @max-lg:hidden`}>{entry.price && entry.price.discount > 0 && <span className="discount">-{entry.price.discount}%</span>}</td>
       <td className={`${cell} whitespace-nowrap text-right font-bold`}>
         {/* Phones have no discount column, so the full size shows the discount here. */}
         {!compact && (
-          <span className="sm:hidden">
+          <span className="@lg:hidden">
             <PriceButton {...props} short />
           </span>
         )}
-        <span className={compact ? "" : "max-sm:hidden"}>
+        <span className={compact ? "" : "@max-lg:hidden"}>
           {entry.price && props.onPrices ? <PriceText {...props} /> : entry.price?.text ?? <span className="font-medium text-soft">{entry.isFree ? "Free" : "None"}</span>}
         </span>
       </td>
-      {period !== null && <td className={`${cell} whitespace-nowrap text-right text-soft max-lg:hidden`}>{entry.lows?.[period] && props.money(entry.lows[period].low)}</td>}
-      <td className={`${cell} max-sm:hidden`}>
+      {period !== null && <td className={`${cell} whitespace-nowrap text-right text-soft @max-3xl:hidden`}>{entry.lows?.[period] && props.money(entry.lows[period].low)}</td>}
+      <td className={`${cell} @max-3xl:hidden`}>
         <Actions {...props} small={compact} />
       </td>
     </tr>

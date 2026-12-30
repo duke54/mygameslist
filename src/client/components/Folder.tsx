@@ -1,22 +1,25 @@
 import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
-import { Folder as FolderIcon, FolderInput, FolderPlus, Heart, Inbox, ListFilter, Save, Send, Tag, Undo2, X } from "lucide-react";
+import { Folder as FolderIcon, FolderInput, FolderPlus, Heart, Inbox, Send, Tag, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
+import { inside, tree } from "../../shared/tree";
+import { describe } from "../lib/criteria";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
-import { newGroupName, whereAre, type FolderId } from "../lib/folders";
-import { arrange, countFilters, dynamicPool, filterEntries, filterReplies, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
+import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
+import { arrange, dynamicPool, filterEntries, filterReplies, isFiltered, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
 import { openGame, type GameTab } from "../lib/gameWindow";
 import type { Library } from "../lib/useLibrary";
-import { useView } from "../lib/view";
+import { useView, type ViewState } from "../lib/view";
+import { useWide } from "../lib/wide";
 import { Collection, DROP_COLLECTION, DROP_LIST } from "./Collection";
-import { DisplaySwitch } from "./DisplaySwitch";
+import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
 import { DynamicDialog } from "./DynamicDialog";
+import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
 import { GameList } from "./GameList";
 import { DROP_NEW, DROP_WISHLIST } from "./GroupRail";
 import { PickDialog } from "./PickDialog";
-import { FriendFilter } from "./Recommended";
 import { RecommendDialog } from "./RecommendDialog";
-import { Toolbar } from "./Toolbar";
+import { SortRow } from "./SortRow";
 import { AdSpace, Art, plural, type Say } from "./ui";
 import { useArea } from "./Workspace";
 
@@ -26,16 +29,16 @@ interface Props {
   path: string;
   /** A group, "recommended", "dynamic" with or without an ID, or null for the wishlist. */
   current: string | null;
-  /** The games in the folder. For a dynamic group, the games that it can choose from. */
+  /** The games in the folder. For a dynamic list, the games that it can choose from. */
   listed: Entry[];
   sortFirst?: SortKey;
   say: Say;
   /** Shown when the folder holds nothing. */
   empty: ReactNode;
-  /** Makes the list a dynamic group, whose filters and sorting are saved. `group` is null for a new one. */
+  /** Makes this a dynamic list, whose filters are saved. `group` is null for a new one. */
   dynamic?: { group: DynamicGroup | null };
-  /** Drawn at the top, from the games that the list shows. */
-  header?: (games: Entry[]) => ReactNode;
+  /** Draws the top of the page, from the games that meet the filters and the state of the list. */
+  header: (games: Entry[], state: ViewState) => ReactNode;
 }
 
 interface Pick {
@@ -46,14 +49,14 @@ interface Pick {
   held?: boolean;
 }
 
-/** The contents of the wishlist, a group, a dynamic group or the recommended games: filters, sections, selection and dragging. */
-export function Folder({ library, path, current, listed: contents, sortFirst = "discount", say, empty, dynamic, header }: Props) {
-  const { folders, tagNames, money, actions, friends, groups, collection, held } = library;
+/** The contents of the wishlist, a group, a dynamic list or the recommended games: filters, sections, selection and dragging. */
+export function Folder({ library, path, current, listed: own, sortFirst = "discount", say, empty, dynamic, header }: Props) {
+  const { folders, places, branches, tagNames, money, actions, friends, groups, collection, held, labels } = library;
   const recommended = current === "recommended";
   const group = groups.find((g) => g.id === current);
   const isDynamic = dynamic !== undefined;
   const saved = useView(path, sortFirst, dynamic?.group?.query);
-  // An address can name a friend who has been removed since. The criteria of a dynamic group stay as they are,
+  // An address can name a friend who has been removed since. The criteria of a dynamic list stay as they are,
   // because it would otherwise fill with games that nobody asked for.
   const state = useMemo(() => {
     const { filters } = saved.view;
@@ -65,19 +68,24 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   const [dialog, setDialog] = useState<Pick | null>(null);
   const [display, setDisplay] = useDisplay();
   const area = useArea();
+  const wide = useWide();
+  const [filtering, setFiltering] = useState(false);
 
+  const inner = useMemo(() => (group ? inside(groups, group.id) : []), [groups, group]);
+  const { deep } = view.filters;
+  const contents = useMemo(() => (group && deep ? (branches.get(group.id) ?? own) : own), [group, deep, branches, own]);
   // Games in the collection are out of the way until they are taken out of it. Their folder does not change.
   const listed = useMemo(() => contents.filter((e) => !held.has(e.appid)), [contents, held]);
 
   const { reply } = view.filters;
-  const answered = useMemo(() => (recommended ? filterReplies(listed, reply) : listed), [listed, recommended, reply]);
-  const [shown, away] = useMemo(() => {
-    const { filters, period, sort, reversed } = view;
-    const pool = isDynamic ? dynamicPool(contents, filters, folders) : recommended ? filterReplies(contents, filters.reply) : contents;
-    const all = filterEntries(pool, filters, folders, period);
-    const here = all.filter((e) => !held.has(e.appid));
-    return [sortEntries(here, sort, reversed, period), all.length - here.length];
-  }, [contents, held, view, folders, isDynamic, recommended]);
+  const { filters, period, sort, reversed } = view;
+  /** What the filters choose from. */
+  const pool = useMemo(() => (isDynamic ? dynamicPool(contents, filters, places) : recommended ? filterReplies(contents, filters.reply) : contents), [contents, filters, places, isDynamic, recommended]);
+  /** Games in the collection are out of sight, but still belong to the list. */
+  const matching = useMemo(() => filterEntries(pool, filters, places, period), [pool, filters, places, period]);
+  const shown = useMemo(() => sortEntries(matching.filter((e) => !held.has(e.appid)), sort, reversed, period), [matching, held, sort, reversed, period]);
+  const away = matching.length - shown.length;
+  const criteria = describe(filters, period, library);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
   /** The list in its present order, through which the game window can leaf. */
@@ -111,11 +119,11 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   const { entries } = library;
   /** Reports a move, with a button that puts every game back where it was. `made` is a group that the move created. */
   const report = useCallback(
-    (message: string, places: Map<FolderId, number[]>, made?: string) =>
+    (message: string, before: Map<FolderId, number[]>, made?: string) =>
       say(message, {
         label: "Undo",
         run: async () => {
-          for (const [folder, appids] of places) if (!(await actions.moveGames(appids, folder))) return;
+          for (const [folder, appids] of before) if (!(await actions.moveGames(appids, folder))) return;
           if (made) await actions.deleteIfUnused(made);
           say("The move was undone.");
         },
@@ -124,9 +132,9 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
   );
   const move = useCallback(
     async (appids: number[], to: FolderId) => {
-      const places = whereAre(groups, appids);
-      places.delete(to);
-      const moving = [...places.values()].flat();
+      const before = whereAre(groups, appids);
+      before.delete(to);
+      const moving = [...before.values()].flat();
       const target = groups.find((g) => g.id === to);
       if (moving.length === 0 || !(await actions.moveGames(moving, to))) return false;
       setMarked((set) => new Set([...set].filter((id) => !moving.includes(id))));
@@ -135,20 +143,27 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
       report(
         `${name} moved to ${target ? `"${target.name}"` : "the wishlist"}.` +
           (gone ? ` ${plural(gone, "game")} no longer on the Steam wishlist ${gone === 1 ? "is" : "are"} not shown there.` : ""),
-        places,
+        before,
       );
       return true;
     },
     [actions, entries, groups, report],
   );
   /** Puts dropped games into a new group at once. It can be renamed on its own page. */
-  const dropIntoNew = async (appids: number[], fromCollection: boolean) => {
-    const places = whereAre(groups, appids);
-    const made = await actions.createGroup(newGroupName(groups), appids);
+  const dropIntoNew = async (appids: number[], fromCollection: boolean, parent: string | null) => {
+    const before = whereAre(groups, appids);
+    const made = await actions.createGroup(newGroupName(groups), appids, parent);
     if (!made) return;
     setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
     if (fromCollection) letGo(appids);
-    report(`"${made.name}" created with ${plural(appids.length, "game")}.`, places, made.id);
+    report(`"${made.name}" created with ${plural(appids.length, "game")}.`, before, made.id);
+  };
+  const tag = async (label: string, appids: number[]) => {
+    const has = new Set(labels[label]);
+    const added = appids.filter((id) => !has.has(id));
+    const done = await actions.addLabel(label, appids);
+    if (done) say(`Tag "${label}" added to ${plural(appids.length, "game")}.`, { label: "Undo", run: () => void actions.removeLabel(label, added) });
+    return done;
   };
   const remove = useCallback((appid: number) => void move([appid], null), [move]);
 
@@ -160,16 +175,22 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
     canDrop: (appids, key) => {
       const fromCollection = appids.every((id) => held.has(id));
       if (key === DROP_COLLECTION) return !fromCollection;
+      if (key === DROP_NEW_TAG) return true;
+      if (key.startsWith(DROP_TAG)) return appids.some((id) => !labels[key.slice(DROP_TAG.length)]?.includes(id));
       if (fromCollection || key === DROP_LIST) return fromCollection;
       const to = key === DROP_WISHLIST ? null : key;
-      return key === DROP_NEW || appids.some((id) => (folders.get(id) ?? null) !== to);
+      return key === DROP_NEW || key.startsWith(DROP_NEW_IN) || appids.some((id) => (folders.get(id) ?? null) !== to);
     },
     onDrop: (appids, key, fromCollection) => {
       if (key === DROP_COLLECTION) {
         actions.setCollection([...collection, ...appids]);
         setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
       } else if (key === DROP_LIST) letGo(appids);
-      else if (key === DROP_NEW) void dropIntoNew(appids, fromCollection);
+      else if (key === DROP_NEW_TAG) setDialog({ kind: "tag", appids });
+      // Tagged games stay where they are, and stay selected for the next tag.
+      else if (key.startsWith(DROP_TAG)) void tag(key.slice(DROP_TAG.length), appids);
+      else if (key === DROP_NEW) void dropIntoNew(appids, fromCollection, null);
+      else if (key.startsWith(DROP_NEW_IN)) void dropIntoNew(appids, fromCollection, key.slice(DROP_NEW_IN.length));
       else {
         const to = key === DROP_WISHLIST ? null : key;
         // Dropped on the folder that it belongs to, a held game only goes back.
@@ -179,6 +200,8 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
     },
   });
 
+  /** Groups inside this one are listed like the games: as rows, or as small boxes. */
+  const tiled = display.layout !== "rows" && display.layout !== "grid";
   const shownIds = shown.map((e) => e.appid);
   const allShown = shownIds.length > 0 && shownIds.every((id) => selected.has(id));
   const hidden = chosen.length - shownIds.filter((id) => selected.has(id)).length;
@@ -190,143 +213,157 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
 
   const saveChanges = async () => {
     const { id, name } = dynamic!.group!;
-    if (await actions.updateDynamic(id, { query: saved.query })) say(`"${name}" now uses these criteria.`);
+    if (await actions.updateDynamic(id, { query: saved.criteria })) say(`"${name}" now uses these filters.`);
   };
-  const isNew = dynamic?.group === null;
-  const nothingToSave = countFilters(view.filters) === 0 && !view.filters.text.trim();
+  const filterProps: FilterProps = {
+    library,
+    entries: pool,
+    kind: isDynamic ? "dynamic" : recommended ? "recommended" : "folder",
+    state,
+    criteria,
+    dynamic,
+    hasInner: inner.length > 0,
+    onSave: () => void saveChanges(),
+    onSaveAs: () => {
+      setFiltering(false);
+      setDialog({ kind: "dynamic", appids: [] });
+    },
+  };
+  // Once there were chips, their line stays, so that removing the last one does not move the list.
+  const hadChips = useRef(false);
+  hadChips.current ||= criteria.length > 0;
 
   return (
-    <>
-      {header?.(shown)}
-      {/* On phones the space inside the list is used instead, so that games appear sooner. */}
-      <div className="mt-4 md:my-5">
-        <div className="max-md:hidden">
+    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_270px] xl:gap-5">
+      <div className="min-w-0">
+        {header(matching, state)}
+        <Collection library={library} say={say} onSave={(appids) => setDialog({ kind: "create", appids, held: true })} />
+        <SortRow library={library} state={state} display={display} onDisplay={setDisplay} filters={criteria.length} onFilters={() => setFiltering(true)} />
+        <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh] rounded-card">
+          <div className="mt-1.5 flex min-h-11 flex-wrap items-center gap-x-4">
+            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 pl-3">
+              <input
+                type="checkbox"
+                className="size-5 accent-primary"
+                checked={allShown}
+                disabled={shown.length === 0}
+                onChange={(e) => setMarked(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())}
+              />
+              Select all
+            </label>
+            <div data-still className={`flex h-11 min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:order-1 max-md:basis-full [scrollbar-width:none] ${hadChips.current ? "" : "max-md:hidden"}`}>
+              {criteria.map((c) => (
+                <button key={c.key} className="flex min-h-8 max-w-[260px] shrink-0 items-center gap-1.5 rounded-full border border-link/60 bg-primary/25 pr-2 pl-3 text-sm font-semibold hover:border-link touch:min-h-10" title="Remove this filter" onClick={() => state.filter(c.off)}>
+                  <span className="truncate">{c.text}</span>
+                  <X size={14} className="shrink-0 text-soft" aria-hidden />
+                </button>
+              ))}
+              {criteria.length > 1 && (
+                <button className="min-h-8 shrink-0 px-2 text-sm font-semibold text-link underline touch:min-h-10" onClick={state.clear}>
+                  Clear all
+                </button>
+              )}
+            </div>
+            <p role="status" className="shrink-0 text-soft max-md:ml-auto">
+              {library.loading
+                ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
+                : `${plural(matching.length, "game")}, ${money(total(matching).final)}${away ? ` (${away} in the Collection)` : ""}`}
+            </p>
+          </div>
+          {dynamic?.group && saved.edited && !wide && (
+            <div data-still className="flex flex-wrap items-center gap-2 rounded-control border border-dynamic/60 bg-dynamic/10 px-3 py-1.5">
+              <span className="mr-auto text-sm">The filters differ from the saved ones.</span>
+              <button className="btn btn-small btn-primary px-3" onClick={() => void saveChanges()} disabled={criteria.length === 0}>
+                Save
+              </button>
+              <button className="btn btn-small px-3" onClick={saved.reset}>
+                Undo
+              </button>
+            </div>
+          )}
+          {inner.length > 0 && !isFiltered(filters) && (
+            <ul data-still aria-label="Groups inside this one" className={`mt-2 grid gap-2 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
+              {inner.map((g) => (
+                <li key={g.id} className="min-w-0">
+                  <GroupTile library={library} group={g} wide={!tiled} />
+                </li>
+              ))}
+            </ul>
+          )}
+
+          {setAside > 0 && (
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 pl-3 text-sm text-soft">
+              {plural(setAside, "game")} already owned or not wanted {setAside === 1 ? "is" : "are"} hidden.
+              <button className="min-h-11 font-semibold text-link underline" onClick={() => state.filter({ reply: "all" })}>
+                Show all answers
+              </button>
+            </p>
+          )}
+
+          {listed.length > 0 && shown.length === 0 && !library.loading && (
+            <div className="panel mt-3 p-8 text-center">
+              <p className="text-lg font-semibold">{away ? "Every matching game is in the Collection" : dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
+              {dynamic?.group && !saved.edited ? (
+                <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the filters.</p>
+              ) : (
+                <button className="btn mt-4" onClick={state.clear}>
+                  Clear all filters
+                </button>
+              )}
+            </div>
+          )}
+          {contents.length > 0 && listed.length === 0 && !library.loading && (
+            <div className="panel mt-3 p-8 text-center">
+              <p className="text-lg font-semibold">Every game of this list is in the Collection</p>
+              <p className="mt-2 text-soft">Games return here when they are taken out of it.</p>
+            </div>
+          )}
+          {contents.length === 0 && inner.length === 0 && !library.loading && empty && <div className="panel mt-3 p-8 text-center">{empty}</div>}
+          {sections.map((section, s) => (
+            <div key={section.key}>
+              {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
+              <div className="mt-3">
+                <GameList
+                  entries={section.entries}
+                  display={display}
+                  tagNames={tagNames}
+                  money={money}
+                  period={view.period}
+                  selected={selected}
+                  onSelect={select}
+                  onRemove={group && remove}
+                  onRemoveLabel={removeLabel}
+                  onRecommend={recommend}
+                  onReply={answer}
+                  sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
+                  ad={s === 0}
+                  onOpen={open}
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+        <div className="mt-8">
           <AdSpace place="banner" />
         </div>
-      </div>
-      {recommended && (
-        <div data-still className="mb-4">
-          <FriendFilter library={library} entries={answered} filters={view.filters} onChange={state.filter} />
-        </div>
-      )}
-      <div data-still>
-        <Toolbar library={library} entries={listed} kind={isDynamic ? "dynamic" : recommended ? "recommended" : "folder"} state={state} startOpen={isNew}>
-          {dynamic?.group && saved.edited && (
-            <>
-              <button className="btn btn-primary" onClick={saveChanges} disabled={nothingToSave}>
-                <Save size={18} aria-hidden />
-                Save changes
-              </button>
-              <button className="btn" onClick={saved.reset}>
-                <Undo2 size={18} aria-hidden />
-                Undo changes
-              </button>
-            </>
-          )}
-          {(!dynamic?.group || saved.edited) && (
-            <button
-              className={`btn ${isNew ? "btn-primary" : "border-dynamic/70"}`}
-              onClick={() => setDialog({ kind: "dynamic", appids: [] })}
-              disabled={nothingToSave}
-              title={nothingToSave ? "Choose at least one filter first" : undefined}
-            >
-              <ListFilter size={18} className={isNew ? "" : "text-dynamic"} aria-hidden />
-              {dynamic?.group ? "Save as new" : "Save as dynamic group"}
-            </button>
-          )}
-        </Toolbar>
-        <div className="mt-4">
-          <DisplaySwitch display={display} onChange={setDisplay} />
-        </div>
-      </div>
-      <Collection library={library} say={say} onSave={(appids) => setDialog({ kind: "create", appids, held: true })} />
-      <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh] rounded-card">
-        <div className="mt-2 flex min-h-11 flex-wrap items-center justify-between gap-3">
-          <label className="flex min-h-11 cursor-pointer items-center gap-3 pl-3">
-            <input
-              type="checkbox"
-              className="size-5 accent-primary"
-              checked={allShown}
-              disabled={shown.length === 0}
-              onChange={(e) => setMarked(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())}
-            />
-            Select all shown
-          </label>
-          <p role="status" className="text-soft">
-            {library.loading
-              ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
-              : `${plural(shown.length, "game")}, ${money(total(shown).final)}${away ? ` (${away} more in the Collection)` : ""}`}
-          </p>
-        </div>
 
-        {setAside > 0 && (
-          <p className="mt-1 flex flex-wrap items-center gap-x-2 pl-3 text-sm text-soft">
-            {plural(setAside, "game")} already owned or not wanted {setAside === 1 ? "is" : "are"} hidden.
-            <button className="min-h-11 font-semibold text-link underline" onClick={() => state.filter({ reply: "all" })}>
-              Show all answers
-            </button>
-          </p>
+        {chosen.length > 0 && (
+          <SelectionBar
+            chosen={chosen}
+            hidden={hidden}
+            money={money}
+            onMove={() => setDialog({ kind: "move", appids: chosenIds() })}
+            onCollect={() => {
+              actions.setCollection([...collection, ...chosenIds()]);
+              clear();
+            }}
+            onTag={() => setDialog({ kind: "tag", appids: chosenIds() })}
+            onRecommend={() => setDialog({ kind: "recommend", appids: chosenIds() })}
+            onClear={clear}
+          />
         )}
-
-        {listed.length > 0 && shown.length === 0 && !library.loading && (
-          <div className="panel mt-3 p-8 text-center">
-            <p className="text-lg font-semibold">{away ? "Every matching game is in the Collection" : dynamic?.group && !saved.edited ? "No game meets the criteria at the moment" : "No games match these filters"}</p>
-            {dynamic?.group && !saved.edited ? (
-              <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the criteria.</p>
-            ) : (
-              <button className="btn mt-4" onClick={state.clear}>
-                Clear all filters
-              </button>
-            )}
-          </div>
-        )}
-        {contents.length > 0 && listed.length === 0 && !library.loading && (
-          <div className="panel mt-3 p-8 text-center">
-            <p className="text-lg font-semibold">Every game of this list is in the Collection</p>
-            <p className="mt-2 text-soft">Games return here when they are taken out of it.</p>
-          </div>
-        )}
-        {contents.length === 0 && !library.loading && empty && <div className="panel mt-3 p-8 text-center">{empty}</div>}
-        {sections.map((section, s) => (
-          <div key={section.key}>
-            {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
-            <div className="mt-3">
-              <GameList
-                entries={section.entries}
-                display={display}
-                tagNames={tagNames}
-                money={money}
-                period={view.period}
-                selected={selected}
-                onSelect={select}
-                onRemove={group && remove}
-                onRemoveLabel={removeLabel}
-                onRecommend={recommend}
-                onReply={answer}
-                sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
-                ad={s === 0}
-                onOpen={open}
-              />
-            </div>
-          </div>
-        ))}
       </div>
-
-      {chosen.length > 0 && (
-        <SelectionBar
-          chosen={chosen}
-          hidden={hidden}
-          money={money}
-          onMove={() => setDialog({ kind: "move", appids: chosenIds() })}
-          onCollect={() => {
-            actions.setCollection([...collection, ...chosenIds()]);
-            clear();
-          }}
-          onTag={() => setDialog({ kind: "tag", appids: chosenIds() })}
-          onRecommend={() => setDialog({ kind: "recommend", appids: chosenIds() })}
-          onClear={clear}
-        />
-      )}
+      {wide ? <FilterAside {...filterProps} /> : filtering && <FilterDrawer {...filterProps} shown={matching.length} onClose={() => setFiltering(false)} />}
 
       <div ref={box} aria-hidden className="pointer-events-none fixed z-30 hidden rounded-sm border border-link bg-primary/25" />
       {drag && <DropTray library={library} current={current} />}
@@ -344,18 +381,20 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
             dialog.kind === "move"
               ? [
                   ...(dialog.appids.some((id) => folders.has(id)) ? [{ key: DROP_WISHLIST, name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
-                  ...groups.filter((g) => g !== group).map((g) => ({ key: g.id, name: g.name, note: plural(g.appids.filter((id) => !held.has(id)).length, "game") })),
+                  ...tree(groups)
+                    .filter(({ group: g }) => g !== group || deep)
+                    .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), note: plural(g.appids.length, "game") })),
                 ]
               : []
           }
           onCreate={async (name) => {
-            const places = whereAre(groups, dialog.appids);
+            const before = whereAre(groups, dialog.appids);
             const made = await actions.createGroup(name, dialog.appids);
             if (made && dialog.appids.length === 0) say(`Group "${made.name}" created.`);
             else if (made) {
               clear();
               if (dialog.held) letGo(dialog.appids);
-              report(`Group "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, places);
+              report(`Group "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before);
             }
             return made;
           }}
@@ -368,14 +407,11 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
           title={`Tag ${plural(dialog.appids.length, "game")}`}
           newLabel="New tag, such as a mechanic or art style"
           maxLength={LIMITS.labelLength}
-          choices={Object.entries(library.labels).map(([label, ids]) => ({ key: label, name: label, note: plural(ids.length, "game") }))}
+          choices={Object.entries(labels).map(([label, ids]) => ({ key: label, name: label, note: plural(ids.length, "game") }))}
           {...(() => {
             const add = async (label: string) => {
-              const done = await actions.addLabel(label, dialog.appids);
-              if (done) {
-                say(`Tag "${label}" added.`);
-                clear();
-              }
+              const done = await tag(label, dialog.appids);
+              if (done) clear();
               return done;
             };
             return { onCreate: add, onPick: add };
@@ -383,7 +419,7 @@ export function Folder({ library, path, current, listed: contents, sortFirst = "
           onClose={() => setDialog(null)}
         />
       )}
-    </>
+    </div>
   );
 }
 
@@ -410,12 +446,12 @@ function DropTray({ library, current }: { library: Library; current: string | nu
             Wishlist
           </div>
         )}
-        {library.groups
-          .filter((g) => g.id !== current)
-          .map((g) => (
-            <div key={g.id} data-drop={g.id} data-name={g.name} className={place}>
+        {tree(library.groups)
+          .filter(({ group: g }) => g.id !== current)
+          .map(({ group: g }) => (
+            <div key={g.id} data-drop={g.id} data-name={pathName(library.groups, g.id)} className={place}>
               <FolderIcon size={18} className="shrink-0 text-link" aria-hidden />
-              <span className="truncate">{g.name}</span>
+              <span className="truncate">{pathName(library.groups, g.id)}</span>
             </div>
           ))}
         <div data-drop={DROP_NEW} data-name="New group" className={place}>

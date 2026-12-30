@@ -84,7 +84,7 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
 
   const game = open !== null && entries.find((e) => e.appid === open);
   return (
-    <>
+    <div className="@container">
       {layout === "grid" ? (
         <div className="panel overflow-hidden">
           <table className="w-full border-collapse text-sm">
@@ -96,7 +96,7 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
         <ul data-loose={layout === "rows" || undefined} className={BOXES[layout][size]}>{items}</ul>
       )}
       {game && <GameDialog {...shared} entry={game} onClose={() => setOpen(null)} />}
-    </>
+    </div>
   );
 }
 
@@ -127,12 +127,12 @@ function GridHead({ select, low, sorting }: { select: boolean; low: boolean; sor
           </th>
         )}
         {column("name", "Name", "text-left")}
-        {column("reviews", "User reviews", "text-right max-md:hidden")}
-        {column("released", "Released", "text-right max-xl:hidden")}
-        {column("discount", "Discount", "text-right max-sm:hidden")}
+        {column("reviews", "User reviews", "text-right @max-xl:hidden")}
+        {column("released", "Released", "text-right @max-5xl:hidden")}
+        {column("discount", "Discount", "text-right @max-lg:hidden")}
         {column("price", "Price", "text-right")}
-        {low && column("low", "Lowest", "text-right max-lg:hidden")}
-        <th scope="col" className="max-sm:hidden">
+        {low && column("low", "Lowest", "text-right @max-3xl:hidden")}
+        <th scope="col" className="@max-3xl:hidden">
           <span className="sr-only">Actions</span>
         </th>
       </tr>

@@ -28,10 +28,10 @@ export function Collection({ library, onSave, say }: { library: Library; onSave:
   };
 
   return (
-    <div data-top data-still className={`z-10 mt-4 bg-page py-2 lg:sticky lg:top-16 ${empty ? "" : "max-lg:sticky max-lg:top-16"}`}>
+    <div data-top data-still className={`z-10 mt-1 bg-page py-2 lg:sticky lg:top-16 ${empty ? "" : "max-lg:sticky max-lg:top-16"}`}>
       <section aria-label="Collection" data-drop={DROP_COLLECTION} data-says="Add to the Collection" className="rounded-card border-2 border-dashed border-line bg-panel/60 px-3 py-1.5">
         {empty ? (
-          <p className="flex min-h-11 items-center gap-3 text-soft">
+          <p className="flex min-h-8 items-center gap-3 text-soft max-sm:text-sm">
             <Inbox size={20} className="shrink-0" aria-hidden />
             <span>
               <strong className="text-ink">Collection</strong>

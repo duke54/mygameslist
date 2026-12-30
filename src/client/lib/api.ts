@@ -114,11 +114,12 @@ export const api = {
   },
 
   groups: () => send<Group[]>("GET", "/api/groups"),
-  createGroup: (name: string, appids: number[]) => send<Group>("POST", "/api/groups", { name, appids }),
+  createGroup: (name: string, appids: number[], parent: string | null = null) => send<Group>("POST", "/api/groups", { name, appids, parent }),
   updateGroup: (id: string, change: { name?: string; shared?: boolean }) =>
     send<Group>("PATCH", `/api/groups/${id}`, change),
   deleteGroup: (id: string) => send<void>("DELETE", `/api/groups/${id}`),
-  orderGroups: (ids: string[]) => send<void>("PUT", "/api/groups/order", { ids }),
+  /** `move` puts one of the groups inside another one, or at the top level. */
+  orderGroups: (ids: string[], move?: { id: string; parent: string | null }) => send<void>("PUT", "/api/groups/order", { ids, move }),
   addToGroup: (id: string, appids: number[]) => send<Group>("POST", `/api/groups/${id}/games`, { appids }),
   removeFromGroup: (id: string, appids: number[]) =>
     send<Group>("DELETE", `/api/groups/${id}/games`, { appids }),
@@ -175,7 +176,8 @@ export function explain(error: unknown): string {
       signed_out: "The session has ended. Please sign in again.",
       groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
-      too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic groups has been reached.`,
+      too_deep: `Groups can lie inside each other up to ${LIMITS.groupLevels} levels deep, and not inside themselves.`,
+      too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic lists has been reached.`,
       shops_busy: "The price service has been asked too often. Please try again in a few minutes.",
       shops_unavailable: "The price service is not answering at the moment. Please try again shortly.",
       group_full: `A group can hold up to ${LIMITS.gamesPerGroup} games.`,

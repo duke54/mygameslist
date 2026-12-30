@@ -1,13 +1,14 @@
 import { useMemo, useState } from "react";
-import { Bell, BellRing, Link2, Pencil, Send, Trash2 } from "lucide-react";
+import { Bell, Folder as FolderIcon, FolderInput, FolderPlus, Link2, Pencil, Send, Trash2 } from "lucide-react";
 import type { Group } from "../../shared/types";
+import { branch, hasRoom, inside, pathTo } from "../../shared/tree";
 import { AlertDialog } from "../components/AlertDialog";
+import { Dashboard } from "../components/Dashboard";
 import { Folder } from "../components/Folder";
-import { GroupSummary } from "../components/GroupSummary";
+import { MoveGroupDialog, NewGroupDialog } from "../components/GroupDialogs";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { RenameDialog } from "../components/RenameDialog";
 import { CopyField, Dialog, Link, plural, type Say } from "../components/ui";
-import { alertWords, joinWords } from "../lib/alerts";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
@@ -18,48 +19,44 @@ interface Props {
 }
 
 export function GroupPage({ library, group, say }: Props) {
-  const { entries, money, actions } = library;
-  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | null>(null);
+  const { entries, groups, branches, actions } = library;
+  const [dialog, setDialog] = useState<"rename" | "share" | "delete" | "recommend" | "alert" | "move" | "new" | null>(null);
   const games = useMemo(() => group.appids.flatMap((id) => entries.get(id) ?? []), [group, entries]);
-  const gone = games.filter((e) => !e.wishlist).length;
+  /** With the games of the groups inside, for everything that is done with the whole group. */
+  const all = branches.get(group.id) ?? games;
+  const inner = inside(groups, group.id);
+  const parent = groups.find((g) => g.id === group.parent);
+  const gone = parent ? 0 : games.filter((e) => !e.wishlist).length;
   const close = () => setDialog(null);
 
   return (
     <>
-      <GroupSummary boxed name={group.name} games={games.filter((e) => !library.held.has(e.appid))} money={money} say={say}>
-        {group.alert && (
-          <p className="mt-2 flex max-w-[60ch] items-start gap-2">
-            <BellRing size={18} className="mt-0.5 shrink-0 text-good" aria-hidden />
-            <span>An alert reports when {joinWords(alertWords(group.alert, money))}.</span>
-          </p>
-        )}
-        <div className="mt-4 flex flex-wrap gap-2">
-          <button className="btn border-link" onClick={() => setDialog("alert")} disabled={games.length === 0 && !group.alert}>
-            <Bell size={18} aria-hidden />
-            {group.alert ? "Change alert" : "Set alert"}
-          </button>
-          <button className="btn" onClick={() => setDialog("share")}>
-            <Link2 size={18} aria-hidden />
-            {group.shareSlug ? "Shared link" : "Share"}
-          </button>
-          <button className="btn" onClick={() => setDialog("recommend")} disabled={games.length === 0}>
-            <Send size={18} aria-hidden />
-            Recommend
-          </button>
-          <button className="btn" onClick={() => setDialog("rename")}>
-            <Pencil size={18} aria-hidden />
-            Rename
-          </button>
-          <button className="btn" onClick={() => setDialog("delete")}>
-            <Trash2 size={18} aria-hidden />
-            Delete
-          </button>
-        </div>
-      </GroupSummary>
       <Folder
         library={library}
         path={`/groups/${group.id}`}
         current={group.id}
+        header={(_, state) => (
+          <Dashboard
+            library={library}
+            name={group.name}
+            icon={<FolderIcon size={24} className="shrink-0 fill-link/20 text-link" aria-hidden />}
+            above={pathTo(groups, group.parent)}
+            group={group}
+            games={all}
+            state={state}
+            buy
+            say={say}
+            actions={[
+              { label: group.alert ? "Change alert" : "Set alert", Icon: Bell, run: () => setDialog("alert"), disabled: all.length === 0 && !group.alert, direct: true },
+              { label: group.shareSlug ? "Shared link" : "Share", Icon: Link2, run: () => setDialog("share"), direct: true },
+              { label: "Recommend", Icon: Send, run: () => setDialog("recommend"), disabled: all.length === 0, direct: true },
+              { label: "Rename", Icon: Pencil, run: () => setDialog("rename") },
+              { label: "Move into a group", Icon: FolderInput, run: () => setDialog("move") },
+              { label: "New group inside", Icon: FolderPlus, run: () => setDialog("new"), disabled: !hasRoom(groups, group.id) },
+              { label: "Delete", Icon: Trash2, run: () => setDialog("delete") },
+            ]}
+          />
+        )}
         listed={games}
         say={say}
         empty={
@@ -73,18 +70,20 @@ export function GroupPage({ library, group, say }: Props) {
         }
       />
 
-      {dialog === "alert" && <AlertDialog library={library} group={group} games={games} say={say} onClose={close} />}
-      {dialog === "recommend" && <RecommendDialog library={library} appids={group.appids} say={say} onClose={close} />}
+      {dialog === "alert" && <AlertDialog library={library} group={group} games={all} say={say} onClose={close} />}
+      {dialog === "recommend" && <RecommendDialog library={library} appids={[...new Set(all.map((e) => e.appid))]} say={say} onClose={close} />}
       {dialog === "rename" && <RenameDialog name={group.name} onSave={(name) => actions.updateGroup(group.id, { name })} onClose={close} />}
-      {dialog === "share" && <Share group={group} library={library} say={say} onClose={close} />}
+      {dialog === "move" && <MoveGroupDialog library={library} group={group} say={say} onClose={close} />}
+      {dialog === "new" && <NewGroupDialog library={library} parent={group.id} say={say} onClose={close} />}
+      {dialog === "share" && <Share group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
-          <p className="text-soft">The group and its shared link will be removed. Its games return to the wishlist.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
+          <p className="text-soft">The group and its shared link will be removed. Its games{inner.length > 0 && " and the groups inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? "to the wishlist and the top level" : "to the wishlist"}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
           <button
             className="btn mt-5 w-full border-deal"
             onClick={async () => {
               if (await actions.deleteGroup(group.id)) {
-                navigate("/");
+                navigate(parent ? `/groups/${parent.id}` : "/");
                 say(`Group "${group.name}" deleted.`);
               }
             }}
@@ -98,7 +97,7 @@ export function GroupPage({ library, group, say }: Props) {
   );
 }
 
-function Share({ group, library, say, onClose }: { group: Group; library: Library; say: (message: string) => void; onClose: () => void }) {
+function Share({ group, inner, library, say, onClose }: { group: Group; /** How many groups lie inside it. */ inner: number; library: Library; say: (message: string) => void; onClose: () => void }) {
   const link = group.shareSlug ? `${location.origin}/shared/${group.shareSlug}` : "";
   const turn = (shared: boolean) => library.actions.updateGroup(group.id, { shared });
   return (
@@ -116,6 +115,7 @@ function Share({ group, library, say, onClose }: { group: Group; library: Librar
             A shared link shows the group's name, games and prices, with buttons that open each game on Steam. It does not
             show the owner's Steam ID.
           </p>
+          {inner > 0 && <p className="mt-2">The games of the {inner === 1 ? "group" : `${inner} groups`} inside are shown as well.</p>}
           <button className="btn btn-primary mt-5 w-full" onClick={() => turn(true)}>
             <Link2 size={18} aria-hidden />
             Create a link

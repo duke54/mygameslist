@@ -1,11 +1,13 @@
 import { useDeferredValue, useMemo, useState } from "react";
 import { FolderPlus, Pin, X } from "lucide-react";
+import { tree } from "../../shared/tree";
 import { LIMITS } from "../../shared/types";
 import { DROP_WISHLIST } from "../components/GroupRail";
 import { PickDialog } from "../components/PickDialog";
 import { PriceTag } from "../components/PriceTag";
 import { Art, Link, plural } from "../components/ui";
 import { GOALS, isBuyable, planBudget, type Goal } from "../lib/budget";
+import { pathName } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { openGame } from "../lib/gameWindow";
 import { navigate } from "../lib/router";
@@ -31,7 +33,7 @@ function readSettings(): Settings {
 
 /** Suggests the set of games that makes the most of an amount of money. */
 export function BudgetPage({ library, say }: { library: Library; say: (message: string) => void }) {
-  const { entries, groups, folders, money, actions } = library;
+  const { entries, groups, branches, folders, money, actions } = library;
   const [settings, setSettings] = useState(readSettings);
   const [source, setSource] = useState("");
   const [pinned, setPinned] = useState<ReadonlySet<number>>(new Set());
@@ -52,12 +54,11 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
   };
 
   const pool = useMemo(() => {
-    const group = groups.find((g) => g.id === source);
-    const list = group
-      ? group.appids.flatMap((id) => entries.get(id) ?? [])
-      : [...entries.values()].filter((e) => (folders.has(e.appid) ? source !== DROP_WISHLIST : e.wishlist));
+    const list =
+      branches.get(source) ??
+      [...entries.values()].filter((e) => (folders.has(e.appid) ? source !== DROP_WISHLIST : e.wishlist));
     return list.filter(isBuyable);
-  }, [entries, groups, folders, source]);
+  }, [entries, branches, folders, source]);
   const candidates = useMemo(
     () => pool.filter((e) => !skipped.has(e.appid) && (!onSale || e.price!.discount > 0 || pinned.has(e.appid))),
     [pool, skipped, onSale, pinned],
@@ -111,9 +112,9 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
             <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="">Wishlist and all groups</option>
               <option value={DROP_WISHLIST}>Wishlist</option>
-              {groups.map((g) => (
+              {tree(groups).map(({ group: g }) => (
                 <option key={g.id} value={g.id}>
-                  {g.name}
+                  {pathName(groups, g.id)}
                 </option>
               ))}
             </select>

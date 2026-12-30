@@ -2,7 +2,8 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { LIMITS, type AlertConditions, type DynamicGroup, type Friend, type Game, type Group, type Labels, type Me, type PastLows, type Purchase, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
 import type { Say } from "../components/ui";
 import { api, ApiError, explain } from "./api";
-import { groupOfGames, moveGames, whereAre, type FolderId } from "./folders";
+import { branch } from "../../shared/tree";
+import { dropGroup, groupOfGames, moveGames, placeGroup, placesOf, whereAre, type FolderId } from "./folders";
 import { byGame, dynamicPool, filterEntries, toEntries, type Entry } from "./games";
 import { formatLike, percentOff } from "../../shared/money";
 import { confirmedSince, PURCHASES_CHANGED, savingOf } from "./purchases";
@@ -118,18 +119,21 @@ export function useLibrary(me: Me, say: Say) {
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
   const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs), [games, wishlist, labels, lows, recs]);
   const folders = useMemo(() => groupOfGames(groups), [groups]);
+  const places = useMemo(() => placesOf(groups), [groups]);
+  /** The games of each group, with those of the groups inside it. */
+  const branches = useMemo(() => new Map(groups.map((g) => [g.id, branch(groups, g.id).flatMap((b) => b.appids.flatMap((id) => entries.get(id) ?? []))])), [groups, entries]);
   /** The games of each dynamic group, worked out again whenever anything about them changes. */
   const dynamicGames = useMemo(() => {
     const all = [...entries.values()];
     return new Map<string, Entry[]>(
       dynamicGroups.map((g) => {
         const { filters, period } = readView(g.query);
-        return [g.id, filterEntries(dynamicPool(all, filters, folders), filters, folders, period)];
+        return [g.id, filterEntries(dynamicPool(all, filters, places), filters, places, period)];
       }),
     );
-  }, [entries, dynamicGroups, folders]);
+  }, [entries, dynamicGroups, places]);
   const held = useMemo(() => new Set(collection), [collection]);
-  const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid) && !held.has(i.appid)).length, [wishlist, folders, held]);
+  const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid)).length, [wishlist, folders]);
   const latestGroups = useRef(groups);
   useEffect(() => {
     latestGroups.current = groups;
@@ -162,6 +166,13 @@ export function useLibrary(me: Me, say: Say) {
       .catch(() => ids.forEach((id) => requested.current.delete(id)));
   }, []);
 
+  /** The collection is a short-lived holding place, so it stays in this browser. */
+  const keepCollection = useCallback((change: (appids: number[]) => number[]) => {
+    const list = [...new Set(change(readCollection()))].slice(0, LIMITS.gamesPerGroup);
+    localStorage.setItem(COLLECTION, JSON.stringify(list));
+    setCollection(list);
+  }, []);
+
   /** Reads the history, and tells the person about purchases that were confirmed since the last time. */
   const readPurchases = useCallback(async () => {
     const list = await api.purchases();
@@ -170,10 +181,17 @@ export function useLibrary(me: Me, say: Say) {
     const news = confirmedSince(list, Number(localStorage.getItem(ANNOUNCED)) || now - 60);
     localStorage.setItem(ANNOUNCED, String(Math.max(now, ...news.map((g) => g.decided!))));
     if (news.length === 0) return;
+    // Bought games have reached their goal, so they leave the Collection and the groups that planned the purchase.
+    const bought = new Set(news.map((g) => g.appid));
+    keepCollection((ids) => ids.filter((id) => !bought.has(id)));
+    const from = whereAre(latestGroups.current, [...bought]);
+    from.delete(null);
+    for (const [group, ids] of from) if (!(await attemptChange(api.removeFromGroup(group!, ids)))) return;
+    setGroups((list) => moveGames(list, [...bought], null));
     const { games: count, saved, paid, regular, money: write } = savingOf(news);
     const names = count === 1 ? news[0]!.name : `${count} games`;
     say(saved > 0 ? `${names} bought. ${write(saved)} saved, ${percentOff(regular, paid)}% off.` : `${names} bought.`, { label: "See savings", run: () => navigate("/savings") });
-  }, [say]);
+  }, [say, attemptChange, keepCollection]);
 
   /** The server compares waiting purchases with Steam whenever the wishlist is read. */
   const checkPurchases = useCallback(async () => {
@@ -222,17 +240,16 @@ export function useLibrary(me: Me, say: Say) {
       return null;
     };
     return {
-      /** The collection is a short-lived holding place, so it stays in this browser. */
-      setCollection(appids: number[]) {
-        const list = [...new Set(appids)].slice(0, LIMITS.gamesPerGroup);
-        localStorage.setItem(COLLECTION, JSON.stringify(list));
-        setCollection(list);
-      },
-      /** Shows the new order at once, and takes it back if it could not be saved. */
-      async orderGroups(ids: string[]) {
-        const before = latestGroups.current.map((g) => g.id);
-        setGroups((list) => inOrder(list, ids));
-        if (!(await attemptChange(inTurn(() => api.orderGroups(ids).then(() => true))))) setGroups((list) => inOrder(list, before));
+      setCollection: (appids: number[]) => keepCollection(() => appids),
+      /** Puts a group inside another, or into another order. Shows at once, and is taken back if it could not be saved. */
+      async placeGroup(id: string, parent: string | null, before: string | null) {
+        const old = latestGroups.current;
+        const next = placeGroup(old, id, parent, before);
+        const same = old.find((g) => g.id === id)?.parent === parent;
+        setGroups((list) => placeGroup(list, id, parent, before));
+        const done = await attemptChange(inTurn(() => api.orderGroups(next.map((g) => g.id), same ? undefined : { id, parent }).then(() => true)));
+        if (!done) setGroups((list) => inOrder(list, old.map((g) => g.id)).map((g) => (g.id === id ? { ...g, parent: old.find((o) => o.id === id)!.parent } : g)));
+        return done;
       },
       /** `before` is the order to go back to if the new one could not be saved. */
       async orderDynamic(ids: string[], before: string[]) {
@@ -255,9 +272,9 @@ export function useLibrary(me: Me, say: Say) {
         return done;
       },
       /** The games leave the groups that they are in now. */
-      async createGroup(name: string, appids: number[]) {
+      async createGroup(name: string, appids: number[], parent: string | null = null) {
         if (appids.length > LIMITS.gamesPerGroup) return tooMany();
-        const group = await attemptChange(inTurn(() => api.createGroup(name, appids)));
+        const group = await attemptChange(inTurn(() => api.createGroup(name, appids, parent)));
         if (group) setGroups((list) => [...moveGames(list, appids, null), group]);
         return group;
       },
@@ -294,8 +311,8 @@ export function useLibrary(me: Me, say: Say) {
         return group;
       },
       async deleteGroup(id: string) {
-        const done = await attemptChange(api.deleteGroup(id).then(() => true));
-        if (done) setGroups((list) => list.filter((g) => g.id !== id));
+        const done = await attemptChange(inTurn(() => api.deleteGroup(id).then(() => true)));
+        if (done) setGroups((list) => dropGroup(list, id));
         return done;
       },
       /** Takes back a group that was made by dropping games, unless it has been filled or opened since. */
@@ -322,6 +339,21 @@ export function useLibrary(me: Me, say: Say) {
       },
       async removeLabel(label: string, appids: number[]) {
         const map = await attemptChange(api.removeLabel(label, appids));
+        if (map) setLabels(map);
+        return map;
+      },
+      /** Gives every game with the old tag the new one. An existing tag of that name takes the games in. */
+      async renameLabel(label: string, name: string, appids: number[]) {
+        const change = async () => {
+          // To the server, tags that differ in upper and lower case only are the same tag.
+          if (label.toLowerCase() === name.toLowerCase()) {
+            await api.removeLabel(label, appids);
+            return api.addLabel(name, appids);
+          }
+          await api.addLabel(name, appids);
+          return api.removeLabel(label, appids);
+        };
+        const map = await attemptChange(change());
         if (map) setLabels(map);
         return map;
       },
@@ -358,7 +390,7 @@ export function useLibrary(me: Me, say: Say) {
         return done;
       },
     };
-  }, [attemptChange, load, say, checkPurchases, readPurchases]);
+  }, [attemptChange, load, say, checkPurchases, readPurchases, keepCollection]);
 
   return {
     status,
@@ -368,9 +400,11 @@ export function useLibrary(me: Me, say: Say) {
     entries,
     /** The group of each game that is in one. */
     folders,
-    /** How many games the wishlist folder shows. */
+    places,
+    branches,
+    /** How many games lie in the wishlist folder, with those in the collection. */
     onWishlist,
-    /** Games held for a moment. Lists show them as moved away, although they still belong to their folders. */
+    /** Games held for a moment. Lists hide them, but they count as part of their folder until they are bought or moved. */
     collection,
     held,
     loading: status === "ready" && !settled,

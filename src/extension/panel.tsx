@@ -6,7 +6,9 @@ import "./panel.css";
 import { StrictMode, useEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import { GuidePanel } from "../client/components/GuidePanel";
-import { load, onSaved, save, show, type Saved } from "./browser";
+import { load, onSaved, PANEL_PORT, save, show, showSite, type Saved } from "./browser";
+
+chrome.runtime.connect({ name: PANEL_PORT });
 
 function Panel() {
   const [guide, setGuide] = useState<Saved | null | undefined>(undefined);
@@ -30,7 +32,13 @@ function Panel() {
     if (now && now.tab !== tab) await save({ ...now, tab });
     return true;
   };
-  return <GuidePanel guide={guide} onSave={(next) => void save({ ...next, tab: guide.tab })} onOpen={open} onEnd={() => void save(null)} />;
+  const back = async () => {
+    await showSite(guide.site);
+    // A complete purchase is over. Another one waits here until the panel is opened again.
+    if (guide.current === null) await save(null);
+    window.close();
+  };
+  return <GuidePanel guide={guide} onSave={(next) => void save({ ...next, tab: guide.tab, site: guide.site })} onOpen={open} onEnd={() => void save(null)} onReturn={() => void back()} />;
 }
 
 createRoot(document.getElementById("root")!).render(

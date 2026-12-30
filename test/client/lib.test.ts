@@ -2,10 +2,12 @@ import { describe, expect, it } from "vitest";
 import { startOfDay } from "../../src/client/lib/dates";
 import { LAYOUTS, readDisplay, writeDisplay, type Layout } from "../../src/client/lib/display";
 import type { Friend, Received } from "../../src/shared/types";
-import { arrange, byGame, countFilters, dynamicPool, filterEntries, filterReplies, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
+import { arrange, byGame, countFacets, dynamicPool, filterEntries, filterReplies, isFiltered, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
 import { planBudget, worth, type Goal } from "../../src/client/lib/budget";
 import { formatLike } from "../../src/shared/money";
-import { readView, writeView } from "../../src/client/lib/view";
+import { priceStops, TRAIT_NAMES } from "../../src/client/lib/facets";
+import { LANGUAGE_NAMES } from "../../src/shared/languages";
+import { readView, writeCriteria, writeView } from "../../src/client/lib/view";
 import { describe as inWords, suggestName } from "../../src/client/lib/criteria";
 import { hours, reviewParts } from "../../src/client/lib/reviews";
 
@@ -15,6 +17,11 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
     appid,
     name: `Game ${appid}`,
     isDlc: false,
+    kind: "game",
+    traits: [],
+    systems: [],
+    deck: null,
+    languages: [],
     isFree: false,
     comingSoon: false,
     released: null,
@@ -99,14 +106,17 @@ describe("filterEntries", () => {
     entry(3, { name: "Free Rock", isFree: true }),
     entry(4, { name: "Future", comingSoon: true }),
   ];
-  const run = (f: Partial<typeof NO_FILTERS>) => ids(filterEntries(list, { ...NO_FILTERS, ...f }, new Map([[2, "rpg"]])));
+  const run = (f: Partial<typeof NO_FILTERS>) => ids(filterEntries(list, { ...NO_FILTERS, ...f }, new Map([[2, ["genres", "rpg"]]])));
   it("combines conditions", () => {
     expect(run({})).toEqual([1, 2, 3, 4]);
     expect(run({ text: "rock DEEP" })).toEqual([1]);
     expect(run({ maxPrice: 10 })).toEqual([1, 3]);
     expect(run({ onSale: true })).toEqual([1]);
     expect(run({ minDiscount: 70 })).toEqual([]);
-    expect(run({ tag: 5, label: "Co-op" })).toEqual([1]);
+    expect(run({ tags: [5], labels: ["Co-op"] })).toEqual([1]);
+    expect(run({ notTags: [5] })).not.toContain(1);
+    expect(run({ notLabels: ["Co-op"] })).not.toContain(1);
+    expect(run({ folder: "genres" })).toEqual([2]);
     expect(run({ status: "upcoming" })).toEqual([4]);
     expect(run({ folder: "wishlist" })).toEqual([1, 3, 4]);
     expect(run({ folder: "rpg" })).toEqual([2]);
@@ -125,12 +135,51 @@ describe("filterEntries", () => {
     expect(at("sale")).toEqual([2]);
     expect(at("ever")).toEqual([2, 5]);
   });
-  it("counts active filters without the name search", () => {
-    expect(countFilters({ ...NO_FILTERS, text: "a", onSale: true, maxPrice: 0 })).toBe(2);
+  const facets = [
+    entry(1, { kind: "game", traits: [2, 1, 38, 28], systems: ["windows", "linux"], deck: "verified", languages: [0, 1], tags: [5], cents: 0, isFree: true }),
+    entry(2, { kind: "dlc", traits: [2, 54], systems: ["windows"], deck: "playable", languages: [0], tags: [5, 6], labels: ["Cozy"] }),
+    entry(3, { kind: "software", traits: [1, 53], systems: ["mac"], languages: [4] }),
+  ];
+  const choose = (f: Partial<typeof NO_FILTERS>) => ids(filterEntries(facets, { ...NO_FILTERS, ...f }, new Map()));
+  it("combines choices as Steam's search does", () => {
+    // Every tag and feature must match, one kind, system or language is enough.
+    expect(choose({ traits: [2] })).toEqual([1, 2]);
+    expect(choose({ traits: [2, 1] })).toEqual([1]);
+    expect(choose({ tags: [5, 6] })).toEqual([2]);
+    expect(choose({ kinds: ["dlc", "software"] })).toEqual([2, 3]);
+    expect(choose({ systems: ["linux", "mac"] })).toEqual([1, 3]);
+    expect(choose({ deck: ["verified", "playable"] })).toEqual([1, 2]);
+    expect(choose({ languages: [1, 4] })).toEqual([1, 3]);
+    expect(choose({ hideFree: true })).toEqual([2, 3]);
+  });
+  it("counts games for VR only among those that support VR", () => {
+    expect(choose({ traits: [53] })).toEqual([2, 3]);
+    expect(choose({ traits: [54] })).toEqual([2]);
+    expect(choose({ traits: [54, 53] })).toEqual([2, 3]);
+    expect(choose({ traits: [53], notTraits: [54] })).toEqual([3]);
+  });
+  it("counts what each choice would leave", () => {
+    const counts = countFacets(facets, { ...NO_FILTERS, tags: [5], kinds: ["dlc"] }, new Map(), "year");
+    expect(counts.tags).toEqual(new Map([[5, 1], [6, 1]]));
+    expect(counts.labels.get("Cozy")).toBe(1);
+    // Another kind can be added to the present one, so its count does not depend on it.
+    expect(counts.kinds).toEqual(new Map([["game", 1], ["dlc", 1]]));
+    expect(counts.traits(53)).toBe(1);
+  });
+  it("knows whether a list is limited", () => {
+    expect(isFiltered(NO_FILTERS)).toBe(false);
+    expect(isFiltered({ ...NO_FILTERS, deep: true, text: " " })).toBe(false);
+    for (const part of [{ text: "a" }, { maxPrice: 0 }, { notTags: [5] }, { onSale: true }]) expect(isFiltered({ ...NO_FILTERS, ...part })).toBe(true);
+  });
+  it.each([[100, 1], [5999, 5], [7999, 5], [999900, 1000]])("offers sensible prices up to %i", (highest, step) => {
+    const stops = priceStops(highest);
+    expect(stops.slice(0, 2)).toEqual([0, step]);
+    expect(stops.at(-1)! * 100).toBeGreaterThanOrEqual(highest);
+    expect(stops.length).toBeLessThan(25);
   });
 });
 
-describe("dynamic groups", () => {
+describe("dynamic lists", () => {
   const friend = { id: "a", name: "Alex", about: "", picture: "cat", image: null, color: "teal", favorites: [], since: 0 } satisfies Friend;
   const rec = { friend, note: "", at: 0, isNew: false, reply: null };
   const games = [
@@ -140,29 +189,43 @@ describe("dynamic groups", () => {
     entry(4, { wishlist: null, recs: [{ ...rec, reply: "declined" }] }),
     entry(5, { wishlist: null }), // A friend's favourite, which belongs to no list.
   ];
-  const pool = (f: Partial<typeof NO_FILTERS>) => ids(dynamicPool(games, { ...NO_FILTERS, ...f }, new Map([[2, "rpg"]])));
+  const pool = (f: Partial<typeof NO_FILTERS>) => ids(dynamicPool(games, { ...NO_FILTERS, ...f }, new Map([[2, ["genres", "rpg"]]])));
   it("choose from the wishlist and all groups, and from friends' games only when asked", () => {
     expect(pool({ onSale: true })).toEqual([1, 2]);
     expect(pool({ recommended: true })).toEqual([1, 2, 3]);
     expect(pool({ from: ["a"], reply: "declined" })).toEqual([4]);
   });
 
-  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], groups: [{ id: "rpg", name: "Role play", shareSlug: null, appids: [], alert: null }] };
+  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], groups: [{ id: "rpg", name: "Role play", parent: "genres", shareSlug: null, appids: [], alert: null }, { id: "genres", name: "Genres", parent: null, shareSlug: null, appids: [], alert: null }] };
   it("put their criteria into words", () => {
-    const f: typeof NO_FILTERS = { ...NO_FILTERS, onSale: true, atLow: true, maxPrice: 10, tag: 5, folder: "rpg", from: ["a", "gone"] };
+    const f: typeof NO_FILTERS = { ...NO_FILTERS, onSale: true, atLow: true, maxPrice: 10, tags: [5], folder: "rpg", from: ["a", "gone"] };
     const list = inWords(f, "sale", lists);
-    expect(list.map((c) => c.text)).toEqual(["$10 or less", "On sale", "Lowest price since the last sale", "RPG", 'In "Role play"', "Recommended by Alex or a former friend"]);
+    expect(list.map((c) => c.text)).toEqual(["$10 or less", "On sale", "Lowest price since the last sale", "RPG", 'In "Genres / Role play"', "Recommended by Alex or a former friend"]);
     expect(list.reduce((rest, c) => ({ ...rest, ...c.off }), f)).toEqual(NO_FILTERS);
     expect(suggestName(list, 30)).toBe("$10 or less, On sale");
     expect(inWords({ ...NO_FILTERS, folder: "gone" }, "year", lists)[0]!.text).toBe("In a deleted group");
   });
   it("have every filter in words", () => {
-    const all: typeof NO_FILTERS = { text: "a", onSale: true, atLow: true, maxPrice: 1, minDiscount: 1, minReviews: 1, tag: 5, label: "x", status: "released", folder: "wishlist", recommended: true, from: ["a"], fromAll: true, reply: "all" };
-    const list = inWords(all, "ever", lists);
-    expect(list.reduce((rest, c) => ({ ...rest, ...c.off }), all)).toEqual(NO_FILTERS);
+    const all: typeof NO_FILTERS = {
+      text: "a", onSale: true, hideFree: true, atLow: true, maxPrice: 1, minDiscount: 1, minReviews: 1, tags: [5], notTags: [6], labels: ["x, y", "z"], notLabels: ["w"],
+      kinds: ["game", "dlc"], traits: [2, 28], notTraits: [54], deck: ["verified"], systems: ["mac"], languages: [0, 1], status: "released", folder: "wishlist", deep: false,
+      recommended: true, from: ["a"], fromAll: true, reply: "all",
+    };
+    // Taking the criteria away one after another ends without any.
+    let rest = all;
+    for (let [next] = inWords(all, "ever", lists); next; [next] = inWords(rest, "ever", lists)) rest = { ...rest, ...next.off };
+    expect(rest).toEqual(NO_FILTERS);
     expect(readView(writeView({ ...readView(""), period: "ever", filters: all }))).toMatchObject({ period: "ever", filters: all });
   });
+  it("are defined by filters, not by sorting", () => {
+    const view = readView("sort=name&reversed=1&by=genre&sale=1&low=ever&tag=5");
+    expect(writeCriteria(view)).toBe("sale=1&tag=5");
+    // The time counts only where the lowest price is a filter.
+    expect(writeCriteria(readView("lowest=1&low=ever&sort=low"))).toBe("low=ever&lowest=1");
+  });
   it("still understand addresses that were saved earlier", () => {
+    expect(readView("tag=5&label=Co-op").filters).toMatchObject({ tags: [5], labels: ["Co-op"] });
+    expect(readView("kind=game,nonsense&os=beos&deck=toString&with=x,2").filters).toMatchObject({ kinds: ["game"], systems: [], deck: [], traits: [2] });
     expect(readView("ungrouped=1").filters.folder).toBe("wishlist");
     expect(readView("all").filters).toEqual(NO_FILTERS);
   });
@@ -217,8 +280,6 @@ describe("recommendations", () => {
     const view = readView(query, "friendDate");
     expect(view).toMatchObject({ sort: "friend", arrange: "friend", filters: { from: ["a", "s"], fromAll: true, reply: "all" } });
     expect(writeView(view, "friendDate")).toBe(query);
-    expect(countFilters(view.filters)).toBe(2);
-    expect(countFilters(readView("").filters)).toBe(0);
     expect(readView("answer=toString").filters.reply).toBe("open");
   });
 });
@@ -331,4 +392,10 @@ describe("planBudget", () => {
     planBudget(list, 100_000, "savings");
     expect(performance.now() - start).toBeLessThan(1500);
   });
+});
+
+it("names every feature and language of the filter column", () => {
+  expect(Object.values(TRAIT_NAMES).every(Boolean)).toBe(true);
+  expect(new Set(Object.values(TRAIT_NAMES)).size).toBe(Object.keys(TRAIT_NAMES).length);
+  expect(LANGUAGE_NAMES[0]).toBe("English");
 });

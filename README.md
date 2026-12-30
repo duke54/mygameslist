@@ -7,11 +7,12 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Signs in through Steam and loads the public wishlist with prices, discounts, reviews and tags.
 - Sorts by discount, price, Steam rank, user reviews, release date, sale end, and lowest price since the last sale, in the last year or ever.
 - Shows a game's whole page in a window above the list: videos, images, description, user reviews, price history, news, editions, add-ons, achievements and system requirements. A small panel leads through its discussions and guides on Steam and back.
-- Filters by name, price, discount, lowest price, review score, Steam tag, custom tag, release status and friends' recommendations.
-- Saves filters and sorting as dynamic groups, which always hold the games that meet the criteria.
+- Filters in a column beside the list, with the menus of Steam's own search: price, tags, types, number of players, features, controllers, accessibility, Steam Deck, VR, operating system and languages. Added to these are custom tags, discount, lowest price, review score, release status, groups and friends' recommendations.
+- Saves filters as dynamic lists, which always hold the games that meet them.
+- Opens every list with a header of one line, which unfolds into tabs: overview, groups, sales, alerts, tags and savings.
 - Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
-- Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Games are dragged from folder to folder, several at once after drawing a box around them.
+- Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Groups can lie inside groups. Games are dragged from folder to folder, several at once after drawing a box around them.
 - Holds games in a "Collection" box above every list, which can be bought at once or saved as a group.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
@@ -89,9 +90,21 @@ The computer can use the site at the same time at <http://localhost:5173>, with 
 
 This command shows a finished copy of the site. After changing the code, run it again.
 
-## Dynamic groups
+## Groups, tags and dynamic lists
 
-A dynamic group is a saved set of filters with its sorting. "Save as dynamic group" is below the filters of every list, and "New dynamic group" is in the left column. Its games are worked out whenever the page is open, so they join and leave by themselves. They stay in the folders they are in, and one game can be in several dynamic groups. Games cannot be dropped on a dynamic group, but can be dragged from it to a folder. Alerts and shared links are for normal groups only.
+| | What it is for | Games |
+| --- | --- | --- |
+| Group | The place where a game is kept, like a folder. Up to five levels of groups inside groups. | Each game is in one group, or on the wishlist |
+| Tag | What a game is like. Tags named "Mechanic: stealth" and "Mechanic: puzzle" are shown under the heading "Mechanic". | A game can have many |
+| Dynamic list | A saved search, defined by its filters only | Worked out whenever the page is open |
+
+There are no separate categories. A group at the top level does the work of one that a game belongs to, and a tag heading the work of one that several games share.
+
+Everything done with a group includes the groups inside it and the games held in the Collection: totals, alerts, shared links, recommendations and buying. A game leaves its group when it is moved, or once a purchase is confirmed. Deleting a group moves its games and the groups inside it up one level.
+
+Filters decide what a list contains, and sorting only the order in which it is read. Several tags, features, players or accessibility choices must all match. One match is enough among types, operating systems, languages and Deck results. This is how Steam's search combines them. The minus sign beside a tag leaves its games out. Steam does not tell other sites which items a person ignores, so that filter is missing. The names and numbers of Steam's features are in `src/client/lib/facets.ts`.
+
+"Save as dynamic list" is at the top of the filters, and "New dynamic list" is in the left column. The games of such a list join and leave by themselves and stay in the folders they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal groups only.
 
 "Lowest price" sets what a price is compared with:
 
@@ -108,12 +121,14 @@ A game takes part once more than one price is on record for it. Without imported
 | Select a game | Click its image or background | Tap its image or background |
 | Open its details | Click its title | Tap its title |
 | Select several | Drag a box from an empty area, or Shift-click the last one | Tap each one |
-| Select all, or none | Ctrl+A, Escape | "Select all shown", the X in the bar |
+| Select all, or none | Ctrl+A, Escape | "Select all", the X in the bar |
 | Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
 | Hold games | Drag them onto the Collection, or "Collect" | "Collect" |
-| Change the order of groups | Drag a group, or Alt with an arrow key | Press and hold, then drag |
+| Tag games | Drag them onto a tag in the header, or "Tag" | "Tag" |
+| Change the order of groups | Drag a group between two others, or Alt with the up and down keys | Press and hold, then drag |
+| Put a group inside another | Drag it onto the other, or Alt with the right key. Alt with the left key takes it out | "Move into a group" in its menu |
 
-Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. Deleting a group returns its games to the wishlist, and the wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
+Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder and count in its totals. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
 
 ## The page of a game
 
@@ -140,6 +155,8 @@ A click on a game's title opens its page above the list. The list keeps its plac
 ## Buying a group
 
 "Start buying" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
+
+"Return to site" closes the panel and shows the site, where "Continue buying" goes on with the purchase. The X of the floating window does the same. Browsers do not let a site come to the front after that X, unless a button in the panel was pressed just before. In that case the site closes its Steam tab, which has the same effect. The cart is kept by Steam, and going on opens the tab again. After the last game the Steam tab stays open, because the payment may be under way there.
 
 Steam does not allow its pages inside another site, so Steam always has its own tab. The site cannot see that tab or press anything in it: progress follows the answers given in the panel, and the cart is the final check.
 

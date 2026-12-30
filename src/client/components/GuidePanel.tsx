@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { Check, ChevronRight, ExternalLink, ShoppingCart, SkipForward } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, ShoppingCart, SkipForward } from "lucide-react";
 import { formatLike, percentOff } from "../../shared/money";
 import { addedGames, answer, goTo, standard, sumOf, type Answer, type Guide, type Sum } from "../lib/guide";
 import { storeUrl } from "../lib/links";
@@ -13,12 +13,14 @@ interface Props {
   /** Shows a page in the guide's Steam tab. Returns false if the browser blocked it. */
   onOpen: (url: string) => boolean | Promise<boolean>;
   onEnd: () => void;
+  /** Closes the panel and shows the site. An unfinished purchase waits there. */
+  onReturn: () => void;
   /** Buttons beside the group's name. */
   controls?: ReactNode;
 }
 
 /** The buying guide's contents, shared by the site and the browser extension. */
-export function GuidePanel({ guide, onSave, onOpen, onEnd, controls }: Props) {
+export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }: Props) {
   const [blocked, setBlocked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
   const game = guide.games.find((g) => g.appid === guide.current);
@@ -78,16 +80,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, controls }: Props) {
             {game.final === null ? (
               <p className="mt-2 text-lg">Free on Steam</p>
             ) : (
-              <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 [&>dd]:text-right">
-                <dt className="text-soft">Standard price</dt>
-                <dd>{money(standard(game))}</dd>
-                <dt className="text-lg">Expected price</dt>
-                <dd className="text-lg font-bold">{game.text}</dd>
-                <dt className={standard(game) > game.final ? "font-semibold text-good" : "text-soft"}>Saves</dt>
-                <dd className={standard(game) > game.final ? "font-bold text-good" : "text-soft"}>
-                  {money(standard(game) - game.final)} ({percentOff(standard(game), game.final)}%)
-                </dd>
-              </dl>
+              <Subtraction label={["Standard price", "Expected price", "Save"]} regular={standard(game)} price={game.final} money={money} />
             )}
             <p className="mt-1 text-soft">
               {game.final === null ? "Free games go to the Steam library, not the cart." : "Press Add to Cart on Steam at this price."}
@@ -127,20 +120,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, controls }: Props) {
                 : "Every game was skipped. Choose a game below to return to it."}
             </p>
             {count > 0 && sample && (
-              <dl className="mt-3 grid grid-cols-[1fr_auto] gap-x-4 [&>dd]:text-right">
-                <dt className="text-soft">Standard total</dt>
-                <dd>{money(sum.regular)}</dd>
-                <dt className="text-lg">Expected total</dt>
-                <dd className="text-lg font-bold">{money(sum.cost)}</dd>
-                {sum.regular > sum.cost && (
-                  <>
-                    <dt className="text-lg font-semibold text-good">Total saved</dt>
-                    <dd className="text-lg font-bold text-good">
-                      {money(sum.regular - sum.cost)} ({percentOff(sum.regular, sum.cost)}%)
-                    </dd>
-                  </>
-                )}
-              </dl>
+              <Subtraction label={["Standard total", "Expected total", "Save"]} regular={sum.regular} price={sum.cost} money={money} />
             )}
             {count > 0 && (
               <button className="btn btn-primary mt-4 w-full" onClick={() => void open(CART_URL)}>
@@ -206,7 +186,32 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, controls }: Props) {
           );
         })}
       </ol>
+      <footer className="border-t border-line bg-panel p-3">
+        <button className="btn w-full" onClick={onReturn}>
+          <ArrowLeft size={18} aria-hidden />
+          Return to site
+        </button>
+      </footer>
     </div>
+  );
+}
+
+/** The prices written one below the other, as a subtraction on paper: the amounts end at the same edge, with a line above the result. */
+function Subtraction({ label, regular, price, money }: { label: [string, string, string]; regular: number; price: number; money: (amount: number) => string }) {
+  const saving = regular > price;
+  return (
+    <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 text-lg [&>dd]:text-right">
+      <dt className="text-soft">{label[0]}</dt>
+      <dd>{money(regular)}</dd>
+      <dt>{label[1]}</dt>
+      <dd className="font-bold">
+        <span className="inline-block border-b-2 border-ink leading-tight">{money(price)}</span>
+      </dd>
+      <dt className={saving ? "font-semibold text-good" : "text-soft"}>
+        {label[2]} ({percentOff(regular, price)}%)
+      </dt>
+      <dd className={saving ? "font-bold text-good" : "text-soft"}>{money(regular - price)}</dd>
+    </dl>
   );
 }
 

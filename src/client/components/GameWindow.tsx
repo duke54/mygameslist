@@ -1,9 +1,10 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
 import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, Send, ShoppingCart, X } from "lucide-react";
 import { LIMITS, type Game, type GameDetails } from "../../shared/types";
+import { tree } from "../../shared/tree";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/dates";
-import { newGroupName, whereAre, type FolderId } from "../lib/folders";
+import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
 import { isAvailable, type Entry } from "../lib/games";
 import { closeGame, GAME_TABS, goBack, neighbours, turnGame, useGameShown, type GameTab, type Shown } from "../lib/gameWindow";
 import { canFloat, startGuide, visitSteam } from "../lib/guideWindows";
@@ -348,7 +349,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         </div>
         {known && (
           <p className="mt-2 text-sm text-soft">
-            {group ? `In the group "${group.name}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
+            {group ? `In the group "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
             {inCollection && ", held in the Collection"}
           </p>
         )}
@@ -379,7 +380,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
           maxLength={LIMITS.nameLength}
           choices={[
             ...(place !== null ? [{ key: "wishlist", name: "Wishlist", note: plural(library.onWishlist, "game") }] : []),
-            ...groups.filter((g) => g.id !== place).map((g) => ({ key: `group:${g.id}`, name: g.name, note: plural(g.appids.length, "game") })),
+            ...tree(groups).filter(({ group: g }) => g.id !== place).map(({ group: g }) => ({ key: `group:${g.id}`, name: pathName(groups, g.id), note: plural(g.appids.length, "game") })),
           ]}
           onPick={(key) => move(key === "wishlist" ? null : key.slice("group:".length))}
           onCreate={async (title) => {

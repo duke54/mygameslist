@@ -5,34 +5,34 @@ import { describe, suggestName } from "../lib/criteria";
 import { asksFriends, dynamicPool, filterEntries, ON_WISHLIST, type Filters } from "../lib/games";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
-import { forgetView, writeView, type View } from "../lib/view";
+import { forgetView, writeCriteria, type View } from "../lib/view";
 import { Dialog, plural, type Say } from "./ui";
 
 interface Props {
   library: Library;
   view: View;
-  /** The list that the view belongs to: a group, "recommended", a dynamic group, or null for the wishlist. */
+  /** The list that the view belongs to: a group, "recommended", a dynamic list, or null for the wishlist. */
   current: string | null;
   say: Say;
   onClose: () => void;
 }
 
-/** Saves the filters and the sorting of a list as a dynamic group, and opens it. */
+/** Saves the filters of a list as a dynamic list, and opens it. Its sorting is not part of that. */
 export function DynamicDialog({ library, view, current, say, onClose }: Props) {
-  const { entries, folders, groups, actions } = library;
+  const { entries, places, groups, actions } = library;
   const group = groups.find((g) => g.id === current);
   /** Where the games may come from. The first is the usual wish, because criteria can apply to any game. */
   const sources = useMemo(() => {
-    const f = view.filters;
+    const f = { ...view.filters, deep: false };
     const use = (label: string, part: Partial<Filters> = {}) => ({ label, filters: { ...f, ...part } });
     if (current === "recommended") return [use("Games from friends", asksFriends(f) ? {} : { recommended: true })];
     if (f.folder !== null || (current !== null && !group)) return [use("The wishlist and every group")];
-    return [use("The wishlist and every group"), group ? use(`Only "${group.name}"`, { folder: group.id }) : use("Only the wishlist, without the groups", { folder: ON_WISHLIST })];
+    return [use("The wishlist and every group"), group ? use(`Only "${group.name}"${groups.some((g) => g.parent === group.id) ? " and the groups inside it" : ""}`, { folder: group.id }) : use("Only the wishlist, without the groups", { folder: ON_WISHLIST })];
   }, [view, current, group]);
   const counts = useMemo(() => {
     const all = [...entries.values()];
-    return sources.map(({ filters }) => filterEntries(dynamicPool(all, filters, folders), filters, folders, view.period).length);
-  }, [sources, entries, folders, view.period]);
+    return sources.map(({ filters }) => filterEntries(dynamicPool(all, filters, places), filters, places, view.period).length);
+  }, [sources, entries, places, view.period]);
   const [source, setSource] = useState(0);
   const { filters } = sources[source]!;
   const criteria = describe(filters, view.period, library);
@@ -43,18 +43,18 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
     e.preventDefault();
     if (!name.trim()) return;
     setBusy(true);
-    const made = await actions.createDynamic(name.trim(), writeView({ ...view, filters }));
+    const made = await actions.createDynamic(name.trim(), writeCriteria({ ...view, filters }));
     setBusy(false);
     if (!made) return;
     onClose();
     forgetView("/dynamic");
     navigate(`/dynamic/${made.id}`);
-    say(`Dynamic group "${made.name}" created.`);
+    say(`Dynamic list "${made.name}" created.`);
   };
 
   return (
-    <Dialog title="Save as dynamic group" onClose={onClose}>
-      <p className="text-soft">The group always holds the games that meet these criteria. Games join and leave by themselves, and stay in the folders they are in.</p>
+    <Dialog title="Save as dynamic list" onClose={onClose}>
+      <p className="text-soft">The list always holds the games that meet these filters. Games join and leave by themselves, and stay in the folders they are in.</p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {criteria.map((c) => (
           <li key={c.key} className="max-w-full truncate rounded-full border border-dynamic/60 bg-dynamic/10 px-3 py-1 text-sm">
@@ -64,7 +64,7 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
       </ul>
       <form onSubmit={save} className="mt-4">
         <label className="label" htmlFor="dynamic-name">
-          Group name
+          Name
         </label>
         <input id="dynamic-name" data-focus className="field" maxLength={LIMITS.nameLength} value={name} onFocus={(e) => e.target.select()} onChange={(e) => setName(e.target.value)} />
         <fieldset className="mt-4">
@@ -79,7 +79,7 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
         </fieldset>
         <button className="btn btn-primary mt-4 w-full" disabled={busy || !name.trim()}>
           <ListFilter size={18} aria-hidden />
-          Save dynamic group
+          Save dynamic list
         </button>
       </form>
     </Dialog>

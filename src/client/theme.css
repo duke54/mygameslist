@@ -20,7 +20,7 @@
   --color-on-deal: #14060a;
   --color-good: #4ade80;
   --color-negative: #fb7f92;
-  /* Marks dynamic groups, so that they are not taken for folders. */
+  /* Marks dynamic lists, so that they are not taken for folders. */
   --color-dynamic: #22d3ee;
 
   /* Lines in price charts, in this fixed order: Steam, Epic Games Store, GOG, Humble Store. Checked for colour blindness. */
@@ -40,7 +40,7 @@
   --font-display: "Russo One", "Arial Black", sans-serif;
   --font-body: "Chakra Petch", "Segoe UI", sans-serif;
 
-  /* Width at which the advertisement column beside the list appears. */
+  /* Width at which the advertisement column beside pages without filters appears. */
   --breakpoint-3xl: 94rem;
 
   --radius-control: 6px;

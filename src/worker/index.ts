@@ -17,6 +17,7 @@ import {
   type ReviewOrder,
   type WishlistItem,
 } from "../shared/types";
+import { branch, canLieIn, hasRoom, pathTo } from "../shared/tree";
 import * as alerts from "./alerts";
 import { itadKey, steamKey, type Env } from "./env";
 import * as friends from "./friends";
@@ -292,16 +293,31 @@ app.post("/api/groups", async (c) => {
   const appids = parseIds(body.appids ?? [], LIMITS.gamesPerGroup);
   if (!name || !appids) return c.json({ error: "bad_request" }, 400);
   const before = await store.listGroups(c.env.DB, c.var.steamId);
-  const id = await store.createGroup(c.env.DB, c.var.steamId, name, now());
+  const parent = body.parent ?? null;
+  if (parent !== null && !before.some((g) => g.id === parent)) return c.json({ error: "bad_request" }, 400);
+  if (!hasRoom(before, parent as string | null)) return c.json({ error: "too_deep" }, 409);
+  const id = await store.createGroup(c.env.DB, c.var.steamId, name, parent as string | null, now());
   if (!id) return c.json({ error: "too_many_groups" }, 409);
   await store.moveToGroup(c.env.DB, c.var.steamId, id, appids, now());
-  await refreshAlerts(c.env, before, appids);
+  await refreshAlerts(c.env, before, appids, parent as string | null);
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, id), 201);
 });
 
 app.put("/api/groups/order", async (c) => {
-  const { ids } = await readJson(c);
-  if (!isOrderOf(ids, await store.listGroups(c.env.DB, c.var.steamId))) return c.json({ error: "groups_changed" }, 409);
+  const { ids, move } = await readJson(c);
+  const groups = await store.listGroups(c.env.DB, c.var.steamId);
+  if (!isOrderOf(ids, groups)) return c.json({ error: "groups_changed" }, 409);
+  if (move !== undefined) {
+    const { id, parent = null } = (move ?? {}) as { id?: unknown; parent?: unknown };
+    const group = groups.find((g) => g.id === id);
+    if (!group || (parent !== null && typeof parent !== "string")) return c.json({ error: "bad_request" }, 400);
+    if (!canLieIn(groups, group.id, parent)) return c.json({ error: "too_deep" }, 409);
+    await store.setParent(c.env.DB, group.id, parent);
+    // The groups around the old and the new place hold other games now.
+    const after = groups.map((g) => (g === group ? { ...g, parent } : g));
+    const changed = new Set([...pathTo(groups, group.parent), ...pathTo(after, parent)].map((g) => g.id));
+    for (const g of groups) if (g.alert && changed.has(g.id)) await alerts.startFresh(c.env, g.id, now());
+  }
   await store.orderGroups(c.env.DB, "groups", c.var.steamId, ids);
   return c.body(null, 204);
 });
@@ -329,17 +345,21 @@ app.patch("/api/groups/:id", async (c) => {
 });
 
 app.delete("/api/groups/:id", async (c) => {
-  const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
+  const groups = await store.listGroups(c.env.DB, c.var.steamId);
+  const group = groups.find((g) => g.id === c.req.param("id"));
   if (!group) return c.json({ error: "not_found" }, 404);
-  await store.deleteGroup(c.env.DB, group.id);
+  const parent = groups.find((g) => g.id === group.parent);
+  if (parent && parent.appids.length + group.appids.length > LIMITS.gamesPerGroup) return c.json({ error: "group_full" }, 409);
+  await store.deleteGroup(c.env.DB, group);
   return c.body(null, 204);
 });
 
 /** Alerts on groups that gain or lose games start again from the present prices. */
-async function refreshAlerts(env: Env, groups: Group[], moved: number[], target?: string) {
+async function refreshAlerts(env: Env, groups: Group[], moved: number[], target: string | null = null) {
   const ids = new Set(moved);
   for (const group of groups) {
-    if (group.alert && (group.id === target || group.appids.some((id) => ids.has(id)))) await alerts.startFresh(env, group.id, now());
+    // An alert covers the groups inside its own as well.
+    if (group.alert && branch(groups, group.id).some((g) => g.id === target || g.appids.some((id) => ids.has(id)))) await alerts.startFresh(env, group.id, now());
   }
 }
 
@@ -357,7 +377,7 @@ app.on(["POST", "DELETE"], "/api/groups/:id/games", async (c) => {
     }
     await store.moveToGroup(c.env.DB, c.var.steamId, group.id, appids, now());
   }
-  await refreshAlerts(c.env, c.req.method === "DELETE" ? [group] : groups, appids, group.id);
+  await refreshAlerts(c.env, groups, c.req.method === "DELETE" ? [] : appids, group.id);
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, group.id));
 });
 

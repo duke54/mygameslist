@@ -24,6 +24,8 @@ interface State {
   panel: Window | null;
   /** Steam pages of one game that are being read. The panel shows this first, and returns to the purchase afterwards. */
   tour: Tour | null;
+  /** The panel was closed before the purchase was complete. The site offers to go on. */
+  away: boolean;
 }
 
 export interface Tour {
@@ -35,7 +37,7 @@ export interface Tour {
   started: boolean;
 }
 
-let state: State = { guide: read(), panel: null, tour: null };
+let state: State = { guide: read(), panel: null, tour: null, away: false };
 let steam: Window | null = null;
 /** The entry in the purchase history, while the server is still making it. */
 let record: Promise<string | null> = Promise.resolve(null);
@@ -81,7 +83,37 @@ export function endGuide() {
   if (state.guide) report(state.guide);
   sessionStorage.removeItem(SAVED);
   state.panel?.close();
-  change({ guide: null, panel: null, tour: null });
+  change({ guide: null, panel: null, tour: null, away: false });
+}
+
+/** Closes the panel and shows the site. The Steam tab stays open, because its cart may be needed. */
+export function returnToSite() {
+  // Browsers allow this only as the result of a click, so it comes first.
+  window.focus();
+  leave();
+  state.panel?.close();
+}
+
+/**
+ * Browsers bring this site to the front only shortly after a click inside the panel, and its X does not count
+ * as one. Closing the Steam tab has the same effect, because browsers then show the tab that opened it.
+ * What is in the cart stays there, and going on opens the tab again. After the last game the tab is left
+ * alone, since the person may be paying.
+ */
+function uncover() {
+  if (document.visibilityState === "hidden" && !state.panel) steam?.close();
+}
+
+/** An unfinished purchase waits on the site. One without open games is complete. */
+function leave() {
+  if (state.guide && state.guide.current === null) endGuide();
+  else change({ away: state.guide !== null });
+}
+
+/** Opens the panel of a waiting purchase again. */
+export async function resumeGuide() {
+  change({ away: false });
+  if (!state.panel) await floatPanel();
 }
 
 /** Floating panels exist in desktop browsers only, and only on a secure address or localhost. */
@@ -104,7 +136,14 @@ export async function floatPanel(title = "Buying guide"): Promise<boolean> {
     });
     panel.document.documentElement.lang = "en";
     panel.document.title = title;
-    panel.addEventListener("pagehide", () => state.panel === panel && change({ panel: null, tour: null }));
+    panel.addEventListener("pagehide", () => {
+      if (state.panel !== panel) return;
+      const buying = !state.tour && state.guide !== null && state.guide.current !== null;
+      window.focus();
+      change({ panel: null, tour: null });
+      leave();
+      if (buying) setTimeout(uncover, 200);
+    });
     await Promise.race([Promise.all(loading), new Promise((resolve) => setTimeout(resolve, 1000))]);
     if (!panel.closed) change({ panel });
     return true;
@@ -147,7 +186,7 @@ export async function startGuide(name: string, games: Game[]) {
   record = mine;
   void mine.then((purchase) => record === mine && state.guide && saveGuide({ ...state.guide, purchase }));
   // A panel that is open for reading becomes the purchase.
-  change({ tour: null });
+  change({ tour: null, away: false });
   saveGuide(begin(toRequest(name, games)));
   if (!state.panel) await floatPanel();
 }
