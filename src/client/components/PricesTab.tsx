@@ -57,8 +57,8 @@ function History({ game, money }: { game: Entry; money: (amount: number) => stri
   if (error) return <Failed error={error} retry={retry} />;
   const first = all[0]?.points[0]?.at;
   const range = picked ?? (first !== undefined && now - first > YEAR ? "year" : "all");
-  // A price recorded a moment ago still needs a line that can be seen.
-  const from = Math.min(now - 86_400, Math.max(now - RANGES[range][1], first ?? 0));
+  // The line of a price recorded a moment ago fills the chart too, because a short one would look like none.
+  const from = Math.min(now - 60, Math.max(now - RANGES[range][1], first ?? 0));
   const shown = all.filter((s) => !hidden.has(s.name)).map((s) => ({ ...s, points: between(s.points, from, now) }));
   const steam = first === undefined ? [] : between(all[0]!.points, from, now);
   const summary = summarize(steam, now);
@@ -96,6 +96,12 @@ function History({ game, money }: { game: Entry; money: (amount: number) => stri
           <PriceChart series={shown} from={from} to={now} money={money} />
         )}
       </div>
+      {all.length > 0 && all[0]!.points.length === 1 && (
+        <p className="mt-2 rounded-control border border-line bg-raised/50 px-3 py-2 text-sm">
+          The line is flat because the price has not changed since {formatDate(first!)}, when this site first recorded it. Steam does not supply earlier prices. Each change from now on
+          appears here as a step.
+        </p>
+      )}
       {all.length > 0 && (
         <ul className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
           {all.map((s) => (
