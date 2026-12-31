@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { ChevronDown, GalleryHorizontal, LayoutGrid, Maximize2, MonitorSmartphone, Moon, PanelBottom, PanelLeft, Rows3, Shrink, Sun, Swords, Table2, Tags } from "lucide-react";
+import { ChevronDown, GalleryHorizontal, LayoutGrid, Maximize2, SunMoon, Moon, PanelBottom, PanelLeft, Rows3, Shrink, Sun, Swords, Table2, Tags } from "lucide-react";
 import { LAYOUTS, useDisplay, type Layout } from "../lib/display";
 import { changeTheme, THEMES, useTheme, type Theme } from "../lib/theme";
 import { PLACES, useTray, type TrayPlace } from "../lib/tray";
 import { Menu, MENU_ITEM } from "./Menu";
 
 const LAYOUT_ICONS = { rows: Rows3, cards: LayoutGrid, tiles: GalleryHorizontal, grid: Table2, chips: Tags } satisfies Record<Layout, unknown>;
-const THEME_ICONS = { system: MonitorSmartphone, light: Sun, dark: Moon, inventory: Swords } satisfies Record<Theme, unknown>;
+const THEME_ICONS = { system: SunMoon, light: Sun, dark: Moon, inventory: Swords } satisfies Record<Theme, unknown>;
 const PLACE_ICONS = { bottom: PanelBottom, left: PanelLeft } satisfies Record<TrayPlace, unknown>;
 
 /** A line of a menu that chooses one of several things. */

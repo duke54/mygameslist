@@ -256,7 +256,7 @@ After an update, run `npm run extension` again, press the reload button on the e
 
 ## Change the look
 
-"View" in the menu bar holds the choice between light, dark, the look of the device, and "Inventory". It is kept in the browser. All of them share one layout and differ in the values of `theme.css` only.
+"View" in the menu bar holds the choice between "Same as the browser", light, dark and "Inventory". It is kept in the browser. The first one is where every visitor starts: the site follows the light or dark setting of the browser and, where the browser has none of its own, that of the device. It changes at once when either changes. All of them share one layout and differ in the values of `theme.css` only.
 
 | To change | Edit |
 | --- | --- |
