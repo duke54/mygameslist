@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PiggyBank, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PiggyBank, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
 import { besides, pathName } from "../lib/folders";
-import { total } from "../lib/games";
+import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
+import { DROP_AREA } from "../lib/intentions";
 import { savingsOf } from "../lib/purchases";
+import { showArea, useTray } from "../lib/tray";
 import type { Library } from "../lib/useLibrary";
 import { DROP_WISHLIST } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
-import { Link, plural } from "./ui";
+import { AreaIcon } from "./Intentions";
+import { DROP_COLLECTION } from "./IntentionTray";
+import { Link } from "./ui";
 
 /** The drop place that makes a group. */
 export const DROP_NEW = "new";
@@ -30,16 +34,20 @@ const readOpen = (): ReadonlySet<string> => {
  * A column on wide screens, a sideways strip on small ones. Games and groups can be dropped on the groups.
  */
 export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
-  const item =
-    "flex min-h-14 shrink-0 items-center gap-3 rounded-control border px-3 py-2 max-lg:max-w-[240px] transition-colors";
-  const state = (active: boolean) =>
-    active ? "border-primary bg-primary/25" : "border-line bg-panel hover:border-link/60 lg:border-transparent lg:bg-transparent";
-  const page = (active: boolean, more = "") => ({ className: `${item} lg:pl-[calc(12px+var(--in,0px))] ${state(active)} ${more}`, "aria-current": active ? ("page" as const) : undefined });
-  /** Dynamic lists are tinted and carry a coloured edge, which sets them apart from the folders. */
-  const dynamicPage = (active: boolean, more = "") => ({
-    className: `${item} border-l-4 border-l-dynamic ${active ? "border-dynamic bg-dynamic/20" : "border-dynamic/25 bg-dynamic/7 hover:border-dynamic/70"} ${more}`,
+  const item = "flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border px-2.5 py-1 max-lg:max-w-[240px] lg:min-h-9 lg:border-transparent touch:min-h-11";
+  const page = (active: boolean, more = "") => ({
+    className: `${item} ${active ? "border-link bg-tint text-on-tint" : "border-line bg-raised hover:border-link/60 lg:bg-transparent lg:hover:border-transparent lg:hover:bg-faint"} ${more}`,
     "aria-current": active ? ("page" as const) : undefined,
   });
+  const heading = "flex items-center justify-between px-2.5 font-body text-sm font-semibold text-soft max-lg:hidden";
+  /** The number of games at the end of a line, with the total price for those who point at it. */
+  const count = (games: Entry[]) => (
+    <span className="ml-auto shrink-0 pl-1 text-sm opacity-75" title={library.money(total(games).final)}>
+      {games.length.toLocaleString("en")}
+      <span className="sr-only"> games</span>
+    </span>
+  );
+  const [{ place }] = useTray();
   const nav = useRef<HTMLElement>(null);
   const selecting = useGroupSelection();
   const { groups, dynamicGroups, branches, actions } = library;
@@ -153,38 +161,38 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
   const recommended = new Set(library.received.map((r) => r.appid)).size;
   const savings = savingsOf(library.purchases);
   return (
-    <nav ref={nav} data-rail {...(selecting.on && { "data-selecting": "" })} aria-label="Wishlist and groups" className="min-w-0 lg:select-none">
-      <div className="mb-2 flex min-h-8 items-center justify-between max-lg:sr-only">
-        <h2 className="text-lg">Folders</h2>
-        {groups.length > 0 && (
-          <button className="min-h-8 rounded-control px-2 text-sm font-semibold text-link hover:underline max-lg:hidden" aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting groups" : "Select several groups with clicks or by drawing a box. A click with Ctrl or Shift does the same."}>
-            {selecting.on ? "Done" : "Select"}
-          </button>
-        )}
-      </div>
-      {/* On small screens the two other lists follow the wishlist, where they are seen without scrolling sideways. */}
-      <div data-scroll className="flex gap-2 max-lg:overflow-x-auto max-lg:pb-2 lg:max-h-[calc(100dvh-235px)] lg:flex-col lg:gap-1 lg:overflow-y-auto">
+    <nav ref={nav} data-rail {...(selecting.on && { "data-selecting": "" })} aria-label="Wishlist and groups" className="min-w-0 lg:h-full lg:select-none">
+      {/* On small screens this is a strip that moves sideways, where the two other lists follow the wishlist. */}
+      <div data-scroll className="flex gap-2 max-lg:overflow-x-auto max-lg:px-3 max-lg:py-2 lg:h-full lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:overscroll-contain lg:p-2.5 lg:[scrollbar-width:thin]">
+        <div className={`${heading} min-h-8 shrink-0`}>
+          <h2 className="font-body text-sm font-semibold">Groups</h2>
+          {groups.length > 0 && (
+            <button className="min-h-8 rounded-control px-1 text-link hover:underline" aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting groups" : "Select several groups with clicks or by drawing a box. A click with Ctrl or Shift does the same."}>
+              {selecting.on ? "Done" : "Select"}
+            </button>
+          )}
+        </div>
         <Link to="/" {...page(current === null)} data-drop={DROP_WISHLIST} data-name="Wishlist">
           <Heart size={18} className="shrink-0 text-deal" aria-hidden />
-          <span className="min-w-0">
-            <span className="block font-semibold">
-              Wishlist <span className="font-medium text-soft">(unsorted)</span>
-            </span>
-            <span className="block text-sm text-soft">{plural(library.onWishlist, "game")}</span>
+          <span className="truncate font-semibold">
+            Wishlist <span className="font-medium opacity-75 max-lg:hidden">(unsorted)</span>
+          </span>
+          <span className="ml-auto shrink-0 pl-1 text-sm opacity-75">
+            {library.onWishlist.toLocaleString("en")}
+            <span className="sr-only"> games</span>
           </span>
         </Link>
         {shown.map(({ group: g, level }) => {
-          const games = branches.get(g.id) ?? [];
           const inner = inside(groups, g.id).length;
           const isOpen = opened.has(g.id);
           const marked = selecting.ids.has(g.id);
           const Box = marked ? SquareCheckBig : Square;
           return (
             // Groups inside others are indented in the column. The strip of small screens names the group around them.
-            <div key={g.id} data-tile={g.id} {...(marked && { "data-marked": "" })} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 14 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
+            <div key={g.id} data-tile={g.id} {...(marked && { "data-marked": "" })} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 16 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
               <Link
                 to={`/groups/${g.id}`}
-                {...page(current === g.id, inner > 0 ? "max-lg:pl-9" : "")}
+                {...page(current === g.id, `lg:pl-[calc(10px+var(--in,0px))] ${inner > 0 ? "max-lg:pl-9" : ""}`)}
                 data-drop={g.id}
                 data-name={pathName(groups, g.id)}
                 data-sort={g.id}
@@ -193,23 +201,17 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
                 onKeyDown={(e) => shiftGroup(e, g.id)}
               >
                 {selecting.on ? <Box size={18} className={`shrink-0 ${marked ? "text-link" : "text-soft"}`} aria-label={marked ? "Selected" : "Not selected"} /> : <span data-grip className="flex shrink-0"><GroupIcon icon={g.icon} open={isOpen && inner > 0} /></span>}
-                <span className="min-w-0">
-                  <span className="flex items-center gap-1.5 font-semibold">
-                    <span data-grip className="truncate">{g.name}</span>
-                    {g.shareSlug && <Link2 size={14} className="shrink-0 text-soft" aria-label="Shared" />}
-                    {g.alert && <BellRing size={14} className="shrink-0 text-good" aria-label="Alert set" />}
-                  </span>
-                  <span className="block truncate text-sm text-soft">
-                    <span data-grip>
-                      {level > 0 && <span className="lg:hidden">in {groups.find((p) => p.id === g.parent)?.name}, </span>}
-                      {plural(games.length, "game")}, {library.money(total(games).final)}
-                    </span>
-                  </span>
+                <span data-grip className="min-w-0 truncate font-semibold" title={g.name}>
+                  {g.name}
                 </span>
+                {g.shareSlug && <Link2 size={14} className="shrink-0 opacity-75" aria-label="Shared" />}
+                {g.alert && <BellRing size={14} className="shrink-0 text-good" aria-label="Alert set" />}
+                {level > 0 && <span className="truncate text-sm opacity-75 lg:hidden">in {groups.find((p) => p.id === g.parent)?.name}</span>}
+                {count(branches.get(g.id) ?? [])}
               </Link>
               {inner > 0 && (
                 <button
-                  className="absolute inset-y-0 left-0 flex w-8 items-center justify-center rounded-control text-soft hover:text-ink lg:left-[calc(var(--in)-14px)] lg:w-6 touch:w-9"
+                  className="absolute inset-y-0 left-0 flex w-8 items-center justify-center rounded-control text-soft hover:text-ink lg:left-[calc(var(--in)-12px)] lg:w-6 touch:w-9"
                   aria-expanded={isOpen}
                   aria-label={`${isOpen ? "Hide" : "Show"} the groups inside ${g.name}`}
                   title={isOpen ? "Hide the groups inside" : "Show the groups inside"}
@@ -221,68 +223,71 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
             </div>
           );
         })}
-        <button className={`${item} border-dashed border-line text-soft hover:border-link hover:text-ink max-lg:order-3`} onClick={onNew} data-drop={DROP_NEW} data-name="New group">
+        <button className={`${item} border-dashed border-line text-soft hover:border-link hover:text-ink max-lg:order-3 lg:hover:bg-faint`} onClick={onNew} data-drop={DROP_NEW} data-name="New group">
           <FolderPlus size={18} className="shrink-0" aria-hidden />
           <span className="font-semibold">New group</span>
         </button>
         {groups.length > 0 && (
-          <button className={`${item} border-line bg-panel text-soft max-lg:order-3 lg:hidden`} aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)}>
+          <button className={`${item} border-line bg-raised text-soft max-lg:order-3 lg:hidden`} aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)}>
             <SquareCheckBig size={18} className="shrink-0" aria-hidden />
             <span className="font-semibold">{selecting.on ? "Stop selecting" : "Select groups"}</span>
           </button>
         )}
+        {place === "left" && (
+          <div role="group" aria-label="Intentions" className="contents max-lg:hidden">
+            <h2 className={`${heading} mt-4 min-h-8 shrink-0`}>Intentions</h2>
+            {library.areas.map((a) => (
+              <button key={a.id} className={`${item} text-left hover:bg-faint max-lg:hidden`} data-drop={`${DROP_AREA}${a.id}`} data-says={a.title} onClick={() => showArea(a.id)}>
+                <AreaIcon kind={a.kind} className="text-link" />
+                <span className="truncate font-semibold">{a.title}</span>
+                {count((library.placed.get(a.id) ?? []).map((p) => p.entry))}
+              </button>
+            ))}
+            <button className={`${item} border-dashed border-line! text-left text-soft hover:bg-faint max-lg:hidden`} data-drop={DROP_COLLECTION} data-says="Add to the Collection" onClick={() => showArea("collection")}>
+              <Inbox size={18} className="shrink-0" aria-hidden />
+              <span className="font-semibold">Collection</span>
+              {count(library.collection.flatMap((id) => library.entries.get(id) ?? []))}
+            </button>
+          </div>
+        )}
         <div role="group" aria-label="Dynamic lists" className="contents max-lg:[&>a]:order-4">
-          <h2 className="mt-4 mb-1 text-lg max-lg:hidden">Dynamic lists</h2>
-          {dynamicGroups.map((g) => {
-            const games = library.dynamicGames.get(g.id) ?? [];
-            return (
-              <Link key={g.id} to={`/dynamic/${g.id}`} {...dynamicPage(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shiftDynamic(e, g.id)}>
-                <ListFilter size={18} className="shrink-0 text-dynamic" aria-hidden />
-                <span className="min-w-0">
-                  <span className="block truncate font-semibold">{g.name}</span>
-                  <span className="block text-sm text-soft">
-                    {plural(games.length, "game")}, {library.money(total(games).final)}
-                  </span>
-                </span>
-              </Link>
-            );
-          })}
-          <Link to="/dynamic" {...dynamicPage(current === "dynamic", "border-dashed text-soft hover:text-ink")} data-fills>
+          <h2 className={`${heading} mt-4 min-h-8 shrink-0`}>Dynamic lists</h2>
+          {dynamicGroups.map((g) => (
+            <Link key={g.id} to={`/dynamic/${g.id}`} {...page(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shiftDynamic(e, g.id)}>
+              <ListFilter size={18} className="shrink-0 text-dynamic" aria-hidden />
+              <span className="truncate font-semibold" title={g.name}>
+                {g.name}
+              </span>
+              {count(library.dynamicGames.get(g.id) ?? [])}
+            </Link>
+          ))}
+          <Link to="/dynamic" {...page(current === "dynamic", "border-dashed text-soft hover:text-ink")} data-fills>
             <ListPlus size={18} className="shrink-0 text-dynamic" aria-hidden />
             <span className="font-semibold">New dynamic list</span>
           </Link>
         </div>
-        <div className="contents max-lg:[&>a]:order-1">
-          <hr className="my-2 w-full border-line max-lg:hidden" />
-          <Link to="/savings" {...page(current === "savings")}>
-            <PiggyBank size={18} className="shrink-0 text-good" aria-hidden />
-            <span className="min-w-0">
-              <span className="block font-semibold">Savings</span>
-              <span className={`block text-sm ${savings.length ? "font-semibold text-good" : "text-soft"}`}>{savings.length ? `${savings.map((s) => s.money(s.saved)).join(" + ")} saved` : "Purchase history"}</span>
-            </span>
-          </Link>
+        <div role="group" aria-label="More" className="contents max-lg:[&>a]:order-1">
+          <h2 className={`${heading} mt-4 min-h-8 shrink-0`}>More</h2>
           <Link to="/recommended" {...page(current === "recommended")}>
             <Gift size={18} className="shrink-0 text-good" aria-hidden />
-            <span className="min-w-0">
-              <span className="block font-semibold">From friends</span>
-              <span className="block text-sm text-soft">{plural(recommended, "game")}</span>
-            </span>
+            <span className="font-semibold">From friends</span>
+            <span className="ml-auto pl-1 text-sm opacity-75">{recommended.toLocaleString("en")}</span>
           </Link>
           <Link to="/budget" {...page(current === "budget")}>
             <Wallet size={18} className="shrink-0 text-link" aria-hidden />
-            <span className="min-w-0">
-              <span className="block font-semibold">Budget planner</span>
-              <span className="block text-sm text-soft">Best set for an amount</span>
+            <span className="truncate font-semibold" title="Finds the best set of games for an amount">
+              Budget planner
             </span>
           </Link>
+          <Link to="/savings" {...page(current === "savings")}>
+            <PiggyBank size={18} className="shrink-0 text-good" aria-hidden />
+            <span className="font-semibold">Savings</span>
+            {savings.length > 0 && <span className="ml-auto truncate pl-1 text-sm font-semibold text-good">{savings.map((s) => s.money(s.saved)).join(" + ")}</span>}
+          </Link>
         </div>
+        {hints && <p className="mt-auto px-2.5 pt-6 pb-1 text-sm text-soft max-lg:hidden touch:hidden [@media(height<52rem)]:hidden">Drag games onto a group, or a group onto another one to put it inside. Dragging from an empty spot selects with a box.</p>}
       </div>
-      {hints && (
-        <>
-          <p className="mt-3 px-3 text-sm text-soft max-lg:hidden [@media(height<46rem)]:hidden touch:hidden">Drag games onto a folder, or a group onto another group to put it inside. Dragging from an empty spot selects games or groups with a box, and with Shift it can start anywhere.</p>
-          <p className={`hidden text-sm text-soft touch:block ${groups.length ? "touch:max-lg:hidden" : ""}`}>Press and hold a game, then drag it onto a folder.</p>
-        </>
-      )}
+      {hints && groups.length === 0 && <p className="hidden px-3 pb-2 text-sm text-soft touch:block lg:hidden">Press and hold a game, then drag it onto a group or an intention.</p>}
     </nav>
   );
 }

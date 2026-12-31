@@ -8,7 +8,7 @@ import { CardItem, ChipItem, GridItem, RowItem, TileItem } from "./GameItems";
 import type { ItemProps } from "./GameParts";
 import { AdSpace } from "./ui";
 
-interface Props extends Pick<ItemProps, "tagNames" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
+interface Props extends Pick<ItemProps, "tagNames" | "areas" | "onIntend" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
   entries: Entry[];
   display: Display;
   selected?: ReadonlySet<number>;
@@ -30,16 +30,16 @@ const ITEMS = { rows: RowItem, cards: CardItem, tiles: TileItem, chips: ChipItem
 
 /** Column sizes: [full, compact]. "dense" lets later games fill the space left before an advertisement. */
 const BOXES: Record<Exclude<Layout, "grid">, [string, string]> = {
-  rows: ["grid grid-cols-[minmax(0,1fr)] gap-2.5", "grid grid-cols-[minmax(0,1fr)] gap-1.5"],
+  rows: ["grid grid-cols-[minmax(0,1fr)] gap-2.5 px-3 lg:px-4", "grid grid-cols-[minmax(0,1fr)] border-t border-faint"],
   cards: [
-    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3",
-    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5",
+    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(min(100%,270px),1fr))] gap-3 px-3 lg:px-4",
+    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-2.5 px-3 lg:px-4",
   ],
   tiles: [
-    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(150px,1fr))] gap-3",
-    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(100px,1fr))] gap-2",
+    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(138px,1fr))] gap-x-3 gap-y-4 px-3 pt-1 lg:px-4",
+    "grid grid-flow-row-dense grid-cols-[repeat(auto-fill,minmax(98px,1fr))] gap-x-2.5 gap-y-3 px-3 pt-1 lg:px-4",
   ],
-  chips: ["flex flex-wrap gap-2", "flex flex-wrap gap-1.5"],
+  chips: ["flex flex-wrap gap-2 px-3 lg:px-4", "flex flex-wrap gap-1.5 px-3 lg:px-4"],
 };
 
 /** Games shown before the advertisement space: [full, compact]. */
@@ -70,7 +70,7 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
       0,
       layout === "grid" ? (
         <tr key="ad" className="border-t border-line">
-          <td colSpan={9} className="max-w-0 py-3">
+          <td colSpan={11} className="max-w-0 py-3">
             {space}
           </td>
         </tr>
@@ -86,12 +86,10 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
   return (
     <div className="@container">
       {layout === "grid" ? (
-        <div className="panel overflow-hidden">
-          <table className="w-full border-collapse text-sm">
-            <GridHead select={shared.onSelect !== undefined} low={shared.period !== null} sorting={sorting} />
-            <tbody>{items}</tbody>
-          </table>
-        </div>
+        <table className="w-full border-collapse text-sm">
+          <GridHead select={shared.onSelect !== undefined} own={shared.onIntend !== undefined} low={shared.period !== null} sorting={sorting} />
+          <tbody>{items}</tbody>
+        </table>
       ) : (
         <ul className={BOXES[layout][size]}>{items}</ul>
       )}
@@ -100,7 +98,7 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
   );
 }
 
-function GridHead({ select, low, sorting }: { select: boolean; low: boolean; sorting?: Sorting }) {
+function GridHead({ select, own, low, sorting }: { select: boolean; /** The person's own games have intentions and tags. */ own: boolean; low: boolean; sorting?: Sorting }) {
   const column = (sort: SortKey, title: string, className: string) => {
     const active = sorting?.sort === sort;
     const ascending = (SORTS[sort].first === "asc") !== sorting?.reversed;
@@ -108,18 +106,23 @@ function GridHead({ select, low, sorting }: { select: boolean; low: boolean; sor
     return (
       <th scope="col" aria-sort={active ? (ascending ? "ascending" : "descending") : undefined} className={`px-2 font-semibold ${className}`}>
         {sorting ? (
-          <button className={`inline-flex min-h-11 items-center gap-1 whitespace-nowrap hover:text-ink ${active ? "text-ink" : ""}`} onClick={() => sorting.onSort(sort)}>
+          <button className={`inline-flex min-h-9 items-center gap-1 whitespace-nowrap touch:min-h-11 hover:text-ink ${active ? "text-ink" : ""}`} onClick={() => sorting.onSort(sort)}>
             {title}
             {active && <Arrow size={14} aria-hidden />}
           </button>
         ) : (
-          <span className="inline-flex min-h-11 items-center">{title}</span>
+          <span className="inline-flex min-h-9 items-center">{title}</span>
         )}
       </th>
     );
   };
+  const plain = (title: string, className: string) => (
+    <th scope="col" className={`px-2 text-left font-semibold ${className}`}>
+      {title}
+    </th>
+  );
   return (
-    <thead className="bg-raised text-soft">
+    <thead className="border-b border-line text-soft">
       <tr>
         {select && (
           <th scope="col">
@@ -127,12 +130,15 @@ function GridHead({ select, low, sorting }: { select: boolean; low: boolean; sor
           </th>
         )}
         {column("name", "Name", "text-left")}
-        {column("reviews", "User reviews", "text-right @max-xl:hidden")}
-        {column("released", "Released", "text-right @max-5xl:hidden")}
-        {column("discount", "Discount", "text-right @max-lg:hidden")}
-        {column("price", "Price", "text-right")}
-        {low && column("low", "Lowest", "text-right @max-3xl:hidden")}
-        <th scope="col" className="@max-3xl:hidden">
+        {own && plain("Intention", "@max-lg:hidden")}
+        {own && plain("My tags", "@max-[1180px]:hidden")}
+        {column("reviews", "Reviews", "text-right @max-xl:hidden")}
+        {column("released", "Released", "text-right @max-[1300px]:hidden")}
+        {column("discount", "Sale", "text-right @max-lg:hidden")}
+        {plain("Standard", "text-right! @max-[840px]:hidden")}
+        {column("price", "Now", "text-right")}
+        {low && column("low", "Lowest", "text-right @max-[1240px]:hidden")}
+        <th scope="col" className="@max-[1040px]:hidden">
           <span className="sr-only">Actions</span>
         </th>
       </tr>

@@ -13,6 +13,7 @@ import { releaseText } from "./GameParts";
 import { Picture } from "./Person";
 import { PickDialog } from "./PickDialog";
 import { Art, Link, plural, type Say } from "./ui";
+import { Discount } from "./PriceTag";
 
 /** Everything that is on the wishlist or in a group, wherever the person is on the site. */
 export const useOwn = ({ entries, folders }: Library) => useMemo(() => [...entries.values()].filter((e) => e.wishlist || folders.has(e.appid)), [entries, folders]);
@@ -202,7 +203,7 @@ export function Budget({ library }: DashboardProps) {
           {plan.games.map((e) => (
             <li key={e.appid} className="min-w-0">
               <GameLine entry={e} list={plan.games}>
-                {e.price!.discount > 0 && <span className="discount shrink-0 text-xs">-{e.price!.discount}%</span>}
+                {e.price!.discount > 0 && <Discount className="shrink-0 text-xs" percent={e.price!.discount} />}
                 <span className="w-16 shrink-0 text-right font-bold">{e.price!.text}</span>
               </GameLine>
             </li>

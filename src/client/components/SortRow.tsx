@@ -1,33 +1,29 @@
-import type { ReactNode } from "react";
-import { ArrowDownWideNarrow, ArrowUpNarrowWide, ChevronDown, GalleryHorizontal, LayoutGrid, Maximize2, Rows3, Shrink, SlidersHorizontal, Table2, Tags } from "lucide-react";
+import { ArrowDownWideNarrow, ArrowUpNarrowWide, SlidersHorizontal } from "lucide-react";
 import { PERIODS, type Period } from "../../shared/types";
 import { PERIOD_NAMES } from "../lib/criteria";
-import { LAYOUTS, type Display, type Layout } from "../lib/display";
 import { ARRANGEMENTS, SORTS, type Arrangement, type SortKey } from "../lib/games";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
-import { Menu, MENU_ITEM } from "./Menu";
+import { DisplayMenu } from "./ViewMenu";
 
 interface Props {
   library: Library;
   state: ViewState;
-  display: Display;
-  onDisplay: (part: Partial<Display>) => void;
   /** How many filters are in use, for the button that small screens have in place of the filter column. */
   filters: number;
   onFilters: () => void;
 }
 
 /** The order of the list and its look. What the list contains is decided in the filter column. */
-export function SortRow({ library, state, display, onDisplay, filters, onFilters }: Props) {
+export function SortRow({ library, state, filters, onFilters }: Props) {
   const { view, change } = state;
   const social = library.received.length > 0;
   const option = SORTS[view.sort];
   const ascending = (option.first === "asc") !== view.reversed;
   const byLow = view.sort === "low" || view.sort === "aboveLow";
   return (
-    <div data-still role="group" aria-label="Sort" className="flex flex-wrap items-center gap-2">
-      <button className="btn px-3 xl:hidden" onClick={onFilters} aria-haspopup="dialog">
+    <div data-still role="group" aria-label="Sort" className="flex flex-wrap items-center gap-2 px-3 pt-2.5 lg:gap-1.5 lg:px-4 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
+      <button className="btn btn-small px-3 lg:hidden" onClick={onFilters} aria-haspopup="dialog">
         <SlidersHorizontal size={18} aria-hidden />
         Filters{filters > 0 && ` (${filters})`}
       </button>
@@ -45,7 +41,7 @@ export function SortRow({ library, state, display, onDisplay, filters, onFilters
               </option>
             ))}
         </select>
-        <button className="btn btn-icon shrink-0" onClick={() => change({ reversed: !view.reversed })} aria-label={`Reverse the order. Now ${ascending ? "lowest" : "highest"} first.`} title="Reverse the order">
+        <button className="btn btn-icon btn-small shrink-0" onClick={() => change({ reversed: !view.reversed })} aria-label={`Reverse the order. Now ${ascending ? "lowest" : "highest"} first.`} title="Reverse the order">
           {ascending ? <ArrowUpNarrowWide size={18} aria-hidden /> : <ArrowDownWideNarrow size={18} aria-hidden />}
         </button>
       </div>
@@ -75,44 +71,9 @@ export function SortRow({ library, state, display, onDisplay, filters, onFilters
       <div className="ml-auto max-sm:contents">
         {/* Ends the first row on phones. */}
         <span className="grow sm:hidden" />
-        <DisplayMenu display={display} onChange={onDisplay} />
+        <DisplayMenu />
         <span className="basis-full sm:hidden" />
       </div>
     </div>
-  );
-}
-
-const ICONS = { rows: Rows3, cards: LayoutGrid, tiles: GalleryHorizontal, grid: Table2, chips: Tags } satisfies Record<Layout, unknown>;
-
-/** One button for the look of a list: its layout and the size of the games. */
-export function DisplayMenu({ display, onChange }: { display: Display; onChange: (part: Partial<Display>) => void }) {
-  const Now = ICONS[display.layout];
-  const line = (on: boolean, icon: ReactNode, name: string, pick: () => void) => (
-    <button key={name} role="menuitemradio" aria-checked={on} className={`${MENU_ITEM} ${on ? "bg-primary/25 text-ink" : "text-soft hover:text-ink"}`} onClick={pick}>
-      {icon}
-      {name}
-    </button>
-  );
-  return (
-    <Menu
-      name={`Display: ${LAYOUTS[display.layout]}, ${display.compact ? "compact" : "full size"}`}
-      className="btn gap-1 px-2.5"
-      label={
-        <>
-          <Now size={20} aria-hidden />
-          <ChevronDown size={14} aria-hidden />
-        </>
-      }
-    >
-      <div role="menu" className="grid w-44">
-        {(Object.keys(LAYOUTS) as Layout[]).map((layout) => {
-          const Icon = ICONS[layout];
-          return line(display.layout === layout, <Icon size={18} aria-hidden />, LAYOUTS[layout], () => onChange({ layout }));
-        })}
-        <hr className="my-1.5 border-line" />
-        {line(!display.compact, <Maximize2 size={18} aria-hidden />, "Full size", () => onChange({ compact: false }))}
-        {line(display.compact, <Shrink size={18} aria-hidden />, "Compact", () => onChange({ compact: true }))}
-      </div>
-    </Menu>
   );
 }

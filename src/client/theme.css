@@ -1,33 +1,53 @@
 /*
  * The whole look of the site is set here: colours, fonts, corners and artwork shades.
  * Changing these values restyles every page. Components use only these names.
+ *
+ * The first block is the light look. The blocks below it change the same names for the other looks,
+ * which lib/theme.ts chooses with the attribute data-theme of the page.
  */
-@theme {
-  --color-page: #0f0f23;
-  --color-panel: #1a1930;
-  --color-raised: #27273f;
-  --color-line: #3b3761;
+@theme static {
+  --color-page: #fbfbfa;
+  --color-panel: #f3f3f1;
+  --color-raised: #ffffff;
+  --color-line: #dcdcd8;
+  --color-faint: #ebebe8;
 
-  --color-ink: #eceaf6;
-  --color-soft: #a9a7c4;
+  --color-ink: #23252a;
+  --color-soft: #5c5f67;
 
-  --color-primary: #7c3aed;
-  --color-primary-hover: #8b4ff5;
+  --color-primary: #2f52d8;
+  --color-primary-hover: #2443b8;
   --color-on-primary: #ffffff;
-  --color-link: #c4b0ff;
+  --color-link: #2f52d8;
+  /* The chosen entry of a list or a menu, and selected games. */
+  --color-tint: #dfe5fb;
+  --color-on-tint: #1f3ba6;
+  --color-chosen: #eef2fe;
 
-  --color-deal: #f43f5e;
-  --color-on-deal: #14060a;
-  --color-good: #4ade80;
-  --color-negative: #fb7f92;
+  --color-deal: #c2254a;
+  --color-on-deal: #ffffff;
+  --color-good: #1a7347;
+  --color-negative: #b3261e;
   /* Marks dynamic lists, so that they are not taken for folders. */
-  --color-dynamic: #22d3ee;
+  --color-dynamic: #0b7285;
+
+  /* Discounts in five steps, from small to large: see discountStep in lib/games.ts. */
+  --color-step-0: #e9e9e6;
+  --color-on-step-0: #4a4a45;
+  --color-step-1: #dcf0e5;
+  --color-on-step-1: #19633f;
+  --color-step-2: #d9e8fb;
+  --color-on-step-2: #1b4a86;
+  --color-step-3: #ebe3fa;
+  --color-on-step-3: #56369b;
+  --color-step-4: #fbe0c3;
+  --color-on-step-4: #7a3e06;
 
   /* Lines in price charts, in this fixed order: Steam, Epic Games Store, GOG, Humble Store. Checked for colour blindness. */
-  --color-shop-1: #9f7afa;
-  --color-shop-2: #0ea5a0;
-  --color-shop-3: #d98a1f;
-  --color-shop-4: #e0567a;
+  --color-shop-1: #6d48d8;
+  --color-shop-2: #0a8480;
+  --color-shop-3: #a8650f;
+  --color-shop-4: #c23b60;
 
   /* Profile colours. Each must be dark enough for a white picture on top. */
   --color-player-violet: #7c3aed;
@@ -37,12 +57,109 @@
   --color-player-amber: #b45309;
   --color-player-rose: #be123c;
 
-  --font-display: "Russo One", "Arial Black", sans-serif;
-  --font-body: "Chakra Petch", "Segoe UI", sans-serif;
+  --font-display: "Figtree", "Segoe UI", system-ui, sans-serif;
+  --font-body: "Figtree", "Segoe UI", system-ui, sans-serif;
 
   /* Width at which the advertisement column beside pages without filters appears. */
   --breakpoint-3xl: 94rem;
 
-  --radius-control: 6px;
+  --radius-control: 7px;
   --radius-card: 10px;
+}
+
+:root {
+  color-scheme: light;
+  --weight-display: 700;
+  --shade: rgb(20 22 30 / 0.45);
+  /* The bar at the top of every page, and the buttons that phones have at the bottom. */
+  --bar: 48px;
+  --nav: 0px;
+}
+
+[data-theme="dark"] {
+  color-scheme: dark;
+  --color-page: #18191c;
+  --color-panel: #202226;
+  --color-raised: #2a2c31;
+  --color-line: #3b3e45;
+  --color-faint: #2b2d32;
+  --color-ink: #ededef;
+  --color-soft: #abaeb7;
+  --color-primary: #8aa4ff;
+  --color-primary-hover: #a3b8ff;
+  --color-on-primary: #0e1430;
+  --color-link: #a9bcff;
+  --color-tint: #2c3558;
+  --color-on-tint: #d3dcff;
+  --color-chosen: #252b42;
+  --color-deal: #ff8fa3;
+  --color-on-deal: #2b0710;
+  --color-good: #7fd6a4;
+  --color-negative: #ff9d94;
+  --color-dynamic: #67d3e6;
+  --color-step-0: #3b3e45;
+  --color-on-step-0: #d2d4d9;
+  --color-step-1: #1e4231;
+  --color-on-step-1: #a0e3bc;
+  --color-step-2: #1f3a5c;
+  --color-on-step-2: #acd1ff;
+  --color-step-3: #3a2f5e;
+  --color-on-step-3: #d2bfff;
+  --color-step-4: #4d3115;
+  --color-on-step-4: #ffc890;
+  --color-shop-1: #9f7afa;
+  --color-shop-2: #0ea5a0;
+  --color-shop-3: #d98a1f;
+  --color-shop-4: #e0567a;
+  --shade: rgb(0 0 0 / 0.65);
+}
+
+/* Like the bag of a fantasy game: gold on dark leather, square corners, and discounts as rarity. */
+[data-theme="inventory"] {
+  color-scheme: dark;
+  --color-page: #191d1a;
+  --color-panel: #121512;
+  --color-raised: #212621;
+  --color-line: #5b543f;
+  --color-faint: #30332a;
+  --color-ink: #ece3c9;
+  --color-soft: #b9b093;
+  --color-primary: #d5ad4f;
+  --color-primary-hover: #e6c063;
+  --color-on-primary: #1b1408;
+  --color-link: #e8c878;
+  --color-tint: #3d351f;
+  --color-on-tint: #fff3cf;
+  --color-chosen: #2d2a1c;
+  --color-deal: #ff9a7a;
+  --color-on-deal: #2a0d04;
+  --color-good: #a3dd90;
+  --color-negative: #ff9d8a;
+  --color-dynamic: #7fd0d6;
+  --color-step-0: #36382f;
+  --color-on-step-0: #cfc9b4;
+  --color-step-1: #1f3d1c;
+  --color-on-step-1: #a3dd90;
+  --color-step-2: #1b3656;
+  --color-on-step-2: #a4ccff;
+  --color-step-3: #3c2752;
+  --color-on-step-3: #dcb2ff;
+  --color-step-4: #4f3010;
+  --color-on-step-4: #ffb867;
+  --color-shop-1: #b18cff;
+  --color-shop-2: #2fb3ad;
+  --color-shop-3: #e09a35;
+  --color-shop-4: #ec6d8c;
+  --font-display: "Cinzel", Georgia, serif;
+  --font-body: "Alegreya Sans", "Segoe UI", system-ui, sans-serif;
+  --weight-display: 600;
+  --radius-control: 0px;
+  --radius-card: 0px;
+  --shade: rgb(0 0 0 / 0.7);
+}
+
+@media (width < 64rem) {
+  :root {
+    --nav: calc(58px + env(safe-area-inset-bottom));
+  }
 }

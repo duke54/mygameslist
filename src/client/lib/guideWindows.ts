@@ -120,7 +120,7 @@ export async function resumeGuide() {
 export const canFloat = () => "documentPictureInPicture" in window && !isTouchDevice();
 
 /** Shows the panel in a small window that stays above all others. Must follow a click. */
-export async function floatPanel(title = "Buying guide"): Promise<boolean> {
+export async function floatPanel(title = "Getting games"): Promise<boolean> {
   if (!canFloat()) return false;
   try {
     const panel = await window.documentPictureInPicture.requestWindow(PANEL);
@@ -135,6 +135,7 @@ export async function floatPanel(title = "Buying guide"): Promise<boolean> {
       return done;
     });
     panel.document.documentElement.lang = "en";
+    panel.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
     panel.document.title = title;
     panel.addEventListener("pagehide", () => {
       if (state.panel !== panel) return;

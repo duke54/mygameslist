@@ -4,7 +4,7 @@ import { GAME_KINDS, PERIODS, SYSTEMS, type DynamicGroup, type Period } from "..
 import { LANGUAGE_NAMES } from "../../shared/languages";
 import { PERIOD_NAMES, REPLY_TEXT, type Criterion } from "../lib/criteria";
 import { DECK_NAMES, KIND_NAMES, priceStops, SYSTEM_NAMES, TRAIT_SECTIONS, VR_ONLY, type Deck } from "../lib/facets";
-import { asksFriends, countFacets, ON_WISHLIST, type Entry, type Filters } from "../lib/games";
+import { discountStep, NO_AREA, asksFriends, countFacets, ON_WISHLIST, type Entry, type Filters } from "../lib/games";
 import { pathName } from "../lib/folders";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
@@ -30,7 +30,8 @@ export interface FilterProps {
 
 /** Lists longer than this show their most common choices, and find the others by name. */
 const SHORT = { tags: 5, labels: 8, languages: 6 };
-const DISCOUNTS = [10, 25, 50, 75, 90];
+/** The steps of the colours that discounts have in the lists. */
+const DISCOUNTS = [40, 60, 75, 90];
 const REVIEWS = [70, 80, 90, 95];
 
 const toggled = <T,>(list: readonly T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
@@ -74,8 +75,8 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
 
   const used = (n: number | boolean) => Number(n);
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-2">
-      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 rounded-card border border-line bg-panel p-2.5">
+    <div className="grid grid-cols-[minmax(0,1fr)]">
+      <div className="grid grid-cols-[minmax(0,1fr)] gap-2 pb-2.5">
         <div className="relative">
           <Search size={18} className="pointer-events-none absolute left-3 top-3.5 text-soft" aria-hidden />
           <input type="search" placeholder="Find by name" aria-label="Find by name" className="field pl-10" value={f.text} onChange={(e) => filter({ text: e.target.value })} />
@@ -116,7 +117,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         <hr className="my-1.5 border-line" />
         <Check label="On sale" checked={f.onSale} onChange={(onSale) => filter({ onSale })} />
         <Check label="Hide free to play items" checked={f.hideFree} onChange={(hideFree) => filter({ hideFree })} />
-        <Pick label="Smallest discount" value={f.minDiscount} options={DISCOUNTS.map((n) => [n, `${n}% off or more`])} onChange={(v) => filter({ minDiscount: v ? Number(v) : null })} />
+        <DiscountSteps value={f.minDiscount} onChange={(minDiscount) => filter({ minDiscount })} />
         <Check label="At its lowest price" checked={f.atLow} onChange={(atLow) => filter({ atLow })} />
         <Pick label="Lowest price" hidden value={period} options={PERIODS.map((p) => [p, PERIOD_NAMES[p]])} onChange={(v) => change({ period: v as Period })} />
         {!library.loading && known < priced.length && (
@@ -143,6 +144,17 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         <Long items={Object.keys(labels).map((label) => ({ id: label, name: label }))} short={SHORT.labels} chosen={[...f.labels, ...f.notLabels]} find="search for more tags">
           {({ id, name }) => <Check key={id} label={name} count={counts.labels.get(id) ?? 0} checked={f.labels.includes(id)} onChange={() => labelFlip.want(id)} refused={f.notLabels.includes(id)} onRefuse={() => labelFlip.refuse(id)} />}
         </Long>
+      </Fold>
+
+      <Fold id="intention" title="Filter by intention" used={used(f.area !== null)} open>
+        <Pick
+          label="Intention"
+          hidden
+          any="Any intention, or none"
+          value={f.area}
+          options={[[NO_AREA, "No intention yet"], ...library.areas.map((a) => [a.id, a.title]), ...(f.area !== null && f.area !== NO_AREA && !library.areas.some((a) => a.id === f.area) ? [[f.area, "A removed intention"]] : [])]}
+          onChange={(v) => filter({ area: v || null })}
+        />
       </Fold>
 
       {kind !== "folder" && (
@@ -247,9 +259,9 @@ function Fold({ id, title, used, open: first = false, children }: { id: string; 
     setOpen(!open);
   };
   return (
-    <section className="min-w-0 overflow-hidden rounded-control border border-line bg-panel">
+    <section className="min-w-0 border-t border-line">
       <h3 className="font-body text-sm font-semibold">
-        <button className="flex min-h-9 w-full items-center gap-2 bg-raised px-2.5 text-left hover:text-link touch:min-h-11" aria-expanded={open} onClick={turn}>
+        <button className="flex min-h-9 w-full items-center gap-2 px-0.5 text-left hover:text-link touch:min-h-11" aria-expanded={open} onClick={turn}>
           <span className="min-w-0 flex-1">{title}</span>
           {used > 0 && (
             <span className="rounded-full bg-primary px-2 text-xs font-bold text-on-primary">
@@ -260,7 +272,7 @@ function Fold({ id, title, used, open: first = false, children }: { id: string; 
           <ChevronDown size={16} className={`shrink-0 text-soft ${open ? "rotate-180" : ""}`} aria-hidden />
         </button>
       </h3>
-      {open && <div className="px-2.5 py-1.5">{children}</div>}
+      {open && <div className="px-1.5 pb-2.5">{children}</div>}
     </section>
   );
 }
@@ -278,10 +290,10 @@ interface CheckProps {
 
 function Check({ label, count, checked, onChange, refused = false, onRefuse }: CheckProps) {
   return (
-    <div className={`-mx-1.5 flex items-center rounded-control ${checked ? "bg-primary/30" : refused ? "bg-deal/20" : "hover:bg-raised/60"}`}>
+    <div className={`-mx-1.5 flex items-center rounded-control ${checked ? "bg-tint text-on-tint" : refused ? "bg-deal/20" : "hover:bg-faint"}`}>
       <label className="flex min-h-8 min-w-0 flex-1 cursor-pointer items-center gap-2.5 px-1.5 touch:min-h-11">
         <input type="checkbox" className="size-4 shrink-0 accent-primary touch:size-5" checked={checked} onChange={(e) => onChange(e.target.checked)} />
-        <span className={`min-w-0 text-sm leading-tight break-words ${refused ? "text-negative line-through" : count === 0 && !checked ? "text-soft/70" : ""}`}>
+        <span className={`min-w-0 text-sm leading-tight break-words ${refused ? "text-negative line-through" : count === 0 && !checked ? "text-soft" : ""}`}>
           {label}
           {count !== undefined && <span className="text-soft italic"> {count.toLocaleString("en")}</span>}
         </span>
@@ -323,6 +335,30 @@ function Pick({ label, hidden = false, any = "Any", value, options, onChange }: 
         ))}
       </select>
     </label>
+  );
+}
+
+/** The smallest discount, in the colours that the lists use. */
+function DiscountSteps({ value, onChange }: { value: number | null; onChange: (percent: number | null) => void }) {
+  const steps = [null, ...new Set([...DISCOUNTS, ...(value ? [value] : [])].sort((a, b) => a - b))];
+  return (
+    <fieldset className="my-1.5">
+      <legend className="mb-1 text-sm text-soft">Smallest discount</legend>
+      <div className="flex flex-wrap gap-1">
+        {steps.map((n) => (
+          <button
+            key={n}
+            aria-pressed={value === n}
+            aria-label={n === null ? "Any discount" : `${n}% off or more`}
+            className="min-h-8 flex-1 rounded-control border-2 border-transparent px-1 text-sm font-semibold aria-pressed:border-current touch:min-h-11"
+            style={{ background: `var(--color-step-${discountStep(n ?? 0)})`, color: `var(--color-on-step-${discountStep(n ?? 0)})` }}
+            onClick={() => onChange(n)}
+          >
+            {n === null ? "Any" : `${n}%`}
+          </button>
+        ))}
+      </div>
+    </fieldset>
   );
 }
 
@@ -369,9 +405,11 @@ function PriceLimit({ highest, value, money, onChange }: { highest: number; valu
 /** The column beside the list. It stays in view and scrolls on its own. */
 export function FilterAside(props: FilterProps) {
   return (
-    <aside data-still aria-label="Filters" className="sticky top-[89px] max-h-[calc(100dvh-105px)] overflow-y-auto overscroll-contain [scrollbar-gutter:stable] [scrollbar-width:thin]">
-      <FilterColumn {...props} />
-      <AdSpace place="filters" />
+    <aside data-still aria-label="Filters" className="self-stretch border-l border-line bg-panel">
+      <div className="sticky top-[calc(var(--bar)+4rem)] max-h-[calc(100dvh-var(--bar)-4rem-var(--tray))] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
+        <FilterColumn {...props} />
+        <AdSpace place="filters" />
+      </div>
     </aside>
   );
 }
@@ -383,7 +421,7 @@ export function FilterDrawer({ shown, onClose, ...props }: FilterProps & { shown
     ref.current?.showModal();
   }, []);
   return (
-    <dialog ref={ref} aria-label="Filters" onClose={onClose} onClick={(e) => e.target === e.currentTarget && ref.current?.close()} className="mr-0 h-dvh max-h-none w-[min(380px,100vw)] max-w-none border-l border-line bg-page text-ink">
+    <dialog ref={ref} aria-label="Filters" onClose={onClose} onClick={(e) => e.target === e.currentTarget && ref.current?.close()} className="mr-0 h-dvh max-h-none w-[min(380px,100vw)] max-w-none border-l border-line bg-panel text-ink">
       <div className="flex h-full flex-col">
         <header className="flex items-center justify-between border-b border-line px-4 py-2">
           <h2 className="text-xl">Filters</h2>

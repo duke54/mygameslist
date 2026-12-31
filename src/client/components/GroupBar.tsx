@@ -1,5 +1,5 @@
 import { useMemo, useState } from "react";
-import { FolderInput, Merge, Send, Shapes, ShoppingCart, Trash2, X } from "lucide-react";
+import { FolderInput, Merge, Send, Shapes, Gamepad2, Trash2, X } from "lucide-react";
 import { LIMITS, type Group } from "../../shared/types";
 import { branch, canLieIn, pathTo, tree } from "../../shared/tree";
 import { pathName } from "../lib/folders";
@@ -59,16 +59,16 @@ export function GroupBar({ library, current, say }: { library: Library; /** The 
   };
   const button = "btn icon-only max-sm:min-w-11";
   return (
-    <section data-still aria-label="Selected groups" className="sticky bottom-0 z-10 mt-6 rounded-t-card border border-b-0 border-link bg-raised">
+    <section data-still aria-label="Selected groups" className="border-t border-link bg-raised">
       <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 max-[359px]:px-2">
         <p className="font-semibold">
           {plural(chosen.length, "group")} selected, {plural(games.length, "game")}, <span className="text-lg font-bold">{money(sum.final)}</span>
           {sum.regular > sum.final && <span className="text-soft"> (saves {money(sum.regular - sum.final)})</span>}
         </p>
         <div className="flex flex-wrap items-center gap-2 max-[359px]:gap-1.5">
-          <button className={`${button} btn-primary`} disabled={buying.count === 0} onClick={buying.start} title="Start buying the games of these groups">
-            <ShoppingCart size={18} aria-hidden />
-            <span className="max-sm:sr-only">Start buying</span>
+          <button className={`${button} btn-primary`} disabled={buying.count === 0} onClick={buying.start} title="Get the games of these groups">
+            <Gamepad2 size={18} aria-hidden />
+            <span className="max-sm:sr-only">Get games</span>
           </button>
           <button className={button} onClick={() => setDialog("move")} title="Move into a group">
             <FolderInput size={18} aria-hidden />

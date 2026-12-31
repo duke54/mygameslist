@@ -1,9 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { LIMITS, type AlertConditions, type DynamicGroup, type Friend, type Game, type Group, type Labels, type Me, type PastLows, type Purchase, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
+import { LIMITS, type AlertConditions, type Area, type AskAnswer, type Asks, type AreaKind, type DynamicGroup, type Friend, type Game, type Group, type Labels, type Me, type PastLows, type Purchase, type Received, type Reply, type Sent, type WishlistItem } from "../../shared/types";
 import type { Say } from "../components/ui";
-import { api, ApiError, explain } from "./api";
+import { api, ApiError, explain, type AreaChange } from "./api";
 import { branch } from "../../shared/tree";
 import { dropGroup, groupOfGames, moveGames, placeGroup, placesOf, whereAre, type FolderId } from "./folders";
+import { areaOfGames, placedGames, placeInArea } from "./intentions";
 import { byGame, dynamicPool, filterEntries, toEntries, type Entry } from "./games";
 import { formatLike, percentOff } from "../../shared/money";
 import { confirmedSince, PURCHASES_CHANGED, savingOf } from "./purchases";
@@ -51,6 +52,8 @@ export function useLibrary(me: Me, say: Say) {
   const [received, setReceived] = useState<Received[]>([]);
   const [sent, setSent] = useState<Sent[]>([]);
   const [collection, setCollection] = useState(readCollection);
+  const [areas, setAreas] = useState<Area[]>([]);
+  const [asks, setAsks] = useState<Asks>({ received: [], sent: [] });
   const requested = useRef(new Set<number>());
   const [lows, setLows] = useState<Record<number, PastLows>>({});
   const [importing, setImporting] = useState(false);
@@ -66,13 +69,15 @@ export function useLibrary(me: Me, say: Say) {
     setStatus("loading");
     setSettled(false);
     (async () => {
-      const [items, groupList, dynamicList, labelMap, friendList, recommendations] = await Promise.all([
+      const [items, groupList, dynamicList, labelMap, friendList, recommendations, areaList, askList] = await Promise.all([
         api.wishlist(),
         api.groups(),
         api.dynamicGroups(),
         api.labels(),
         api.friends(),
         api.recommendations(),
+        api.areas(),
+        api.asks(),
       ]);
       if (!current) return;
       setWishlist(items);
@@ -82,7 +87,9 @@ export function useLibrary(me: Me, say: Say) {
       setFriends(friendList);
       setReceived(recommendations.received);
       setSent(recommendations.sent);
-      const others = [...recommendations.received, ...recommendations.sent];
+      setAreas(areaList);
+      setAsks(askList);
+      const others = [...recommendations.received, ...recommendations.sent, ...askList.received, ...askList.sent, ...areaList.flatMap((a) => a.games)];
       const ids = [...new Set([...items.map((i) => i.appid), ...groupList.flatMap((g) => g.appids), ...others.map((r) => r.appid)])];
       requested.current = new Set(ids);
       setExpected(ids.length);
@@ -137,7 +144,8 @@ export function useLibrary(me: Me, say: Say) {
   }, [settled, games, me.canImportPrices, say]);
 
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
-  const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs), [games, wishlist, labels, lows, recs]);
+  const areaOf = useMemo(() => areaOfGames(areas), [areas]);
+  const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs, areaOf), [games, wishlist, labels, lows, recs, areaOf]);
   const folders = useMemo(() => groupOfGames(groups), [groups]);
   const places = useMemo(() => placesOf(groups), [groups]);
   /** The games of each group, with those of the groups inside it. */
@@ -152,16 +160,26 @@ export function useLibrary(me: Me, say: Say) {
       }),
     );
   }, [entries, dynamicGroups, places]);
+  const latestEntries = useRef(entries);
+  useEffect(() => {
+    latestEntries.current = entries;
+  }, [entries]);
   const held = useMemo(() => new Set(collection), [collection]);
   const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid)).length, [wishlist, folders]);
   const latestGroups = useRef(groups);
   useEffect(() => {
     latestGroups.current = groups;
   }, [groups]);
+  const latestAreas = useRef(areas);
+  useEffect(() => {
+    latestAreas.current = areas;
+  }, [areas]);
   /** The last change to the contents of groups. Each waits for the one before, so that they arrive in order. */
   const lastMove = useRef<Promise<unknown>>(Promise.resolve());
 
   const money = useMemo(() => moneyFormatter(games.values()), [games]);
+  /** The games of each area, with what each one waits for. */
+  const placed = useMemo(() => new Map(areas.map((a) => [a.id, placedGames(a, { entries, sent: asks.sent, friends, money })])), [areas, entries, asks.sent, friends, money]);
 
   /** Runs a change, reports a failure, and returns null if it failed. */
   const attemptChange = useCallback(
@@ -201,16 +219,18 @@ export function useLibrary(me: Me, say: Say) {
     const news = confirmedSince(list, Number(localStorage.getItem(ANNOUNCED)) || now - 60);
     localStorage.setItem(ANNOUNCED, String(Math.max(now, ...news.map((g) => g.decided!))));
     if (news.length === 0) return;
-    // Bought games have reached their goal, so they leave the Collection and the groups that planned the purchase.
+    // Acquired games have reached their goal, so they leave the Collection, the intentions and the groups that planned them.
     const bought = new Set(news.map((g) => g.appid));
     keepCollection((ids) => ids.filter((id) => !bought.has(id)));
+    const intended = latestAreas.current.flatMap((a) => a.games.flatMap((g) => (bought.has(g.appid) ? g.appid : [])));
+    if (intended.length && (await attemptChange(api.removeFromAreas(intended).then(() => true)))) setAreas((list) => placeInArea(list, intended, null, 0, () => null));
     const from = whereAre(latestGroups.current, [...bought]);
     from.delete(null);
     for (const [group, ids] of from) if (!(await attemptChange(api.removeFromGroup(group!, ids)))) return;
     setGroups((list) => moveGames(list, [...bought], null));
     const { games: count, saved, paid, regular, money: write } = savingOf(news);
     const names = count === 1 ? news[0]!.name : `${count} games`;
-    say(saved > 0 ? `${names} bought. ${write(saved)} saved, ${percentOff(regular, paid)}% off.` : `${names} bought.`, { label: "See savings", run: () => navigate("/savings") });
+    say(saved > 0 ? `${names} acquired. ${write(saved)} saved, ${percentOff(regular, paid)}% off.` : `${names} acquired.`, { label: "See savings", run: () => navigate("/savings") });
   }, [say, attemptChange, keepCollection]);
 
   /** The server compares waiting purchases with Steam whenever the wishlist is read. */
@@ -342,6 +362,57 @@ export function useLibrary(me: Me, say: Say) {
         }
         return done;
       },
+      /** Gives games an intention, or none. Their groups and tags stay. The change shows at once, and is taken back if it fails. */
+      async placeInArea(appids: number[], to: string | null) {
+        const old = latestAreas.current;
+        const known = new Map(latestEntries.current);
+        setAreas((list) => placeInArea(list, appids, to, unixNow(), (id) => known.get(id)?.price?.final ?? null));
+        const done = await attemptChange(inTurn(async () => (to === null ? api.removeFromAreas(appids).then(() => null) : api.placeInArea(to, appids)).then((area) => ({ area }))));
+        // The server knows the prices for certain.
+        if (!done) setAreas((await api.areas().catch(() => null)) ?? old);
+        else if (done.area) setAreas((list) => list.map((a) => (a.id === to ? { ...done.area!, title: a.title } : a)));
+        return done && true;
+      },
+      async createArea(title: string, kind: AreaKind, percent: number | null) {
+        const area = await attemptChange(api.createArea(title, kind, percent));
+        if (area) setAreas((list) => [...list, area]);
+        return area;
+      },
+      async updateArea(id: string, change: AreaChange) {
+        const area = await attemptChange(api.updateArea(id, change));
+        if (area) setAreas((list) => list.map((a) => (a.id === id ? area : a)));
+        return area;
+      },
+      async deleteArea(id: string) {
+        const done = await attemptChange(api.deleteArea(id).then(() => true));
+        if (done) setAreas((list) => list.filter((a) => a.id !== id));
+        return done;
+      },
+      async orderAreas(ids: string[]) {
+        const before = latestAreas.current.map((a) => a.id);
+        setAreas((list) => inOrder(list, ids));
+        if (!(await attemptChange(inTurn(() => api.orderAreas(ids).then(() => true))))) setAreas((list) => inOrder(list, before));
+      },
+      async setTarget(appid: number, target: number | null) {
+        const done = await attemptChange(api.setTarget(appid, target).then(() => true));
+        if (done) setAreas((list) => list.map((a) => (a.games.some((g) => g.appid === appid) ? { ...a, games: a.games.map((g) => (g.appid === appid ? { ...g, target } : g)) } : a)));
+        return done;
+      },
+      async ask(appids: number[], to: string[], note: string) {
+        const list = await attemptChange(api.ask(appids, to, note));
+        if (list) setAsks(list);
+        return list;
+      },
+      async withdrawAsk(appid: number, friend: string) {
+        const done = await attemptChange(api.withdrawAsk(appid, friend).then(() => true));
+        if (done) setAsks((all) => ({ ...all, sent: all.sent.filter((s) => s.appid !== appid || s.friend !== friend) }));
+        return done;
+      },
+      async answerAsk(appid: number, friend: string, answer: AskAnswer) {
+        const done = await attemptChange(api.answerAsk(appid, friend, answer).then(() => true));
+        if (done) setAsks((all) => ({ ...all, received: all.received.map((r) => (r.appid === appid && r.friend === friend ? { ...r, answer } : r)) }));
+        return done;
+      },
       async updateGroup(id: string, change: { name?: string; shared?: boolean; icon?: string | null }) {
         const group = await attemptChange(api.updateGroup(id, change));
         if (group) replace(group);
@@ -417,6 +488,7 @@ export function useLibrary(me: Me, say: Say) {
           setFriends((list) => list.filter((f) => f.id !== id));
           setReceived((list) => list.filter((r) => r.from !== id));
           setSent((list) => list.filter((r) => r.to !== id));
+          setAsks((all) => ({ received: all.received.filter((r) => r.friend !== id), sent: all.sent.filter((r) => r.friend !== id) }));
         }
         return done;
       },
@@ -473,6 +545,11 @@ export function useLibrary(me: Me, say: Say) {
     friends,
     received,
     sent,
+    areas,
+    /** The games of each area, with what each one waits for. */
+    placed,
+    /** Questions between friends whether they would get a game too. */
+    asks,
     load,
     importing,
     country: me.country,

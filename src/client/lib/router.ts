@@ -36,6 +36,13 @@ export function navigate(path: string) {
   notify();
 }
 
+/** Goes to another address in place of this one, which then is not in the history. */
+export function redirect(path: string) {
+  history.replaceState(null, "", path);
+  shown = path;
+  notify();
+}
+
 /** The address of an invitation from a friend. */
 export const INVITE = /^\/invite\/(\w+)$/;
 

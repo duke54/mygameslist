@@ -32,13 +32,13 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
       <section className="panel p-5 sm:p-7">
         <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Savings</h1>
         {totals.length === 0 ? (
-          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Every group bought from this site appears here, with the money saved on each game, on each group and in total.</p>
+          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Every group of games that this site helped to get appears here, with the money saved on each game, on each group and in total.</p>
         ) : (
           totals.map((t) => (
             <div key={t.country} className="mt-4">
               <p className="font-display text-[clamp(2.4rem,8vw,4.5rem)] leading-none break-words text-good">{t.money(t.saved)}</p>
               <p className="mt-2 text-lg">
-                saved on {plural(t.games, "game")} in {plural(t.purchases, "purchase")}, <strong>{percentOff(t.regular, t.paid)}% off</strong> the standard prices
+                saved on {plural(t.games, "game")} in {plural(t.purchases, "round")}, <strong>{percentOff(t.regular, t.paid)}% off</strong> the standard prices
               </p>
               <Compare of={t} />
             </div>
@@ -53,9 +53,9 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
               <h2 className="text-xl">{plural(count, "game")} waiting for confirmation</h2>
               <p className="mt-1 max-w-[65ch] text-soft">
                 {canSeeLibrary
-                  ? "A game counts as bought as soon as it is in the Steam library or, where Steam does not show the library, as soon as it has left the wishlist."
-                  : "A game counts as bought as soon as it has left the Steam wishlist."}{" "}
-                Steam is asked every two minutes at first, and at every return to this page. A game that is still on the wishlist after {hoursText(purchaseWait)} counts as not bought. It changes to bought if it leaves the wishlist within three days.
+                  ? "A game counts as acquired as soon as it is in the Steam library or, where Steam does not show the library, as soon as it has left the wishlist."
+                  : "A game counts as acquired as soon as it has left the Steam wishlist."}{" "}
+                Steam is asked every two minutes at first, and at every return to this page. A game that is still on the wishlist after {hoursText(purchaseWait)} counts as not acquired. It changes to acquired if it leaves the wishlist within three days.
               </p>
               <p role="status" className="mt-1 text-sm text-soft">
                 {readAt > 0 && `Last checked: ${formatMoment(readAt)}`}
@@ -77,20 +77,20 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
                   {games.length > 1 && (
                     <button className="btn btn-small" onClick={() => void actions.decidePurchase(p.id, games.map((g) => g.appid), true)}>
                       <Check size={16} aria-hidden />
-                      All bought
+                      All acquired
                     </button>
                   )}
                 </div>
                 <ul className="mt-2 grid gap-2">
                   {games.map((g) => (
                     <GameLine key={g.appid} game={g} art={art(g)}>
-                      <button className="btn btn-small" aria-label={`${g.name} was bought`} onClick={() => void actions.decidePurchase(p.id, [g.appid], true)}>
+                      <button className="btn btn-small" aria-label={`${g.name} was acquired`} onClick={() => void actions.decidePurchase(p.id, [g.appid], true)}>
                         <Check size={16} aria-hidden />
-                        Bought
+                        Acquired
                       </button>
-                      <button className="btn btn-quiet btn-small" aria-label={`${g.name} was not bought`} onClick={() => void actions.decidePurchase(p.id, [g.appid], false)}>
+                      <button className="btn btn-quiet btn-small" aria-label={`${g.name} was not acquired`} onClick={() => void actions.decidePurchase(p.id, [g.appid], false)}>
                         <X size={16} aria-hidden />
-                        Not bought
+                        Not acquired
                       </button>
                     </GameLine>
                   ))}
@@ -123,14 +123,14 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
             <ul className="mt-3 grid gap-2">
               {games.map((g) => (
                 <GameLine key={g.appid} game={g} art={art(g)}>
-                  <button className="btn btn-quiet btn-small" aria-label={`${g.name} was not bought`} title="For a game that was removed or refunded" onClick={() => void actions.decidePurchase(p.id, [g.appid], false)}>
-                    Mark as not bought
+                  <button className="btn btn-quiet btn-small" aria-label={`${g.name} was not acquired`} title="For a game that was removed or refunded" onClick={() => void actions.decidePurchase(p.id, [g.appid], false)}>
+                    Mark as not acquired
                   </button>
                 </GameLine>
               ))}
             </ul>
             <div className="mt-3 flex flex-wrap items-start justify-between gap-2">
-              {others.length > 0 ? <Missed purchase={p} games={others} library={library} title={`${plural(others.length, "game")} not bought`} /> : null}
+              {others.length > 0 ? <Missed purchase={p} games={others} library={library} title={`${plural(others.length, "game")} not acquired`} /> : null}
               <button className="btn btn-quiet btn-small ml-auto" onClick={() => setRemoving(p)}>
                 <Trash2 size={16} aria-hidden />
                 Delete from history
@@ -142,7 +142,7 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
 
       {missed.length > 0 && (
         <details className="group mt-4">
-          <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-soft hover:text-ink"><ChevronRight size={18} className="group-open:rotate-90" aria-hidden />{plural(missed.length, "purchase")} not completed</summary>
+          <summary className="flex min-h-11 cursor-pointer items-center gap-1 font-semibold text-soft hover:text-ink"><ChevronRight size={18} className="group-open:rotate-90" aria-hidden />{plural(missed.length, "round")} not completed</summary>
           {missed.map((p) => (
             <div key={p.id} className="panel mt-2 p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -163,8 +163,8 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
       {purchases.length === 0 && (
         <div className="panel mt-4 p-8 text-center">
           <PiggyBank size={40} className="mx-auto text-good" aria-hidden />
-          <p className="mt-3 text-lg font-semibold">No purchases yet</p>
-          <p className="mx-auto mt-2 max-w-[55ch] text-soft">Open a group and choose "Start buying". The prices of that day are kept, and the savings appear once Steam shows that the games were bought.</p>
+          <p className="mt-3 text-lg font-semibold">No games acquired yet</p>
+          <p className="mx-auto mt-2 max-w-[55ch] text-soft">Open a group and choose "Get these games". The prices of that day are kept, and the savings appear once Steam shows that the games were acquired.</p>
           <Link to="/" className="btn btn-primary mt-5">
             Go to the wishlist
           </Link>
@@ -176,9 +176,9 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
       <p className="mt-5 flex gap-2 text-sm text-soft">
         <CircleHelp size={18} className="mt-0.5 shrink-0" aria-hidden />
         <span>
-          Amounts are Steam's prices at the start of each purchase. The amount charged can differ, for example with a coupon or bundle. Steam does not share past purchases with other sites, so games bought elsewhere or before joining are not included. The{" "}
+          Amounts are Steam's prices on the day when the guide was started. The final amount can differ, for example with a coupon or bundle. Steam does not share its account history with other sites, so games acquired elsewhere or before joining are not included. The{" "}
           <a className="font-semibold text-link underline" href="https://store.steampowered.com/account/history/" target="_blank" rel="noopener">
-            purchase history on Steam
+            account history on Steam
           </a>{" "}
           shows them.
         </span>
@@ -190,7 +190,7 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
           <button
             className="btn mt-5 w-full border-deal"
             onClick={async () => {
-              if (await actions.deletePurchase(removing.id)) say("Purchase deleted from the history.");
+              if (await actions.deletePurchase(removing.id)) say("Entry deleted from the history.");
               setRemoving(null);
             }}
           >
@@ -227,7 +227,7 @@ function Updates({ library, say }: { library: Library; say: Say }) {
         </div>
         <div>
           <label className="label" htmlFor="purchase-wait">
-            A game still on the wishlist counts as not bought after
+            A game still on the wishlist counts as not acquired after
           </label>
           <select
             id="purchase-wait"
@@ -235,7 +235,7 @@ function Updates({ library, say }: { library: Library; say: Say }) {
             value={purchaseWait}
             onChange={async (e) => {
               const hours = Number(e.target.value);
-              if (await actions.setPurchaseWait(hours)) say(`Games count as not bought after ${hoursText(hours)}.`);
+              if (await actions.setPurchaseWait(hours)) say(`Games count as not acquired after ${hoursText(hours)}.`);
             }}
           >
             {PURCHASE_WAITS.map((h) => (
@@ -244,7 +244,7 @@ function Updates({ library, say }: { library: Library; say: Say }) {
               </option>
             ))}
           </select>
-          <p className="mt-1.5 text-sm text-soft">A longer time suits carts that are paid later. A bought game is recognised at the next check in any case.</p>
+          <p className="mt-1.5 text-sm text-soft">A longer time suits games that are finished on Steam later. An acquired game is recognised at the next check in any case.</p>
         </div>
       </div>
     </section>
@@ -261,7 +261,7 @@ function Compare({ of }: { of: Saving }) {
       </div>
       <p className="mt-1.5 flex flex-wrap gap-x-5 text-soft">
         <span>
-          Paid <strong className="text-ink">{of.money(of.paid)}</strong>
+          Price that day <strong className="text-ink">{of.money(of.paid)}</strong>
         </span>
         <span>
           Standard price <strong className="text-ink">{of.money(of.regular)}</strong>
@@ -307,9 +307,9 @@ function Missed({ purchase, games, library, title }: { purchase: Purchase; games
     <ul className="mt-2 grid gap-2">
       {games.map((g) => (
         <GameLine key={g.appid} game={g} art={library.entries.get(g.appid)?.header ?? null}>
-          <button className="btn btn-small" aria-label={`${g.name} was bought`} onClick={() => void library.actions.decidePurchase(purchase.id, [g.appid], true)}>
+          <button className="btn btn-small" aria-label={`${g.name} was acquired`} onClick={() => void library.actions.decidePurchase(purchase.id, [g.appid], true)}>
             <Check size={16} aria-hidden />
-            Mark as bought
+            Mark as acquired
           </button>
         </GameLine>
       ))}

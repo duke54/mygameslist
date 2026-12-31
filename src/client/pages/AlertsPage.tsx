@@ -34,7 +34,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
         <div className="page py-5 sm:py-8">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Sale alerts</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">
-            {watched.length ? `${plural(watched.length, "group")} watched. Prices are checked every hour.` : "An alert watches a whole group and reports when it is worth buying."}
+            {watched.length ? `${plural(watched.length, "group")} watched. Prices are checked every hour.` : "An alert watches a whole group and reports when it is worth getting."}
           </p>
         </div>
       </section>

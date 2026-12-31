@@ -27,7 +27,6 @@ export function DynamicPage({ library, group, say }: { library: Library; group: 
               library={library}
               name={group?.name ?? "New dynamic list"}
               icon={<ListFilter size={24} className="shrink-0 text-dynamic" aria-hidden />}
-              dynamic
               games={games}
               state={state}
               buy={group !== null}
@@ -44,7 +43,7 @@ export function DynamicPage({ library, group, say }: { library: Library; group: 
               {group && "Defined by its filters. Games join and leave by themselves, and sorting changes nothing about the list."}
             </Dashboard>
             {!group && (
-              <p className="mt-3 px-1">
+              <p className="px-3 pt-3 lg:px-4">
                 Choose filters <span className="xl:hidden">with the button "Filters"</span>
                 <span className="max-xl:hidden">in the column on the right</span>, then save them. The list fills itself with every game that meets them, from the wishlist and all groups.
               </p>
@@ -58,7 +57,7 @@ export function DynamicPage({ library, group, say }: { library: Library; group: 
       {group && dialog === "rename" && <RenameDialog what="list" name={group.name} onSave={(name) => actions.updateDynamic(group.id, { name })} onClose={close} />}
       {group && dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
-          <p className="text-soft">Only the saved filters are removed. The games stay in the folders they are in.</p>
+          <p className="text-soft">Only the saved filters are removed. The games stay in the groups they are in.</p>
           <button
             className="btn mt-5 w-full border-deal"
             onClick={async () => {

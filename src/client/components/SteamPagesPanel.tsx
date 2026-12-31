@@ -16,7 +16,7 @@ export function SteamPagesPanel({ tour, onTurn, onEnd, buying }: { tour: Tour; o
           <ArrowLeft size={18} aria-hidden />
           Back to My Games List
         </button>
-        {buying && <p className="mt-2 text-sm text-soft">The purchase continues in this panel afterwards.</p>}
+        {buying && <p className="mt-2 text-sm text-soft">The guide continues in this panel afterwards.</p>}
         <div className="mt-4 flex items-center gap-3">
           <Art src={tour.art} name="" className="aspect-[460/215] w-[92px] shrink-0 rounded-control" />
           <div className="min-w-0">

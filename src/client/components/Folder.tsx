@@ -1,28 +1,34 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FolderInput, FolderPlus, Heart, Inbox, Send, Tag, X } from "lucide-react";
+import { FolderPlus, Heart, Inbox, Tag, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { inside, tree } from "../../shared/tree";
+import { useFilterColumn } from "../lib/columns";
 import { describe } from "../lib/criteria";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
 import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
-import { arrange, dynamicPool, filterEntries, filterReplies, isFiltered, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
+import { arrange, dynamicPool, filterEntries, filterReplies, isAvailable, isFiltered, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
 import { openGame, type GameTab } from "../lib/gameWindow";
 import { useGroupSelection } from "../lib/groupSelection";
 import type { Library } from "../lib/useLibrary";
+import { DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
+import { startGuide } from "../lib/guideWindows";
+import { useIntend } from "../lib/useIntend";
 import { useView, type ViewState } from "../lib/view";
 import { useWide } from "../lib/wide";
-import { Collection, DROP_COLLECTION, DROP_LIST } from "./Collection";
 import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
 import { DynamicDialog } from "./DynamicDialog";
 import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
 import { GameList } from "./GameList";
-import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
+import { DROP_WISHLIST, groupChoices, NewGroupDialog } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
 import { DROP_NEW } from "./GroupRail";
+import { AreaDialog, AreaIcon } from "./Intentions";
+import { DROP_COLLECTION, DROP_LIST } from "./IntentionTray";
 import { PickDialog } from "./PickDialog";
 import { RecommendDialog } from "./RecommendDialog";
 import { SortRow } from "./SortRow";
+import { SelectionBar, Toolbar } from "./Toolbar";
 import { AdSpace, Art, plural, SelectionBox, type Say } from "./ui";
 import { useArea } from "./Workspace";
 
@@ -45,11 +51,9 @@ interface Props {
 }
 
 interface Pick {
-  kind: "move" | "create" | "tag" | "recommend" | "dynamic";
+  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "group";
   appids: number[];
   name?: string;
-  /** The games come from the collection, which has done its work once they are in a group. */
-  held?: boolean;
 }
 
 /** The contents of the wishlist, a group, a dynamic list or the recommended games: filters, sections, selection and dragging. */
@@ -69,10 +73,12 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const { view } = state;
   const [marked, setMarked] = useState<ReadonlySet<number>>(new Set());
   const [dialog, setDialog] = useState<Pick | null>(null);
-  const [display, setDisplay] = useDisplay();
+  const [display] = useDisplay();
   const area = useArea();
   const wide = useWide();
-  const [filtering, setFiltering] = useState(false);
+  const [drawer, setDrawer] = useState(false);
+  const [column, showColumn] = useFilterColumn();
+  const intend = useIntend(library, say);
 
   const inner = useMemo(() => (group ? inside(groups, group.id) : []), [groups, group]);
   const { deep } = view.filters;
@@ -182,30 +188,43 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
   const letGo = (appids: number[]) => actions.setCollection(collection.filter((id) => !appids.includes(id)));
 
+  /** Games that were given an intention are done with, so they are no longer selected. */
+  const place = async (appids: number[], to: string | null) => {
+    if (await intend(appids, to)) setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
+  };
+
   const { drag, ghost, box } = useDrag(area, {
     selected,
     groups: groupSelection,
     canTag: (label, appids) => appids.some((id) => !labels[label]?.includes(id)),
     onTag: (label, appids) => void tag(label, appids),
     onSelect: setMarked,
-    canDrop: (appids, key) => {
-      const fromCollection = appids.every((id) => held.has(id));
-      if (key === DROP_COLLECTION) return !fromCollection;
-      if (key === DROP_NEW_TAG) return true;
+    canDrop: (appids, key, from) => {
+      if (key === DROP_COLLECTION) return appids.some((id) => !held.has(id));
+      if (key === DROP_NEW_TAG || key === DROP_NEW_AREA) return true;
       if (key.startsWith(DROP_TAG)) return appids.some((id) => !labels[key.slice(DROP_TAG.length)]?.includes(id));
-      if (fromCollection || key === DROP_LIST) return fromCollection;
+      if (key.startsWith(DROP_AREA)) return appids.some((id) => entries.get(id)?.area?.id !== key.slice(DROP_AREA.length));
+      if (key === DROP_LIST) return from !== null;
+      if (from === "collection" || key === DROP_NEW || key.startsWith(DROP_NEW_IN)) return true;
       const to = key === DROP_WISHLIST ? null : key;
-      return key === DROP_NEW || key.startsWith(DROP_NEW_IN) || appids.some((id) => (folders.get(id) ?? null) !== to);
+      return appids.some((id) => (folders.get(id) ?? null) !== to);
     },
-    onDrop: (appids, key, fromCollection) => {
+    onDrop: (appids, key, from) => {
+      const fromCollection = from === "collection";
       if (key === DROP_COLLECTION) {
         actions.setCollection([...collection, ...appids]);
         setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
-      } else if (key === DROP_LIST) letGo(appids);
-      else if (key === DROP_NEW_TAG) setDialog({ kind: "tag", appids });
+      } else if (key === DROP_LIST) {
+        if (fromCollection) letGo(appids);
+        else void intend(appids, null);
+      } else if (key === DROP_NEW_TAG) setDialog({ kind: "tag", appids });
       // Tagged games stay where they are, and stay selected for the next tag.
       else if (key.startsWith(DROP_TAG)) void tag(key.slice(DROP_TAG.length), appids);
-      else if (key === DROP_NEW) void dropIntoNew(appids, fromCollection, null);
+      else if (key === DROP_NEW_AREA) setDialog({ kind: "area", appids });
+      else if (key.startsWith(DROP_AREA)) {
+        void place(appids, key.slice(DROP_AREA.length));
+        if (fromCollection) letGo(appids);
+      } else if (key === DROP_NEW) void dropIntoNew(appids, fromCollection, null);
       else if (key.startsWith(DROP_NEW_IN)) void dropIntoNew(appids, fromCollection, key.slice(DROP_NEW_IN.length));
       else {
         const to = key === DROP_WISHLIST ? null : key;
@@ -241,7 +260,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     hasInner: inner.length > 0,
     onSave: () => void saveChanges(),
     onSaveAs: () => {
-      setFiltering(false);
+      setDrawer(false);
       setDialog({ kind: "dynamic", appids: [] });
     },
   };
@@ -249,15 +268,33 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const hadChips = useRef(false);
   hadChips.current ||= criteria.length > 0;
 
+  const beside = wide && column;
+  const selection = {
+    areas: library.areas,
+    chosen,
+    hidden,
+    money,
+    onMove: () => setDialog({ kind: "move", appids: chosenIds() }),
+    onIntend: (to: string | null) => (to === "new" ? setDialog({ kind: "area", appids: chosenIds() }) : void place(chosenIds(), to)),
+    onCollect: () => {
+      actions.setCollection([...collection, ...chosenIds()]);
+      clear();
+    },
+    onTag: () => setDialog({ kind: "tag", appids: chosenIds() }),
+    onRecommend: () => setDialog({ kind: "recommend", appids: chosenIds() }),
+    onGet: () => void startGuide(plural(chosen.length, "game"), chosen.filter(isAvailable)),
+    onClear: clear,
+  } as const;
+
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-4 xl:grid-cols-[minmax(0,1fr)_270px] xl:gap-5">
-      <div className="min-w-0">
+    <div className={`grid min-h-full grid-cols-[minmax(0,1fr)] items-start ${beside ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
+      <Toolbar {...selection} filters={criteria.length} filtering={wide ? column : drawer} onFilters={() => (wide ? showColumn(!column) : setDrawer(true))} onNewGroup={() => setDialog({ kind: "group", appids: [] })} />
+      <div className="min-w-0 pb-6">
         {header(matching, state)}
-        <Collection library={library} say={say} onSave={(appids) => setDialog({ kind: "create", appids, held: true })} />
-        <SortRow library={library} state={state} display={display} onDisplay={setDisplay} filters={criteria.length} onFilters={() => setFiltering(true)} />
-        <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh] rounded-card">
-          <div className="mt-1.5 flex min-h-11 flex-wrap items-center gap-x-4">
-            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 pl-3">
+        <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} />
+        <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh]">
+          <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:px-4">
+            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm">
               <input
                 type="checkbox"
                 className="size-5 accent-primary"
@@ -269,9 +306,9 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             </label>
             <div data-still className={`flex h-11 min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:order-1 max-md:basis-full [scrollbar-width:none] ${hadChips.current ? "" : "max-md:hidden"}`}>
               {criteria.map((c) => (
-                <button key={c.key} className="flex min-h-8 max-w-[260px] shrink-0 items-center gap-1.5 rounded-full border border-link/60 bg-primary/25 pr-2 pl-3 text-sm font-semibold hover:border-link touch:min-h-10" title="Remove this filter" onClick={() => state.filter(c.off)}>
+                <button key={c.key} className="flex min-h-8 max-w-[260px] shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-tint pr-2 pl-3 text-sm font-semibold text-on-tint hover:border-link touch:min-h-10" title="Remove this filter" onClick={() => state.filter(c.off)}>
                   <span className="truncate">{c.text}</span>
-                  <X size={14} className="shrink-0 text-soft" aria-hidden />
+                  <X size={14} className="shrink-0" aria-hidden />
                 </button>
               ))}
               {criteria.length > 1 && (
@@ -280,14 +317,14 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
                 </button>
               )}
             </div>
-            <p role="status" className="shrink-0 text-soft max-md:ml-auto">
+            <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
               {library.loading
                 ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
                 : `${plural(matching.length, "game")}, ${money(total(matching).final)}${away ? ` (${away} in the Collection)` : ""}`}
             </p>
           </div>
           {dynamic?.group && saved.edited && !wide && (
-            <div data-still className="flex flex-wrap items-center gap-2 rounded-control border border-dynamic/60 bg-dynamic/10 px-3 py-1.5">
+            <div data-still className="mx-3 flex flex-wrap items-center gap-2 rounded-control border border-dynamic/60 bg-dynamic/10 px-3 py-1.5 lg:mx-4">
               <span className="mr-auto text-sm">The filters differ from the saved ones.</span>
               <button className="btn btn-small btn-primary px-3" onClick={() => void saveChanges()} disabled={criteria.length === 0}>
                 Save
@@ -298,7 +335,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             </div>
           )}
           {inner.length > 0 && !isFiltered(filters) && (
-            <ul data-still aria-label="Groups inside this one" className={`mt-2 grid gap-2 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
+            <ul data-still aria-label="Groups inside this one" className={`mt-1 mb-3 grid gap-2 px-3 lg:px-4 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
               {inner.map((g) => (
                 <li key={g.id} className="min-w-0">
                   <GroupTile library={library} group={g} wide={!tiled} listed />
@@ -308,7 +345,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
           )}
 
           {setAside > 0 && (
-            <p className="mt-1 flex flex-wrap items-center gap-x-2 pl-3 text-sm text-soft">
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 px-3 text-sm text-soft lg:px-4">
               {plural(setAside, "game")} already owned or not wanted {setAside === 1 ? "is" : "are"} hidden.
               <button className="min-h-11 font-semibold text-link underline" onClick={() => state.filter({ reply: "all" })}>
                 Show all answers
@@ -317,7 +354,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
           )}
 
           {listed.length > 0 && shown.length === 0 && !library.loading && (
-            <div className="panel mt-3 p-8 text-center">
+            <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
               <p className="text-lg font-semibold">{away ? "Every matching game is in the Collection" : dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
               {dynamic?.group && !saved.edited ? (
                 <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the filters.</p>
@@ -329,16 +366,16 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             </div>
           )}
           {contents.length > 0 && listed.length === 0 && !library.loading && (
-            <div className="panel mt-3 p-8 text-center">
+            <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
               <p className="text-lg font-semibold">Every game of this list is in the Collection</p>
               <p className="mt-2 text-soft">Games return here when they are taken out of it.</p>
             </div>
           )}
-          {contents.length === 0 && inner.length === 0 && !library.loading && empty && <div className="panel mt-3 p-8 text-center">{empty}</div>}
+          {contents.length === 0 && inner.length === 0 && !library.loading && empty && <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">{empty}</div>}
           {sections.map((section, s) => (
             <div key={section.key}>
               {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
-              <div className="mt-3">
+              <div className={section.title ? "mt-2" : ""}>
                 <GameList
                   entries={section.entries}
                   display={display}
@@ -351,6 +388,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
                   onRemoveLabel={removeLabel}
                   onRecommend={recommend}
                   onReply={answer}
+                  areas={library.areas}
+                  onIntend={intend}
                   sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
                   ad={s === 0}
                   onOpen={open}
@@ -363,29 +402,18 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
           <AdSpace place="banner" />
         </div>
 
-        {chosen.length > 0 && (
-          <SelectionBar
-            chosen={chosen}
-            hidden={hidden}
-            money={money}
-            onMove={() => setDialog({ kind: "move", appids: chosenIds() })}
-            onCollect={() => {
-              actions.setCollection([...collection, ...chosenIds()]);
-              clear();
-            }}
-            onTag={() => setDialog({ kind: "tag", appids: chosenIds() })}
-            onRecommend={() => setDialog({ kind: "recommend", appids: chosenIds() })}
-            onClear={clear}
-          />
-        )}
+        {chosen.length > 0 && <SelectionBar {...selection} />}
       </div>
-      {wide ? <FilterAside {...filterProps} /> : filtering && <FilterDrawer {...filterProps} shown={matching.length} onClose={() => setFiltering(false)} />}
+      {beside && <FilterAside {...filterProps} />}
+      {!wide && drawer && <FilterDrawer {...filterProps} shown={matching.length} onClose={() => setDrawer(false)} />}
 
       <SelectionBox ref={box} />
       {drag && drag.tag === undefined && <DropTray library={library} current={current} />}
       {drag && <Ghost ref={ghost} drag={drag} library={library} />}
 
       {dialog?.kind === "dynamic" && <DynamicDialog library={library} view={view} current={current} say={say} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "area" && <AreaDialog library={library} area={null} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "group" && <NewGroupDialog library={library} parent={null} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
         <PickDialog
@@ -404,7 +432,6 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             const made = await actions.createGroup(name, dialog.appids);
             if (made) {
               clear();
-              if (dialog.held) letGo(dialog.appids);
               report(`Group "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before);
             }
             return made;
@@ -412,9 +439,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
           onPick={async (key) => {
             const to = key === DROP_WISHLIST ? null : key;
             const away = dialog.appids.filter((id) => (folders.get(id) ?? null) !== to);
-            const done = await move(away, to);
-            if (done && dialog.held) letGo(dialog.appids);
-            return done;
+            return move(away, to);
           }}
           onClose={() => setDialog(null)}
         />
@@ -451,12 +476,21 @@ function DropTray({ library, current }: { library: Library; current: string | nu
   const place = "flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-control border border-line bg-raised px-3 font-semibold";
   return (
     <div data-tray data-scroll className="fixed inset-x-0 bottom-0 z-40 max-h-[45dvh] overflow-y-auto border-t border-link bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <p className="mb-2 text-sm text-soft">Drop here</p>
-      <div className="flex flex-wrap gap-2">
+      <p className="mb-2 text-sm text-soft">Drop here to decide what to do with it</p>
+      <div className="mb-3 flex flex-wrap gap-2">
+        {library.areas.map((a) => (
+          <div key={a.id} data-drop={`${DROP_AREA}${a.id}`} data-says={a.title} className={place}>
+            <AreaIcon kind={a.kind} className="text-link" />
+            <span className="truncate">{a.title}</span>
+          </div>
+        ))}
         <div data-drop={DROP_COLLECTION} data-says="Add to the Collection" className={place}>
           <Inbox size={18} className="shrink-0 text-soft" aria-hidden />
           Collection
         </div>
+      </div>
+      <p className="mb-2 text-sm text-soft">Or in a group</p>
+      <div className="flex flex-wrap gap-2">
         {current !== null && (
           <div data-drop={DROP_WISHLIST} data-name="Wishlist" className={place}>
             <Heart size={18} className="shrink-0 text-deal" aria-hidden />
@@ -519,8 +553,8 @@ function Ghost({ ref, drag, library }: { ref: React.Ref<HTMLDivElement>; drag: D
 
 function SectionHeading({ section, money, onSave }: { section: { title: string; entries: Entry[] }; money: (amount: number) => string; onSave: (appids: number[]) => void }) {
   return (
-    <div className="mt-8 flex flex-wrap items-center justify-between gap-x-4 gap-y-1">
-      <h2 className="text-xl">{section.title}</h2>
+    <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 lg:px-4">
+      <h2 className="text-lg">{section.title}</h2>
       <div className="flex items-center gap-3">
         <span className="text-soft">
           {plural(section.entries.length, "game")}, {money(total(section.entries).final)}
@@ -531,41 +565,5 @@ function SectionHeading({ section, money, onSave }: { section: { title: string; 
         </button>
       </div>
     </div>
-  );
-}
-
-function SelectionBar(props: { chosen: Entry[]; hidden: number; money: (amount: number) => string; onMove: () => void; onCollect: () => void; onTag: () => void; onRecommend: () => void; onClear: () => void }) {
-  const sum = total(props.chosen);
-  return (
-    <section data-still aria-label="Selected games" className="sticky bottom-0 z-10 mt-6 rounded-t-card border border-b-0 border-link bg-raised">
-      <div className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 px-4 py-3 max-[359px]:px-2">
-        <p className="font-semibold">
-          {plural(sum.games, "game")} selected, <span className="text-lg font-bold">{props.money(sum.final)}</span>
-          {sum.regular > sum.final && <span className="text-soft"> (saves {props.money(sum.regular - sum.final)})</span>}
-          {props.hidden > 0 && <span className="text-soft">, {props.hidden} hidden by filters</span>}
-        </p>
-        <div className="flex gap-2 max-sm:w-full max-sm:gap-1.5 max-sm:[&>.btn]:px-1.5 max-[359px]:[&>.btn]:px-1 max-[359px]:[&>.btn]:text-sm max-sm:[&>.btn:not(.icon-only)]:flex-1 max-[430px]:[&>.btn:not(.icon-only)>svg]:hidden">
-          <button className="btn btn-primary" onClick={props.onMove}>
-            <FolderInput size={18} aria-hidden />
-            Move to…
-          </button>
-          <button className="btn" onClick={props.onCollect}>
-            <Inbox size={18} aria-hidden />
-            Collect
-          </button>
-          <button className="btn" onClick={props.onTag}>
-            <Tag size={18} aria-hidden />
-            Tag
-          </button>
-          <button className="btn icon-only max-sm:min-w-11" onClick={props.onRecommend}>
-            <Send size={18} aria-hidden />
-            <span className="max-sm:sr-only">Recommend</span>
-          </button>
-          <button className="btn btn-quiet btn-icon icon-only" onClick={props.onClear} aria-label="Clear the selection" title="Clear the selection">
-            <X size={18} aria-hidden />
-          </button>
-        </div>
-      </div>
-    </section>
   );
 }

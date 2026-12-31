@@ -53,6 +53,7 @@ export function readView(query: string, sortFirst: SortKey = "discount"): View {
       status: status === "released" || status === "upcoming" ? status : "all",
       // "ungrouped" is from addresses that were saved before a folder could be chosen.
       folder: q.get("folder") || (q.has("ungrouped") ? ON_WISHLIST : null),
+      area: q.get("intention"),
       deep: q.has("inside"),
       recommended: q.has("recommended"),
       from: q.get("from")?.split(",").filter(Boolean) ?? [],
@@ -101,6 +102,7 @@ function writeFilters(q: URLSearchParams, f: Filters) {
   list("lang", f.languages);
   if (f.status !== "all") q.set("status", f.status);
   if (f.folder !== null) q.set("folder", f.folder);
+  if (f.area !== null) q.set("intention", f.area);
   if (f.deep) q.set("inside", "1");
   if (f.recommended) q.set("recommended", "1");
   if (f.from.length) q.set("from", f.from.join());

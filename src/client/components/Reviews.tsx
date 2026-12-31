@@ -52,7 +52,7 @@ export function Reviews({ game, ready, onSteam }: { game: Entry; /** What stands
         <ul aria-labelledby="review-filters" className="contents">
           {used.map((f) => (
             <li key={f.key} className="min-w-0 max-w-full">
-              <button className="flex min-h-9 max-w-full items-center gap-2 rounded-full border border-link/50 bg-primary/20 py-1 pr-3 pl-4 text-left hover:border-link touch:min-h-11" onClick={() => change(f.off)} aria-label={`Remove filter: ${f.text}`} title="Remove this filter">
+              <button className="flex min-h-9 max-w-full items-center gap-2 rounded-full border border-link/50 bg-tint text-on-tint py-1 pr-3 pl-4 text-left hover:border-link touch:min-h-11" onClick={() => change(f.off)} aria-label={`Remove filter: ${f.text}`} title="Remove this filter">
                 <span className="truncate">{f.text}</span>
                 <X size={16} className="shrink-0 text-soft" aria-hidden />
               </button>

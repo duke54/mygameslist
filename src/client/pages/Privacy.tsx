@@ -4,13 +4,13 @@ export function Privacy() {
   return (
     <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
       <h1 className="text-4xl">Privacy</h1>
-      <p className="mt-4 text-soft">Last updated 30 December 2026</p>
+      <p className="mt-4 text-soft">Last updated 31 December 2026</p>
 
       <h2>Information from Steam</h2>
       <ul>
         <li>Signing in gives this site a public Steam ID, and the public name and picture that belong to it. The password is entered on Steam and never reaches this site.</li>
         <li>The public wishlist is requested from Steam while the site is in use. It is shown, not stored.</li>
-        <li>While a purchase waits for confirmation, the site compares it with the wishlist. Where the site has a Steam key, it also asks which games are in the Steam library. That list is not stored.</li>
+        <li>While games from the guide wait for confirmation, the site compares them with the wishlist. Where the site has a Steam key, it also asks which games are in the Steam library. That list is not stored.</li>
       </ul>
 
       <h2>Information that is stored</h2>
@@ -19,8 +19,10 @@ export function Privacy() {
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
         <li>Groups, their names, icons and games, the filters saved as dynamic lists, and custom tags.</li>
-        <li>Purchases started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, and whether each was bought, and the chosen time until a game counts as not bought. The site never learns what was paid on Steam.</li>
-        <li>Alerts on groups, the reports they produced in the last 90 days, quiet hours and the time zone they follow.</li>
+        <li>Intentions: their titles and rules, the games in them, the day and the price when each game was placed there, and a price that is waited for.</li>
+        <li>Questions to friends about getting a game together, with their notes and answers.</li>
+        <li>Rounds of getting games that were started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, whether each was acquired, and the chosen time until a game counts as not acquired. The site never learns the final amount on Steam.</li>
+        <li>Alerts on groups, the reports they and the intentions produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
           A list of games with their prices over time. It is kept by country and has no link to any person.
@@ -31,7 +33,7 @@ export function Privacy() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        layout and tabs, the parts of the page that are open, review languages, how often to ask Steam, the wishlist's prices at the last visit and games in the Collection on the device, and a purchase in progress until the tab is closed.
+        look, layout and tabs, the place of the intentions, the parts of the page that are open, review languages, how often to ask Steam, the wishlist's prices at the last visit and games in the Collection on the device, and an unfinished round of the guide until the tab is closed.
       </p>
 
       <h2>Sharing</h2>
@@ -40,8 +42,8 @@ export function Privacy() {
         games, with those of the groups inside it, but not the owner's Steam ID. Turning sharing off stops the link from working.
       </p>
       <p className="mt-3">
-        Friends see each other's profile and the recommendations they exchange. The name and picture are also visible to
-        anyone who has the person's invitation link. Friends do not see the Steam ID, wishlist, groups or tags, and there
+        Friends see each other's profile, the recommendations they exchange, and the games that one of them asks the other about. The name and picture are also visible to
+        anyone who has the person's invitation link. Friends do not see the Steam ID, wishlist, groups, intentions or tags, and there
         is no public list of people. Names typed into the game search are sent to Steam.
       </p>
       <p className="mt-3">
@@ -63,13 +65,13 @@ export function Privacy() {
 
       <h2>Browser extension</h2>
       <p>
-        The optional extension receives a group's name, games and prices when a purchase is started with it. They stay in
-        the browser and are erased when it closes. The extension cannot read Steam's pages, the cart or the Steam account.
+        The optional extension receives a group's name, games and prices when the games are sent to it. They stay in
+        the browser and are erased when it closes. The extension cannot read Steam's pages or the Steam account.
       </p>
 
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic lists, alerts, purchase history, devices, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic lists, intentions, questions to friends, alerts, savings history, devices, shared links and custom
         tags immediately and permanently.
       </p>
 

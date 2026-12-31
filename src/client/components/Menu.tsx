@@ -43,7 +43,7 @@ export function Menu({ label, name, className = "btn", closes = false, align = "
         {label}
       </button>
       {open && (
-        <div className={`absolute top-full z-30 mt-1 w-max max-w-[calc(100vw-32px)] rounded-control border border-line bg-page p-1.5 shadow-2xl ${align === "right" ? "right-0" : "left-0"}`} onClick={(e) => closes && (e.target as Element).closest("button, a") && setOpen(false)}>
+        <div className={`absolute top-full z-30 mt-1 w-max max-w-[calc(100vw-32px)] rounded-control border border-line bg-raised p-1.5 text-ink shadow-[0_16px_44px_var(--shade)] ${align === "right" ? "right-0" : "left-0"}`} onClick={(e) => closes && (e.target as Element).closest("button, a") && setOpen(false)}>
           {children}
         </div>
       )}
@@ -52,4 +52,4 @@ export function Menu({ label, name, className = "btn", closes = false, align = "
 }
 
 /** One line of a menu. */
-export const MENU_ITEM = "flex min-h-10 w-full items-center gap-3 rounded-control px-3 text-left font-semibold hover:bg-raised disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11";
+export const MENU_ITEM = "flex min-h-10 w-full items-center gap-3 rounded-control px-3 text-left font-semibold hover:bg-tint hover:text-on-tint disabled:cursor-not-allowed disabled:opacity-50 touch:min-h-11";

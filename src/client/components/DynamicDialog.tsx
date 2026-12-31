@@ -54,7 +54,7 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
 
   return (
     <Dialog title="Save as dynamic list" onClose={onClose}>
-      <p className="text-soft">The list always holds the games that meet these filters. Games join and leave by themselves, and stay in the folders they are in.</p>
+      <p className="text-soft">The list always holds the games that meet these filters. Games join and leave by themselves, and stay in the groups they are in.</p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {criteria.map((c) => (
           <li key={c.key} className="max-w-full truncate rounded-full border border-dynamic/60 bg-dynamic/10 px-3 py-1 text-sm">

@@ -1,57 +1,102 @@
 import { useState } from "react";
-import { Bell, LogOut, Pencil, Trash2, Users } from "lucide-react";
+import { Bell, Gift, Heart, LayoutList, ListPlus, LogOut, Pencil, PiggyBank, Target, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
 import { COLLECTION } from "../lib/useLibrary";
+import { navigate } from "../lib/router";
+import { useTray } from "../lib/tray";
 import { VISIT } from "../lib/visits";
+import { Menu, MENU_ITEM } from "./Menu";
 import { Picture } from "./Person";
-import { REPORT_URL, isTestSite } from "../site";
-import { Dialog, Link, plural } from "./ui";
+import { REPORT_URL, isTestSite, testName } from "../site";
+import { Dialog, Link } from "./ui";
+import { ViewMenu } from "./ViewMenu";
 
-/** A number beside an icon. On phones it sits on the corner of the icon, where it takes no width. */
-const COUNT = "rounded-full bg-deal px-2 text-sm font-bold text-on-deal max-sm:absolute max-sm:top-0 max-sm:right-0 max-sm:px-1.5 max-sm:text-xs";
+/** A number beside a name. On phones it sits on the corner of the icon. */
+const COUNT = "rounded-full bg-deal px-1.5 text-xs font-bold text-on-deal max-lg:absolute max-lg:top-0.5 max-lg:left-[calc(50%+6px)]";
 
 export function Logo() {
+  const { MODE } = import.meta.env;
   return (
-    <Link to="/" className="flex min-h-11 items-center gap-2.5 whitespace-nowrap font-display text-lg max-[359px]:gap-1.5 max-[359px]:text-sm text-ink">
-      <img src="/favicon.svg" alt="" width={30} height={30} />
+    <Link to="/" className="mr-2 flex min-h-11 items-center gap-2.5 font-display text-base font-(weight:--weight-display) whitespace-nowrap text-ink max-[359px]:gap-1.5 max-[359px]:text-sm">
+      <img src="/favicon.svg" alt="" width={24} height={24} />
       My Games List
-      {isTestSite(import.meta.env.MODE) && <span className="rounded-control border border-dynamic px-1.5 py-0.5 font-body text-xs font-semibold text-dynamic max-[359px]:hidden">Test</span>}
+      {isTestSite(MODE) && <span className="max-w-32 truncate rounded-control border border-dynamic px-1.5 py-0.5 font-body text-xs font-semibold text-dynamic max-[359px]:hidden">{testName(MODE)}</span>}
     </Link>
   );
 }
 
+const ENTRY = "btn btn-quiet btn-small px-3 text-ink";
+
+/** A menu of links to other pages. */
+function Pages({ name, links }: { name: string; links: { to: string; label: string; Icon: LucideIcon }[] }) {
+  return (
+    <Menu label={name} className={ENTRY} align="left" closes>
+      <div className="grid min-w-52">
+        {links.map(({ to, label, Icon }) => (
+          <Link key={to} to={to} className={MENU_ITEM}>
+            <Icon size={18} className="shrink-0 text-soft" aria-hidden />
+            {label}
+          </Link>
+        ))}
+      </div>
+    </Menu>
+  );
+}
+
+const newCount = (count: number, what: string) =>
+  count > 0 && (
+    <span className={COUNT}>
+      {count}
+      <span className="sr-only"> new {what}</span>
+    </span>
+  );
+
+/** The menu bar. Small screens have its links at the bottom, see BottomBar. */
 export function Header({ me, say }: { me: Me | null; say: (message: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-20 border-b border-line bg-page">
-      <div className="page flex h-16 items-center justify-between gap-4">
+    <header className="sticky top-0 z-20 h-(--bar) border-b border-line bg-panel">
+      <div className="flex h-full items-center gap-0.5 px-3 lg:px-4">
         <Logo />
         {me && (
-          <div className="flex items-center gap-1">
-            <Link to="/alerts" className="btn btn-quiet relative max-sm:min-w-11 max-sm:px-2">
-              <Bell size={20} aria-hidden />
-              <span className="max-sm:sr-only">Alerts</span>
-              {me.newNotices > 0 && (
-                <span className={COUNT}>
-                  {me.newNotices}
-                  <span className="sr-only"> new</span>
-                </span>
-              )}
+          <div className="flex items-center gap-0.5 max-lg:hidden">
+            <Pages
+              name="Lists"
+              links={[
+                { to: "/", label: "Wishlist", Icon: Heart },
+                { to: "/recommended", label: "From friends", Icon: Gift },
+                { to: "/intentions", label: "Intentions", Icon: Target },
+                { to: "/dynamic", label: "New dynamic list", Icon: ListPlus },
+              ]}
+            />
+            <Pages
+              name="Prices"
+              links={[
+                { to: "/budget", label: "Budget planner", Icon: Wallet },
+                { to: "/savings", label: "Savings", Icon: PiggyBank },
+                { to: "/alerts", label: "Alerts", Icon: Bell },
+              ]}
+            />
+          </div>
+        )}
+        {!me && <span className="grow" />}
+        <ViewMenu lists={me !== null} className={`${ENTRY} ${me ? "max-lg:ml-auto" : ""}`} />
+        {me && (
+          <div className="flex items-center gap-0.5 lg:ml-auto">
+            <Link to="/alerts" className={`${ENTRY} max-lg:hidden`}>
+              <Bell size={18} className="text-soft" aria-hidden />
+              Alerts
+              {newCount(me.newNotices, "alerts")}
             </Link>
-            <Link to={me.newRecommendations ? "/recommended" : "/friends"} className="btn btn-quiet relative max-sm:min-w-11 max-sm:px-2">
-              <Users size={20} aria-hidden />
-              <span className="max-sm:sr-only">Friends</span>
-              {me.newRecommendations > 0 && (
-                <span className={COUNT}>
-                  {me.newRecommendations}
-                  <span className="sr-only"> new {plural(me.newRecommendations, "recommendation").replace(/^\S+ /, "")}</span>
-                </span>
-              )}
+            <Link to={me.newRecommendations ? "/recommended" : "/friends"} className={`${ENTRY} max-lg:hidden`}>
+              <Users size={18} className="text-soft" aria-hidden />
+              Friends
+              {newCount(me.newRecommendations, "recommendations")}
             </Link>
-            <button className="btn btn-quiet max-sm:min-w-11 max-sm:px-1" onClick={() => setOpen(true)}>
-              <Picture person={me.profile} size={30} />
+            <button className={`${ENTRY} max-sm:min-w-11 max-sm:px-1`} onClick={() => setOpen(true)}>
+              <Picture person={me.profile} size={26} />
               <span className="max-sm:sr-only">Account</span>
             </button>
           </div>
@@ -59,6 +104,38 @@ export function Header({ me, say }: { me: Me | null; say: (message: string) => v
       </div>
       {me && open && <AccountDialog me={me} say={say} onClose={() => setOpen(false)} />}
     </header>
+  );
+}
+
+/** The four places that matter most, within reach of a thumb. Wide screens have them in the menu bar and the columns. */
+export function BottomBar({ me, path }: { me: Me; path: string }) {
+  const [{ open }, change] = useTray();
+  // Lists of games hold the intentions themselves. Other pages lead to them.
+  const lists = /^\/($|groups|dynamic|recommended|budget|savings|intentions)/.test(path);
+  const covered = lists && open;
+  const place = (active: boolean) => `relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-xs font-semibold ${active ? "bg-tint text-on-tint" : "text-soft"}`;
+  const close = () => change({ open: false });
+  return (
+    <nav aria-label="Main pages" className="fixed inset-x-0 bottom-0 z-20 flex h-(--nav) gap-1 border-t border-line bg-panel px-1.5 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] lg:hidden">
+      <Link to="/" className={place(lists && !covered)} onGo={close}>
+        <LayoutList size={22} aria-hidden />
+        Games
+      </Link>
+      <button className={place(covered)} aria-expanded={covered} onClick={() => (lists ? change({ open: !open }) : navigate("/intentions"))}>
+        <Target size={22} aria-hidden />
+        Intentions
+      </button>
+      <Link to="/alerts" className={place(path === "/alerts")}>
+        <Bell size={22} aria-hidden />
+        Alerts
+        {newCount(me.newNotices, "alerts")}
+      </Link>
+      <Link to={me.newRecommendations ? "/recommended" : "/friends"} className={place(path.startsWith("/friends"))} onGo={close}>
+        <Users size={22} aria-hidden />
+        Friends
+        {newCount(me.newRecommendations, "recommendations")}
+      </Link>
+    </nav>
   );
 }
 
@@ -88,7 +165,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         </button>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
-            <p>The profile, friends, recommendations, groups, alerts, purchase history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
+            <p>The profile, friends, recommendations, groups, intentions, alerts, savings history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
             <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => [COLLECTION, VISIT].forEach((key) => localStorage.removeItem(key))))}>
               Permanently delete stored data
             </button>
@@ -106,7 +183,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
 
 export function Footer() {
   return (
-    <footer className="mt-16 border-t border-line py-8 text-sm text-soft">
+    <footer className="mt-10 border-t border-line py-6 text-sm text-soft">
       <div className="page flex flex-wrap justify-between gap-x-8 gap-y-2">
         <p>
           Game data and artwork come from Steam. This site is not affiliated with or endorsed by Valve. Steam is a

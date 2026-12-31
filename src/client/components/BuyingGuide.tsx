@@ -1,5 +1,5 @@
 import { createPortal } from "react-dom";
-import { PictureInPicture2, ShoppingCart, X } from "lucide-react";
+import { PictureInPicture2, Gamepad2, X } from "lucide-react";
 import { addedGames } from "../lib/guide";
 import { canFloat, endGuide, endTour, floatPanel, resumeGuide, returnToSite, saveGuide, showSteam, turnTo, useGuide } from "../lib/guideWindows";
 import { GuidePanel } from "./GuidePanel";
@@ -14,14 +14,14 @@ export function BuyingGuide() {
   if (panel) return createPortal(<GuidePanel {...actions} />, panel.document.body);
   if (away) {
     return (
-      <aside aria-label="Purchase in progress" className="fixed bottom-4 left-4 z-40 flex max-w-[calc(100vw-32px)] items-center gap-1 rounded-control border border-link bg-raised p-1.5 shadow-lg">
+      <aside aria-label="Guide in progress" className="fixed bottom-[calc(var(--nav)+68px)] left-4 z-40 flex max-w-[calc(100vw-32px)] items-center gap-1 rounded-control border border-link bg-raised p-1.5 shadow-lg">
         <button className="btn btn-primary min-w-0" onClick={() => void resumeGuide()}>
-          <ShoppingCart size={18} className="shrink-0" aria-hidden />
+          <Gamepad2 size={18} className="shrink-0" aria-hidden />
           <span className="truncate">
-            Continue buying ({addedGames(guide).length} of {guide.games.length} added)
+            Continue getting games ({addedGames(guide).length} of {guide.games.length} added)
           </span>
         </button>
-        <button className="btn btn-quiet btn-icon" onClick={endGuide} aria-label="End this purchase" title="End this purchase">
+        <button className="btn btn-quiet btn-icon" onClick={endGuide} aria-label="End the guide" title="End the guide">
           <X size={18} aria-hidden />
         </button>
       </aside>
@@ -40,7 +40,7 @@ export function BuyingGuide() {
     </>
   );
   return (
-    <aside aria-label="Buying guide" className="fixed inset-y-0 left-0 z-40 w-full border-line bg-page shadow-2xl sm:w-[384px] sm:border-r">
+    <aside aria-label="Getting games" className="fixed inset-y-0 left-0 z-40 w-full border-line bg-page shadow-2xl sm:w-[384px] sm:border-r">
       <GuidePanel {...actions} controls={controls} />
     </aside>
   );

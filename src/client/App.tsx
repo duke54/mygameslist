@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Me } from "../shared/types";
 import { BuyingGuide } from "./components/BuyingGuide";
-import { Footer, Header } from "./components/Header";
+import { BottomBar, Footer, Header } from "./components/Header";
 import { Notice, type Say } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
 import { useGameShown } from "./lib/gameWindow";
@@ -56,13 +56,13 @@ function Message({ message, onDone }: { message: Shown; onDone: () => void }) {
   const [host, setHost] = useState<Element | null>(null);
   useEffect(() => setHost(inWindow ? document.querySelector("dialog[data-window]") : null), [inWindow, message.id]);
   const box = (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
+    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--nav)+72px)] z-50 flex justify-center">
       {message.text && (
-        <div className="flex items-center gap-3 rounded-control border border-link bg-raised px-4 py-1.5 font-semibold shadow-lg">
+        <div className="flex items-center gap-3 rounded-control bg-ink px-4 py-1.5 font-semibold text-page shadow-lg">
           <p className="py-1.5">{message.text}</p>
           {message.action && (
             <button
-              className="btn btn-primary pointer-events-auto shrink-0"
+              className="pointer-events-auto min-h-9 shrink-0 rounded-control px-2 font-bold underline underline-offset-4 touch:min-h-11"
               onClick={() => {
                 onDone();
                 message.action!.run();
@@ -130,6 +130,9 @@ function Member({ path, say }: { path: string; say: Say }) {
     <>
       <Header me={me} say={say} />
       <Library me={me} path={path} say={say} onMe={(part) => setMe({ ...me, ...part })} />
+      {/* The end of a page is not covered by the buttons. */}
+      <div className="h-(--nav)" />
+      <BottomBar me={me} path={path} />
     </>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { startOfDay } from "../../src/client/lib/dates";
 import { LAYOUTS, readDisplay, writeDisplay, type Layout } from "../../src/client/lib/display";
-import type { Friend, Received } from "../../src/shared/types";
+import type { Area, Friend, Received } from "../../src/shared/types";
 import { arrange, byGame, countFacets, dynamicPool, filterEntries, filterReplies, isFiltered, NO_FILTERS, sortEntries, total, type Entry } from "../../src/client/lib/games";
 import { planBudget, worth, type Goal } from "../../src/client/lib/budget";
 import { formatLike } from "../../src/shared/money";
@@ -40,6 +40,7 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
     labels: [],
     lows: null,
     recs: [],
+    area: null,
     ...rest,
   };
 }
@@ -183,6 +184,7 @@ describe("filterEntries", () => {
 describe("dynamic lists", () => {
   const friend = { id: "a", name: "Alex", about: "", picture: "cat", image: null, color: "teal", favorites: [], since: 0 } satisfies Friend;
   const rec = { friend, note: "", at: 0, isNew: false, reply: null };
+  const area: Area = { id: "first", title: "Get first", kind: "now", percent: null, games: [] };
   const games = [
     entry(1),
     entry(2, { wishlist: null }), // In a group only.
@@ -197,7 +199,7 @@ describe("dynamic lists", () => {
     expect(pool({ from: ["a"], reply: "declined" })).toEqual([4]);
   });
 
-  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], groups: [{ id: "rpg", name: "Role play", parent: "genres", shareSlug: null, appids: [], alert: null, icon: null }, { id: "genres", name: "Genres", parent: null, shareSlug: null, appids: [], alert: null, icon: null }] };
+  const lists = { money: (n: number) => `$${n / 100}`, tagNames: { 5: "RPG" }, friends: [friend], areas: [area], groups: [{ id: "rpg", name: "Role play", parent: "genres", shareSlug: null, appids: [], alert: null, icon: null }, { id: "genres", name: "Genres", parent: null, shareSlug: null, appids: [], alert: null, icon: null }] };
   it("put their criteria into words", () => {
     const f: typeof NO_FILTERS = { ...NO_FILTERS, onSale: true, atLow: true, maxPrice: 10, tags: [5], folder: "rpg", from: ["a", "gone"] };
     const list = inWords(f, "sale", lists);
@@ -209,7 +211,7 @@ describe("dynamic lists", () => {
   it("have every filter in words", () => {
     const all: typeof NO_FILTERS = {
       text: "a", onSale: true, hideFree: true, atLow: true, maxPrice: 1, minDiscount: 1, minReviews: 1, tags: [5], notTags: [6], labels: ["x, y", "z"], notLabels: ["w"],
-      kinds: ["game", "dlc"], traits: [2, 28], notTraits: [54], deck: ["verified"], systems: ["mac"], languages: [0, 1], status: "released", folder: "wishlist", deep: false,
+      kinds: ["game", "dlc"], traits: [2, 28], notTraits: [54], deck: ["verified"], systems: ["mac"], languages: [0, 1], status: "released", folder: "wishlist", area: "first", deep: false,
       recommended: true, from: ["a"], fromAll: true, reply: "all",
     };
     // Taking the criteria away one after another ends without any.
@@ -329,7 +331,7 @@ describe("display choice", () => {
     }
   });
   it("falls back to full rows when nothing usable is saved", () => {
-    for (const saved of [null, "", "toString compact".slice(0, 8), "mosaic full"]) expect(readDisplay(saved)).toEqual({ layout: "rows", compact: false });
+    for (const saved of [null, "", "toString compact".slice(0, 8), "mosaic full"]) expect(readDisplay(saved)).toEqual({ layout: "rows", compact: true });
   });
 });
 

@@ -1,5 +1,5 @@
 import { useMemo, useState, type ReactNode } from "react";
-import { BellRing, ChevronDown, ChevronRight, ChevronUp, Ellipsis, ExternalLink, FolderPlus, PanelRight, PiggyBank, Settings2, ShoppingCart, Square, SquareCheckBig, Tag, type LucideIcon } from "lucide-react";
+import { BellRing, ChevronDown, ChevronRight, ChevronUp, Ellipsis, ExternalLink, FolderPlus, PanelRight, PiggyBank, Settings2, Gamepad2, Square, SquareCheckBig, Tag, type LucideIcon } from "lucide-react";
 import type { Group } from "../../shared/types";
 import { percentOff } from "../../shared/money";
 import { inside } from "../../shared/tree";
@@ -19,7 +19,7 @@ import { GroupIcon } from "./GroupIcon";
 import { Budget, Drops, FriendNews, GameLine, Unsorted, Upcoming } from "./HeaderTabs";
 import { Menu, MENU_ITEM } from "./Menu";
 import { OpenPages } from "./OpenPages";
-import { PriceTag } from "./PriceTag";
+import { Discount, PriceTag } from "./PriceTag";
 import { TABS, TabBar } from "./TabBar";
 import { TagDialog } from "./TagDialog";
 import { Art, Link, plural, TILE, type Say } from "./ui";
@@ -49,8 +49,6 @@ export interface DashboardProps {
   above?: Group[];
   /** Set on the page of a group. */
   group?: Group;
-  /** Tells dynamic lists apart from folders. */
-  dynamic?: boolean;
   /** Every game of the list, with those in the Collection and in groups inside this one. */
   games: Entry[];
   state: ViewState;
@@ -67,8 +65,8 @@ const KEY = "header";
 
 function readHeader(): { open: boolean; tab: TabKey } {
   const [state = "", tab = ""] = (localStorage.getItem(KEY) ?? "").split(" ");
-  // Small screens need the room for the list, so there the header starts folded.
-  return { open: state ? state === "open" : matchMedia("(width >= 64rem)").matches, tab: Object.hasOwn(TABS, tab) ? (tab as TabKey) : "overview" };
+  // The list matters most, so the header starts folded.
+  return { open: state === "open", tab: Object.hasOwn(TABS, tab) ? (tab as TabKey) : "overview" };
 }
 
 /**
@@ -76,7 +74,7 @@ function readHeader(): { open: boolean; tab: TabKey } {
  * the tabs can be folded away, and all tabs have the same height, so that the list below never jumps.
  */
 export function Dashboard(props: DashboardProps) {
-  const { library, name, note, icon, above = [], dynamic = false, games, buy = false, actions = [], say } = props;
+  const { library, name, note, icon, above = [], games, buy = false, actions = [], say } = props;
   const { money } = library;
   const [{ open, tab: last }, setHeader] = useState(readHeader);
   const [tabs, setTabs] = useState(readTabs);
@@ -92,12 +90,12 @@ export function Dashboard(props: DashboardProps) {
   const more: Action[] = [
     ...actions,
     ...(buy && buying.openAll ? [{ label: "Open all store pages", Icon: ExternalLink, run: buying.openAll }] : []),
-    ...(buy && buying.withExtension ? [{ label: "Buy with the extension", Icon: PanelRight, run: () => void buying.withExtension!(), disabled: buying.count === 0 }] : []),
+    ...(buy && buying.withExtension ? [{ label: "Get games with the extension", Icon: PanelRight, run: () => void buying.withExtension!(), disabled: buying.count === 0 }] : []),
   ];
   const Content = CONTENT[tab];
   return (
-    <section data-still data-blank aria-label={name} className={`panel @container ${dynamic ? "border-l-4 border-l-dynamic" : ""}`}>
-      <div data-blank className="flex min-h-16 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-2 sm:px-4">
+    <section data-still data-blank aria-label={name} className="@container border-b border-line">
+      <div data-blank className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1.5 lg:px-4">
         <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
           {icon}
           <div className="min-w-0">
@@ -128,7 +126,7 @@ export function Dashboard(props: DashboardProps) {
             <span className="block text-sm whitespace-nowrap">
               {saved > 0 ? (
                 <>
-                  <span className="discount text-xs">-{percentOff(sum.regular, sum.final)}%</span> <strong className="text-good">saves {money(saved)}</strong>
+                  <Discount className="text-xs" percent={percentOff(sum.regular, sum.final)} /> <strong className="text-good">saves {money(saved)}</strong>
                 </>
               ) : (
                 <span className="text-soft">nothing on sale</span>
@@ -137,8 +135,8 @@ export function Dashboard(props: DashboardProps) {
           </p>
           {buy && (
             <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
-              <ShoppingCart size={18} aria-hidden />
-              Start buying
+              <Gamepad2 size={18} aria-hidden />
+              Get these games
             </button>
           )}
         </div>
@@ -344,7 +342,7 @@ function Sales({ games }: DashboardProps) {
           <li key={e.appid}>
             <GameLine entry={e} list={entries}>
               {dates && <span className="shrink-0 text-soft">{formatDate(e.price!.discountEnds!).replace(/ \d{4}$/, "")}</span>}
-              <span className="discount shrink-0 text-xs">-{e.price!.discount}%</span>
+              <Discount className="shrink-0 text-xs" percent={e.price!.discount} />
               <span className="w-16 shrink-0 text-right font-bold">{e.price!.text}</span>
             </GameLine>
           </li>
@@ -379,7 +377,7 @@ function Alerts({ library }: DashboardProps) {
       return { group, near: steps[0]?.near ?? null, text: steps[0]?.text ?? `Reports when ${joinWords(alertWords(alert, money))}` };
     })
     .sort((a, b) => (b.near ?? -1) - (a.near ?? -1));
-  if (watched.length === 0) return <p className="max-w-[60ch] text-soft">No group is watched yet. "Set alert" in the menu of a group reports when the group is worth buying.</p>;
+  if (watched.length === 0) return <p className="max-w-[60ch] text-soft">No group is watched yet. "Set alert" in the menu of a group reports when the group is worth getting.</p>;
   return (
     <ul className="grid gap-2 @2xl:grid-cols-2">
       {watched.map(({ group, near, text }) => (
@@ -439,7 +437,7 @@ function MyTags({ library, state, say }: DashboardProps) {
                   data-says={`Tag as "${label}"`}
                   aria-pressed={on}
                   title={on ? "Show games without this tag again" : "Click to show only games with this tag, or drag it onto a game"}
-                  className={`${chip} ${on ? "border-link bg-primary/40" : "border-line bg-raised/60 hover:border-link"}`}
+                  className={`${chip} ${on ? "border-link bg-tint text-on-tint" : "border-line bg-raised/60 hover:border-link"}`}
                   onClick={() => state.filter({ labels: on ? f.labels.filter((l) => l !== label) : [...f.labels, label], notLabels: f.notLabels.filter((l) => l !== label) })}
                 >
                   <Tag size={14} className="shrink-0 text-soft" aria-hidden />
@@ -482,14 +480,14 @@ function Savings({ library, games }: DashboardProps) {
       {savings.length === 0 && (
         <div className="max-w-[36ch]">
           <p className="text-sm text-soft">Saved so far</p>
-          <p className="mt-1">Nothing has been bought with the guide yet. Every purchase adds its saving here.</p>
+          <p className="mt-1">No game has been acquired with the guide yet. Each one adds its saving here.</p>
         </div>
       )}
-      {savings.map((s) => figure(s.country, "Saved so far", s.money(s.saved), `${plural(s.games, "game")} bought, ${percentOff(s.regular, s.paid)}% below the standard price`))}
+      {savings.map((s) => figure(s.country, "Saved so far", s.money(s.saved), `${plural(s.games, "game")} acquired, ${percentOff(s.regular, s.paid)}% below the standard price`))}
       {sum.regular > sum.final && figure("now", "Possible today with this list", library.money(sum.regular - sum.final), `${percentOff(sum.regular, sum.final)}% below the standard price`)}
       <Link to="/savings" className="btn">
         <PiggyBank size={18} aria-hidden />
-        All purchases
+        All savings
       </Link>
     </div>
   );

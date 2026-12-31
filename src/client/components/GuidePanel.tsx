@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronRight, ExternalLink, ShoppingCart, SkipForward } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, SkipForward } from "lucide-react";
 import { formatLike, percentOff } from "../../shared/money";
 import { addedGames, answer, goTo, standard, sumOf, type Answer, type Guide, type Sum } from "../lib/guide";
 import { storeUrl } from "../lib/links";
@@ -19,7 +19,7 @@ interface Props {
   controls?: ReactNode;
 }
 
-/** The buying guide's contents, shared by the site and the browser extension. */
+/** The guide's contents, shared by the site and the browser extension. */
 export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }: Props) {
   const [blocked, setBlocked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -83,7 +83,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
               <Subtraction label={["Standard price", "Expected price", "Save"]} regular={standard(game)} price={game.final} money={money} />
             )}
             <p className="mt-1 text-soft">
-              {game.final === null ? "Free games go to the Steam library, not the cart." : "Press Add to Cart on Steam at this price."}
+              {game.final === null ? "Free games go straight to the Steam library." : "Add the game on its Steam page at this price."}
             </p>
             {guide.started ? (
               <>
@@ -112,11 +112,11 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
         ) : (
           <>
             <h2 ref={heading} tabIndex={-1} className="text-2xl outline-none">
-              {count > 0 ? "Check the cart" : "Nothing added"}
+              {count > 0 ? "Finish on Steam" : "Nothing added"}
             </h2>
             <p className="mt-2 text-soft">
               {count > 0
-                ? `The cart should hold ${plural(count, "new game")}. Payment takes place on Steam.`
+                ? `${plural(count, "game")} should be waiting on Steam now. The last step takes place there.`
                 : "Every game was skipped. Choose a game below to return to it."}
             </p>
             {count > 0 && sample && (
@@ -124,12 +124,12 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
             )}
             {count > 0 && (
               <button className="btn btn-primary mt-4 w-full" onClick={() => void open(CART_URL)}>
-                <ShoppingCart size={18} aria-hidden />
-                Open the Steam cart
+                <ExternalLink size={18} aria-hidden />
+                Finish on Steam
               </button>
             )}
             <button className="btn mt-2 w-full" onClick={onEnd}>
-              Finish
+              Close the guide
             </button>
           </>
         )}

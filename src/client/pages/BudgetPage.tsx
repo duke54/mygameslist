@@ -61,7 +61,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
       <section className="panel">
         <div className="p-5 sm:p-7">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Budget planner</h1>
-          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Set an amount to see the best set of games it can buy today.</p>
+          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Set an amount to see the best set of games for it today.</p>
         </div>
       </section>
       <div className="mt-4 min-w-0 md:mt-6">
@@ -152,7 +152,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
                 ? "A higher budget would help. The least expensive game costs " + money(Math.min(...candidates.map((e) => e.price!.final))) + "."
                 : onSale
                   ? 'None of these games is on sale. Turning off "Only games on sale" shows the others.'
-                  : "None of these games can be bought at the moment."}
+                  : "None of these games is on sale on Steam at the moment."}
             </p>
           </div>
         )}

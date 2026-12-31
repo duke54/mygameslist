@@ -3,6 +3,10 @@ import {
   type Achievement,
   type AlertConditions,
   type AlertInfo,
+  type Area,
+  type AreaKind,
+  type AskAnswer,
+  type Asks,
   type DynamicGroup,
   type FoundGame,
   type Friend,
@@ -59,6 +63,8 @@ function batches<T>(list: T[], size: number): T[][] {
 
 export type Inviter = Pick<Profile, "name" | "picture" | "image" | "color">;
 export type ProfileChange = Pick<Profile, "name" | "about" | "picture" | "color" | "favorites">;
+
+export type AreaChange = { title?: string; kind?: AreaKind; percent?: number | null };
 
 function reviewParams({ kind, source, period, languages, minHours, maxHours, deck, quality }: ReviewFilter, more: Record<string, string> = {}) {
   const params = new URLSearchParams({ ...more, kind, source, period, languages: languages.join(",") || "all" });
@@ -130,6 +136,20 @@ export const api = {
   deleteDynamic: (id: string) => send<void>("DELETE", `/api/dynamic/${id}`),
   orderDynamic: (ids: string[]) => send<void>("PUT", "/api/dynamic/order", { ids }),
 
+  areas: () => send<Area[]>("GET", "/api/areas"),
+  createArea: (title: string, kind: AreaKind, percent: number | null) => send<Area>("POST", "/api/areas", { title, kind, percent }),
+  updateArea: (id: string, change: AreaChange) => send<Area>("PATCH", `/api/areas/${id}`, change),
+  deleteArea: (id: string) => send<void>("DELETE", `/api/areas/${id}`),
+  orderAreas: (ids: string[]) => send<void>("PUT", "/api/areas/order", { ids }),
+  placeInArea: (id: string, appids: number[]) => send<Area>("POST", `/api/areas/${id}/games`, { appids }),
+  removeFromAreas: (appids: number[]) => send<void>("DELETE", "/api/areas/games", { appids }),
+  /** In the smallest currency unit. Null returns to the rule of the area. */
+  setTarget: (appid: number, target: number | null) => send<void>("PUT", "/api/areas/target", { appid, target }),
+  asks: () => send<Asks>("GET", "/api/asks"),
+  ask: (appids: number[], friends: string[], note: string) => send<Asks>("POST", "/api/asks", { appids, friends, note }),
+  withdrawAsk: (appid: number, friend: string) => send<void>("DELETE", "/api/asks", { appid, friend }),
+  answerAsk: (appid: number, friend: string, answer: AskAnswer) => send<void>("PUT", "/api/asks/answer", { appid, friend, answer }),
+
   setAlert: (id: string, alert: AlertConditions) => send<Group>("PUT", `/api/groups/${id}/alert`, alert),
   removeAlert: (id: string) => send<Group>("DELETE", `/api/groups/${id}/alert`),
   alerts: () => send<AlertInfo>("GET", "/api/alerts"),
@@ -181,6 +201,10 @@ export function explain(error: unknown): string {
       groups_changed: "The groups were changed on another device. Reload the page to see them.",
       too_many_groups: `The limit of ${LIMITS.groups} groups has been reached.`,
       name_taken: "Another group has this name already. Every group needs a name of its own.",
+      title_taken: "Another intention has this title already.",
+      too_many_areas: `The limit of ${LIMITS.areas} intentions has been reached.`,
+      areas_full: `All intentions together can hold up to ${LIMITS.areaGames} games.`,
+      areas_changed: "The intentions were changed on another device. Reload the page to see them.",
       too_deep: `Groups can lie inside each other up to ${LIMITS.groupLevels} levels deep, and not inside themselves.`,
       too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic lists has been reached.`,
       shops_busy: "The price service has been asked too often. Please try again in a few minutes.",

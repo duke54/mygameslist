@@ -1,11 +1,13 @@
-import { createContext, useContext, useRef, useState, type ReactNode, type RefObject } from "react";
+import { createContext, useContext, useRef, useState, type CSSProperties, type ReactNode, type RefObject } from "react";
 import type { Library } from "../lib/useLibrary";
 import { useGroupBox } from "../lib/drag";
+import { trayHeight, useTray } from "../lib/tray";
 import { Groups, useSelectingGroups } from "../lib/groupSelection";
 import { GroupBar } from "./GroupBar";
 import { GroupRail } from "./GroupRail";
 import { Footer } from "./Header";
 import { NewGroupDialog } from "./GroupDialogs";
+import { IntentionTray } from "./IntentionTray";
 import { AdSpace, SelectionBox, type Say } from "./ui";
 
 const Area = createContext<RefObject<HTMLElement | null>>({ current: null });
@@ -19,6 +21,7 @@ export const useArea = () => useContext(Area);
  */
 export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
+  const [tray] = useTray();
   const [naming, setNaming] = useState(false);
   const selecting = useSelectingGroups(library.groups);
   const box = useGroupBox(area, selecting);
@@ -27,21 +30,22 @@ export function Workspace({ library, current, say, children }: { library: Librar
   return (
     <Area value={area}>
       <Groups value={selecting}>
-      <main ref={area}>
-        <div className={`page grid grid-cols-[minmax(0,1fr)] items-start gap-4 pt-4 lg:grid-cols-[230px_minmax(0,1fr)] lg:gap-6 lg:pt-6 ${lists ? "" : "3xl:grid-cols-[230px_minmax(0,1fr)_300px]"}`}>
-          {/* The distance to the top is the same before and after scrolling, so the folders never move. */}
-          <div className="lg:sticky lg:top-[89px]">
-            <GroupRail library={library} current={current} onNew={() => setNaming(true)} hints={lists} />
+      <main ref={area} style={{ "--tray": trayHeight(tray) } as CSSProperties} className="grid grid-cols-[minmax(0,1fr)] items-start lg:grid-cols-[256px_minmax(0,1fr)]">
+        <div className="min-w-0 border-line bg-panel max-lg:border-b lg:sticky lg:top-(--bar) lg:h-[calc(100dvh-var(--bar))] lg:border-r">
+          <GroupRail library={library} current={current} onNew={() => setNaming(true)} hints={lists} />
+        </div>
+        {/* The height keeps a short list from pulling the page up. */}
+        <div className="flex min-h-[calc(100dvh-var(--bar))] min-w-0 flex-col">
+          <div className={`flex-1 ${lists ? "" : "grid grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 py-4 lg:px-6 3xl:grid-cols-[minmax(0,1fr)_300px]"}`}>
+            {lists ? children : <div className="min-w-0">{children}</div>}
+            {!lists && <AdSpace place="side" />}
           </div>
-          {/* The height keeps a short list from pulling the page up. */}
-          <div className="flex min-h-[calc(100dvh-89px)] min-w-0 flex-col justify-between">
-            <div>
-              {children}
-              <GroupBar library={library} current={current} say={say} />
-            </div>
-            <Footer />
+          <Footer />
+          {/* The place on the left does not scroll, so the groups can be reached while the intentions are open. */}
+          <div data-bottom className="sticky bottom-(--nav) z-10 [overflow-anchor:none]">
+            <GroupBar library={library} current={current} say={say} />
+            <IntentionTray library={library} say={say} />
           </div>
-          {!lists && <AdSpace place="side" />}
         </div>
       </main>
       <SelectionBox ref={box} />

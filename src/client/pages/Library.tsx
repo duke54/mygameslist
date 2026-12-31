@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { useEffect, type ReactNode } from "react";
 import type { Me } from "../../shared/types";
-import { INVITE } from "../lib/router";
+import { INVITE, redirect } from "../lib/router";
+import { changeTray } from "../lib/tray";
 import { Footer } from "../components/Header";
 import { Link, Notice, type Say } from "../components/ui";
 import { GameWindow } from "../components/GameWindow";
@@ -36,6 +37,15 @@ export function Library(props: Props) {
   );
 }
 
+/** Messages about intentions lead here: to the wishlist, with the intentions open. */
+function ToIntentions() {
+  useEffect(() => {
+    changeTray({ open: true });
+    redirect("/");
+  }, []);
+  return null;
+}
+
 function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   const whole = (page: ReactNode) => (
     <>
@@ -51,8 +61,8 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
           Loading the wishlist from Steam…
         </p>
         <div className="mt-6 grid gap-3">
-          {Array.from({ length: 6 }, (_, i) => (
-            <div key={i} className="panel h-[118px] animate-pulse" />
+          {Array.from({ length: 8 }, (_, i) => (
+            <div key={i} className="h-[52px] rounded-card bg-panel animate-pulse" />
           ))}
         </div>
       </main>,
@@ -81,6 +91,7 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
       {page}
     </Workspace>
   );
+  if (path === "/intentions") return framed(null, <ToIntentions />);
   const groupId = /^\/groups\/([\w-]+)$/.exec(path)?.[1];
   const group = library.groups.find((g) => g.id === groupId);
   if (group) return framed(group.id, <GroupPage key={group.id} library={library} group={group} say={say} />);

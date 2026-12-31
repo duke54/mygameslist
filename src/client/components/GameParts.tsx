@@ -1,8 +1,10 @@
-import { ChartLine, MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
-import type { Period, Reply } from "../../shared/types";
+import { ChartLine, MessageSquareText, MonitorDown, Send, ExternalLink, ThumbsUp, X } from "lucide-react";
+import type { Area, Period, Reply } from "../../shared/types";
 import { formatDate, formatExpected, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
+import type { Intend } from "../lib/useIntend";
+import { IntentionPicker } from "./Intentions";
 import { PriceTag, ShortPrice } from "./PriceTag";
 import { plural } from "./ui";
 
@@ -26,6 +28,9 @@ export interface ItemProps {
   onRecommend?: (appid: number) => void;
   /** Answers the friends who recommended the game. */
   onReply?: (appid: number, reply: Reply | null) => void;
+  /** The intentions to choose from, and what gives the game one. Lists of other people have neither. */
+  areas?: Area[];
+  onIntend?: Intend;
   /** Opens a window with everything known about the game. */
   onDetails: (appid: number) => void;
 }
@@ -43,6 +48,11 @@ export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<It
       />
     </label>
   );
+}
+
+/** The intention for the game, in lists that belong to the person. */
+export function Intention({ entry, areas, onIntend, className }: Pick<ItemProps, "entry" | "areas" | "onIntend"> & { className?: string }) {
+  return areas && onIntend ? <IntentionPicker entry={entry} areas={areas} onIntend={onIntend} className={className} /> : null;
 }
 
 /** Shortens large counts, such as 912K, so that they fit on a phone. */
@@ -147,7 +157,7 @@ export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, sma
           </a>
         ))}
       <a href={storeUrl(appid)} target="_blank" rel="noopener" className={`${button} ${words ? "btn-primary" : ""}`} title="Store page" aria-label={`Open the store page for ${name}`}>
-        <ShoppingCart size={18} aria-hidden />
+        <ExternalLink size={18} aria-hidden />
         {text("Store page")}
       </a>
       <a href={clientUrl(appid)} className={`${button} touch:hidden`} title="Open in the Steam app" aria-label={`Open ${name} in the Steam app`}>

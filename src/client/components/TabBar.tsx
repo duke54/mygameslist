@@ -161,7 +161,7 @@ export function TabBar({ tabs: kept, tab, onTab, onTabs, children }: Props) {
               </button>
             </div>
           </div>
-          <div data-tab-pool data-scroll className={`min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-control border-2 border-dashed p-1.5 [scrollbar-width:thin] ${drag?.over === "pool" ? "border-link bg-primary/20" : "border-line"}`}>
+          <div data-tab-pool data-scroll className={`min-h-0 flex-1 overflow-y-auto overscroll-contain rounded-control border-2 border-dashed p-1.5 [scrollbar-width:thin] ${drag?.over === "pool" ? "border-link bg-tint text-on-tint" : "border-line"}`}>
             {disabled.length === 0 && <p className="flex h-full items-center justify-center text-center text-sm text-soft">Every tab is in use. A tab that is dragged here is disabled.</p>}
             <div className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,230px),1fr))] gap-1.5">
               {disabled.map((key) => {

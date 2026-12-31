@@ -5,7 +5,7 @@ export type ReviewDisplay = "summary" | ReviewOrder;
 
 export const DISPLAY_NAMES: Record<ReviewDisplay, string> = { summary: "Summary", helpful: "Most helpful", newest: "Recent", funny: "Funny" };
 export const KIND_NAMES = { all: "All", positive: "Positive", negative: "Negative" } as const;
-export const SOURCE_NAMES = { all: "All", steam: "Steam purchasers", other: "Other" } as const;
+export const SOURCE_NAMES = { all: "All", steam: "From Steam", other: "Other" } as const;
 export const PERIOD_NAMES = { ever: "Lifetime", quarter: "In the last 3 months", year: "In the last year" } as const;
 
 export const NO_FILTER: ReviewFilter = { kind: "all", source: "all", languages: ["english"], period: "ever", minHours: null, maxHours: null, deck: false, quality: true };
@@ -50,7 +50,7 @@ export interface UsedFilter {
 export function usedFilters(f: ReviewFilter): UsedFilter[] {
   const list: (UsedFilter | false)[] = [
     f.kind !== "all" && { key: "kind", text: `${KIND_NAMES[f.kind]} reviews`, off: { kind: "all" } },
-    f.source !== "all" && { key: "source", text: f.source === "steam" ? "Steam purchasers" : "Not bought on Steam", off: { source: "all" } },
+    f.source !== "all" && { key: "source", text: f.source === "steam" ? "Copies from Steam" : "Copies from elsewhere", off: { source: "all" } },
     !onlyEnglish(f.languages) && { key: "languages", text: languageText(f.languages), off: { languages: ["english"] } },
     f.period !== "ever" && { key: "period", text: PERIOD_NAMES[f.period], off: { period: "ever" } },
     (f.minHours !== null || f.maxHours !== null) && { key: "hours", text: playTimeText(f), off: { minHours: null, maxHours: null } },

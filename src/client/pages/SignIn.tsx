@@ -19,17 +19,17 @@ const FEATURES = [
   {
     icon: PiggyBank,
     title: "See the money saved",
-    text: "Every purchase is kept with its savings, for each game, each group and in total.",
+    text: "The saving on every game that was acquired is kept, for each game, each group and in total.",
   },
   {
     icon: BellRing,
-    title: "Know when a price is good",
-    text: "Compare each price with the lowest one on record, and get a message when a whole group is worth buying.",
+    title: "Decide what to do with each game",
+    text: "Get it first, get it together with friends, or wait for a lower price. A message follows when a friend confirms or a price is low enough.",
   },
   {
     icon: Wallet,
     title: "Plan a budget",
-    text: "Enter an amount to see the best set of wishlist games it can buy today.",
+    text: "Enter an amount to see the best set of wishlist games for it today.",
   },
   {
     icon: Gift,
@@ -52,9 +52,9 @@ export function SignIn({ invite }: { /** The code of the invitation link that wa
               <Logo />
             </div>
             <div className="my-auto max-w-[560px] py-14">
-              <h1 className="text-[clamp(2.1rem,5vw,3.4rem)]">Turn a Steam wishlist into groups worth buying</h1>
+              <h1 className="text-[clamp(2.1rem,5vw,3.4rem)]">Turn a Steam wishlist into a plan</h1>
               <p className="mt-5 max-w-[46ch] text-lg text-ink/85">
-                Sort every wishlisted game, see what a whole group costs today, and open each one on Steam ready to buy.
+                Sort every wishlisted game into groups, decide what to do with each one, and get them on Steam once the time and the price are right.
               </p>
               {inviter && (
                 <p className="mt-6 flex items-center gap-3 rounded-card border border-link bg-page/90 p-3 text-lg">
@@ -74,7 +74,7 @@ export function SignIn({ invite }: { /** The code of the invitation link that wa
                 Sign in through Steam
               </a>
               <p className="mt-4 max-w-[52ch] text-sm text-ink/80">
-                Sign-in happens on Steam. This site receives a Steam ID, public name and picture, never a password, and cannot make purchases.
+                Sign-in happens on Steam. This site receives a Steam ID, public name and picture, never a password, and cannot spend anything on Steam.
               </p>
             </div>
           </div>

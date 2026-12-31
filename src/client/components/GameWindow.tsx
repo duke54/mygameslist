@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, Send, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, Send, Gamepad2, X } from "lucide-react";
 import { LIMITS, type Game, type GameDetails } from "../../shared/types";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/dates";
@@ -27,7 +27,7 @@ import { Art, Failed, plural, type Say } from "./ui";
 
 const TAB_KEYS = Object.keys(GAME_TABS) as GameTab[];
 /** A game that is in none of the lists, such as an add-on. */
-const alone = (game: Game): Entry => ({ ...game, wishlist: null, labels: [], lows: null, recs: [] });
+const alone = (game: Game): Entry => ({ ...game, wishlist: null, labels: [], lows: null, recs: [], area: null });
 
 /** Everything that Steam's page of a game shows, above the list that it was opened from. */
 export function GameWindow({ library, say }: { library: Library; say: Say }) {
@@ -321,8 +321,8 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         {price && price.regular > price.final && <p className="mt-1 font-semibold text-good">Saves {library.money(price.regular - price.final)}</p>}
         {isAvailable(entry) && (
           <button className="btn btn-primary mt-3 w-full" onClick={buy}>
-            <ShoppingCart size={18} aria-hidden />
-            Buy with the guide
+            <Gamepad2 size={18} aria-hidden />
+            Get this game
           </button>
         )}
         <div className="mt-2 grid grid-cols-2 gap-2 [&>*]:px-2">
