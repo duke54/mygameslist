@@ -8,7 +8,7 @@ import { describe, expect, it } from "vitest";
  */
 const WORDS = /\b(buy|buys|buying|buyers?|bought|purchas\w*|carts?|checkout|shopping|pay|pays|paid|paying|payments?)\b/i;
 const files = (dir: string): string[] => readdirSync(dir, { withFileTypes: true }).flatMap((f) => (f.isDirectory() ? files(join(dir, f.name)) : join(dir, f.name)));
-const code = ["src/client", "src/worker", "src/extension", "src/shared"].flatMap(files).filter((f) => /\.(tsx?|html|json)$/.test(f));
+const code = ["src/client", "src/worker", "src/extension", "src/shared"].flatMap(files).map((f) => f.replaceAll("\\", "/")).filter((f) => /\.(tsx?|html|json)$/.test(f));
 
 /** The pieces of a file that could be seen: text between tags, and strings that look like words and not like code. */
 function visible(source: string): string[] {
