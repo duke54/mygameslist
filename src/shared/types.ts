@@ -81,10 +81,13 @@ export interface GroupAlert extends AlertConditions {
   country: string;
 }
 
-/** One report about a group. */
+/** One report, about a group, an intention or a friend's question. */
 export interface Notice {
   id: string;
+  /** Empty when the report is not about a group. */
   groupId: string;
+  /** The page that the report leads to, when it is not about a group. */
+  link: string | null;
   title: string;
   body: string;
   /** Unix seconds. */
@@ -174,6 +177,52 @@ export interface Sent {
   note: string;
   at: number;
   reply: Reply | null;
+}
+
+/**
+ * How an intention is carried out: at once, after a friend has confirmed, after the price has fallen,
+ * or not at all yet.
+ */
+export const AREA_KINDS = ["now", "friends", "price", "open"] as const;
+export type AreaKind = (typeof AREA_KINDS)[number];
+
+export interface AreaGame {
+  appid: number;
+  /** Unix seconds when it was placed here. */
+  at: number;
+  /** The price on that day, in the smallest currency unit, or null when it was not known. */
+  price: number | null;
+  /** The price that is waited for, when it was chosen for this game alone. */
+  target: number | null;
+}
+
+/** A place for games that share an intention. It stands outside all groups, and a game is in one area at most. */
+export interface Area {
+  id: string;
+  title: string;
+  kind: AreaKind;
+  /** For "price": the discount that is waited for. Null waits for any price below the one on the day of placing. */
+  percent: number | null;
+  games: AreaGame[];
+}
+
+export const ASK_ANSWERS = ["yes", "later", "no", "owned"] as const;
+export type AskAnswer = (typeof ASK_ANSWERS)[number];
+
+/** A question to a friend, whether they would get a game too. */
+export interface Ask {
+  appid: number;
+  /** Profile ID of the other person: who asked, or who was asked. */
+  friend: string;
+  note: string;
+  /** Unix seconds. */
+  at: number;
+  answer: AskAnswer | null;
+}
+
+export interface Asks {
+  received: Ask[];
+  sent: Ask[];
 }
 
 export interface FoundGame {
@@ -494,6 +543,11 @@ export const LIMITS = {
   /** Games in a group with everything inside it, for alerts and shared links. */
   gamesPerBranch: 1000,
   dynamicGroups: 50,
+  areas: 20,
+  /** Games with an intention, in all areas together. */
+  areaGames: 1000,
+  gamesPerAsk: 50,
+  asksPerFriend: 200,
   purchases: 500,
   queryLength: 4000,
   gamesPerGroup: 500,

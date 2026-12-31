@@ -1,6 +1,8 @@
 import { Hono, type Context } from "hono";
 import { deleteCookie, getCookie, getSignedCookie, setCookie, setSignedCookie } from "hono/cookie";
 import {
+  AREA_KINDS,
+  ASK_ANSWERS,
   LIMITS,
   PROFILE_COLORS,
   PROFILE_PICTURES,
@@ -22,6 +24,7 @@ import { branch, canLieIn, hasRoom, pathTo } from "../shared/tree";
 import { sameName } from "../shared/names";
 import * as alerts from "./alerts";
 import { itadKey, steamKey, type Env } from "./env";
+import * as intentions from "./intentions";
 import * as friends from "./friends";
 import { signInUrl, verifySignIn } from "./openid";
 import { fetchAchievements, fetchDetails, fetchNews } from "./gamePage";
@@ -430,6 +433,131 @@ app.delete("/api/dynamic/:id", async (c) => {
   const done = await store.deleteDynamicGroup(c.env.DB, c.var.steamId, c.req.param("id"));
   return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
+
+// Intentions ----------------------------------------------------------------------------------------
+
+app.get("/api/areas", async (c) => c.json(await intentions.listAreas(c.env.DB, c.var.steamId, now())));
+
+/** A discount from 1 to 100 percent, or null. Only an area that waits for a lower price has one. */
+const parsePercent = (value: unknown): number | null | undefined => (value === null ? null : isWhole(value, 1, 100) ? value : undefined);
+
+app.post("/api/areas", async (c) => {
+  const body = await readJson(c);
+  const title = parseText(body.title, LIMITS.nameLength);
+  const kind = AREA_KINDS.find((k) => k === body.kind);
+  const percent = parsePercent(body.percent ?? null);
+  if (!title || !kind || percent === undefined) return c.json({ error: "bad_request" }, 400);
+  const before = await intentions.listAreas(c.env.DB, c.var.steamId, now());
+  if (before.some((a) => sameName(a.title, title))) return c.json({ error: "title_taken" }, 409);
+  const area = await intentions.createArea(c.env.DB, c.var.steamId, title, kind, kind === "price" ? percent : null, now());
+  return area ? c.json(area, 201) : c.json({ error: "too_many_areas" }, 409);
+});
+
+app.put("/api/areas/order", async (c) => {
+  const { ids } = await readJson(c);
+  if (!isOrderOf(ids, await intentions.listAreas(c.env.DB, c.var.steamId, now()))) return c.json({ error: "areas_changed" }, 409);
+  await store.orderGroups(c.env.DB, "areas", c.var.steamId, ids);
+  return c.body(null, 204);
+});
+
+/** The games keep their groups and tags, and lose only their intention. */
+app.delete("/api/areas/games", async (c) => {
+  const appids = parseIds((await readJson(c)).appids, LIMITS.areaGames);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
+  await intentions.removeGames(c.env.DB, c.var.steamId, appids);
+  return c.body(null, 204);
+});
+
+app.put("/api/areas/target", async (c) => {
+  const { appid, target } = await readJson(c);
+  const ids = parseIds([appid], 1);
+  if (!ids || (target !== null && !isWhole(target, 0, LIMITS.alertTotal))) return c.json({ error: "bad_request" }, 400);
+  const done = await intentions.setTarget(c.env.DB, c.var.steamId, ids[0]!, target);
+  return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
+});
+
+app.patch("/api/areas/:id", async (c) => {
+  const area = await intentions.getArea(c.env.DB, c.var.steamId, c.req.param("id"));
+  if (!area) return c.json({ error: "not_found" }, 404);
+  const body = await readJson(c);
+  const title = body.title === undefined ? area.title : parseText(body.title, LIMITS.nameLength);
+  const kind = body.kind === undefined ? area.kind : AREA_KINDS.find((k) => k === body.kind);
+  const percent = body.percent === undefined ? area.percent : parsePercent(body.percent);
+  if (!title || !kind || percent === undefined) return c.json({ error: "bad_request" }, 400);
+  const others = await intentions.listAreas(c.env.DB, c.var.steamId, now());
+  if (others.some((a) => a.id !== area.id && sameName(a.title, title))) return c.json({ error: "title_taken" }, 409);
+  await intentions.updateArea(c.env.DB, { id: area.id, title, kind, percent: kind === "price" ? percent : null });
+  return c.json(await intentions.getArea(c.env.DB, c.var.steamId, area.id));
+});
+
+app.delete("/api/areas/:id", async (c) => {
+  const area = await intentions.getArea(c.env.DB, c.var.steamId, c.req.param("id"));
+  if (!area) return c.json({ error: "not_found" }, 404);
+  await intentions.deleteArea(c.env.DB, area.id);
+  return c.body(null, 204);
+});
+
+app.post("/api/areas/:id/games", async (c) => {
+  const area = await intentions.getArea(c.env.DB, c.var.steamId, c.req.param("id"));
+  if (!area) return c.json({ error: "not_found" }, 404);
+  const appids = parseIds((await readJson(c)).appids, LIMITS.areaGames);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
+  const done = await intentions.placeGames(c.env.DB, c.var.steamId, area.id, c.var.country, appids, now());
+  return done ? c.json(await intentions.getArea(c.env.DB, c.var.steamId, area.id)) : c.json({ error: "areas_full" }, 409);
+});
+
+app.get("/api/asks", async (c) => c.json(await intentions.listAsks(c.env.DB, c.var.steamId)));
+
+app.post("/api/asks", async (c) => {
+  const { DB } = c.env;
+  const { steamId, country } = c.var;
+  const body = await readJson(c);
+  const appids = parseIds(body.appids, LIMITS.gamesPerAsk);
+  const to = Array.isArray(body.friends) && body.friends.length <= LIMITS.friends ? body.friends : [];
+  const note = body.note === "" ? "" : parseText(body.note, LIMITS.noteLength);
+  if (!appids?.length || !to.length || !to.every((id) => typeof id === "string") || note === null) return c.json({ error: "bad_request" }, 400);
+  const asked = await intentions.ask(DB, steamId, to, appids, note, now());
+  if (asked.length) {
+    const title = `${await nameOf(DB, steamId)} would like to get ${await gamesText(appids, country)} together`;
+    await alerts.tell(c.env, asked, { title, body: note || "An answer can be given on the Friends page.", url: "/friends" }, now());
+  }
+  return c.json(await intentions.listAsks(DB, steamId));
+});
+
+app.delete("/api/asks", async (c) => {
+  const body = await readJson(c);
+  const [appid] = parseIds([body.appid], 1) ?? [];
+  if (!appid || typeof body.friend !== "string") return c.json({ error: "bad_request" }, 400);
+  await intentions.withdrawAsk(c.env.DB, c.var.steamId, body.friend, appid);
+  return c.body(null, 204);
+});
+
+/** What the person who asked is told. */
+const ANSWERED = { yes: "confirmed", later: "answered \"later\" about", no: "declined", owned: "already has" } as const;
+
+app.put("/api/asks/answer", async (c) => {
+  const { DB } = c.env;
+  const body = await readJson(c);
+  const [appid] = parseIds([body.appid], 1) ?? [];
+  const answer = ASK_ANSWERS.find((a) => a === body.answer);
+  if (!appid || !answer || typeof body.friend !== "string") return c.json({ error: "bad_request" }, 400);
+  const asker = await intentions.answerAsk(DB, c.var.steamId, body.friend, appid, answer, now());
+  if (asker) {
+    const title = `${await nameOf(DB, c.var.steamId)} ${ANSWERED[answer]} ${await gamesText([appid], c.var.country)}`;
+    const ready = answer === "yes" || answer === "owned";
+    await alerts.tell(c.env, [asker], { title, body: ready ? "The game is ready to get." : "The game stays among the intentions.", url: "/intentions" }, now());
+  }
+  return c.body(null, 204);
+});
+
+const nameOf = async (db: D1Database, steamId: string) => (await friends.myProfile(db, steamId))?.name ?? "A friend";
+
+/** The name of a single game, or the number of several. Still works while Steam does not answer. */
+async function gamesText(appids: number[], country: string): Promise<string> {
+  if (appids.length > 1) return `${appids.length} games`;
+  const [game] = await fetchGames(appids, country, true).catch(() => []);
+  return game?.name ?? "a game";
+}
 
 // Purchases -----------------------------------------------------------------------------------------
 

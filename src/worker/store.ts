@@ -37,6 +37,9 @@ export async function deleteUser(db: D1Database, steamId: string) {
       .bind(steamId),
     db.prepare("DELETE FROM purchases WHERE steam_id = ?1").bind(steamId),
     db.prepare("DELETE FROM labels WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM area_games WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM areas WHERE steam_id = ?1").bind(steamId),
+    db.prepare("DELETE FROM asks WHERE ?1 IN (from_id, to_id)").bind(steamId),
     db.prepare("DELETE FROM recommendations WHERE ?1 IN (from_id, to_id)").bind(steamId),
     db.prepare("DELETE FROM friendships WHERE ?1 IN (steam_id, friend_id)").bind(steamId),
     db.prepare("DELETE FROM users WHERE steam_id = ?1").bind(steamId),
@@ -120,7 +123,7 @@ export async function createGroup(db: D1Database, steamId: string, name: string,
 }
 
 /** Puts the groups in the order of these IDs. */
-export async function orderGroups(db: D1Database, table: "groups" | "dynamic_groups", steamId: string, ids: string[]) {
+export async function orderGroups(db: D1Database, table: "groups" | "dynamic_groups" | "areas", steamId: string, ids: string[]) {
   await db
     .prepare(
       `UPDATE ${table} SET position = (SELECT key FROM json_each(?2) WHERE value = ${table}.id)
