@@ -25,11 +25,12 @@ interface Selected extends SelectionActions {
   money: (amount: number) => string;
 }
 
-function Tool({ Icon, name, title, primary = false, pressed, disabled, onClick, ...rest }: { Icon: LucideIcon; name: string; title?: string; primary?: boolean; pressed?: boolean; disabled?: boolean; onClick: () => void; "data-drop"?: string; "data-name"?: string }) {
+function Tool({ Icon, name, short, title, primary = false, pressed, disabled, onClick, ...rest }: { Icon: LucideIcon; name: string; /** Said instead on phones. */ short?: string; title?: string; primary?: boolean; pressed?: boolean; disabled?: boolean; onClick: () => void; "data-drop"?: string; "data-name"?: string }) {
   return (
     <button className={`tool ${primary ? "tool-primary" : ""}`} title={title} aria-pressed={pressed} disabled={disabled} onClick={onClick} {...rest}>
       <Icon size={20} aria-hidden />
-      <span className="max-w-full truncate">{name}</span>
+      <span className={`max-w-full truncate max-lg:tracking-tight ${short ? "max-lg:hidden" : ""}`}>{name}</span>
+      {short && <span className="lg:hidden">{short}</span>}
     </button>
   );
 }
@@ -61,7 +62,7 @@ function SelectionTools({ chosen, areas, onMove, onIntend, onTag, onCollect, onR
       <Tool Icon={Tag} name="Tag" title={hint("Give the selected games a tag")} disabled={none} onClick={onTag} />
       <Tool Icon={Inbox} name="Collect" title={hint("Hold the selected games in the Collection")} disabled={none} onClick={onCollect} />
       <Tool Icon={Send} name="Recommend" title={hint("Recommend the selected games to friends")} disabled={none} onClick={onRecommend} />
-      <Tool Icon={Gamepad2} name={none ? "Get games" : `Get ${plural(ready, "game")}`} title={hint("Open the selected games on Steam one after the other")} disabled={ready === 0} primary={!none} onClick={onGet} />
+      <Tool Icon={Gamepad2} name={none ? "Get games" : `Get ${plural(ready, "game")}`} short={`Get ${ready}`} title={hint("Open the selected games on Steam one after the other")} disabled={ready === 0} primary={!none} onClick={onGet} />
     </>
   );
 }
@@ -117,7 +118,7 @@ export function SelectionBar(props: Selected) {
       <div className="flex items-center justify-between gap-3 pt-1 pr-1 pl-3">
         <Sum {...props} />
       </div>
-      <div className="flex px-1 pb-1.5 [&>*]:min-w-0! [&>*]:flex-1">
+      <div className="flex px-1 pb-1.5 [&>*]:min-w-0! [&>*]:flex-auto">
         <SelectionTools {...props} />
       </div>
     </section>

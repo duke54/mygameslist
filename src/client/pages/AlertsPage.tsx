@@ -32,9 +32,10 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
     <main>
       <section className="border-b border-line bg-panel">
         <div className="page py-5 sm:py-8">
-          <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Sale alerts</h1>
+          <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Alerts</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">
-            {watched.length ? `${plural(watched.length, "group")} watched. Prices are checked every hour.` : "An alert watches a whole group and reports when it is worth getting."}
+            {watched.length ? `${plural(watched.length, "group")} watched. Prices are checked every hour.` : "An alert watches a whole group and reports when it is worth getting."}{" "}
+            Games that wait for a lower price, and answers of friends, are reported here as well.
           </p>
         </div>
       </section>
@@ -47,7 +48,8 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           {info && info.notices.length === 0 && <p className="panel mt-3 p-5 text-soft">Nothing has been reported yet. Reports stay here for 90 days.</p>}
           <ul className="mt-3 grid gap-2">
             {info?.notices.map((n) => {
-              const exists = library.groups.some((g) => g.id === n.groupId);
+              // A report leads to its page, or to its group for as long as that exists.
+              const target = n.link ?? (library.groups.some((g) => g.id === n.groupId) ? `/groups/${n.groupId}` : null);
               const content = (
                 <>
                   <span className="min-w-0 flex-1">
@@ -58,14 +60,14 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
                     <span className="mt-0.5 block break-words">{n.body}</span>
                     <span className="mt-1 block text-sm text-soft">
                       {formatMoment(n.at)}
-                      {!exists && ". This group has been deleted."}
+                      {!target && ". This group has been deleted."}
                     </span>
                   </span>
-                  {exists && <ChevronRight size={20} className="shrink-0 text-link" aria-hidden />}
+                  {target && <ChevronRight size={20} className="shrink-0 text-link" aria-hidden />}
                 </>
               );
               const look = "panel flex items-center gap-3 p-4";
-              return <li key={n.id}>{exists ? <Link to={`/groups/${n.groupId}`} className={`${look} hover:border-link`}>{content}</Link> : <div className={look}>{content}</div>}</li>;
+              return <li key={n.id}>{target ? <Link to={target} className={`${look} hover:border-link`}>{content}</Link> : <div className={look}>{content}</div>}</li>;
             })}
           </ul>
         </section>

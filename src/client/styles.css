@@ -71,7 +71,7 @@
   }
   /* A button with its name below the icon, as in the toolbar of a desktop program. */
   .tool {
-    @apply inline-flex h-13 min-w-16 shrink-0 flex-col items-center justify-center gap-1 rounded-control px-1.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-default disabled:opacity-45 aria-pressed:bg-tint aria-pressed:text-on-tint;
+    @apply inline-flex h-13 min-w-16 shrink-0 max-lg:min-w-0 max-lg:px-0 flex-col items-center justify-center gap-1 rounded-control px-1.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-default disabled:opacity-45 aria-pressed:bg-tint aria-pressed:text-on-tint;
   }
   .tool:is(button):not(:disabled):hover {
     @apply bg-tint text-on-tint;

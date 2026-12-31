@@ -2,7 +2,16 @@ import { lazy, Suspense } from "react";
 import { Folder, FolderOpen } from "lucide-react";
 
 /** The colours that an icon can have. Without one, it has the colour of links. */
-export const ICON_COLORS = { blue: "#6ea8ff", teal: "#38d9d0", green: "#4ade80", amber: "#fbbf24", orange: "#fb923c", red: "#ff5d73", pink: "#f58ad8", silver: "#c5cbe0" } as const;
+export const ICON_COLORS = {
+  blue: "light-dark(#2f80ed, #6ea8ff)",
+  teal: "light-dark(#0d9488, #38d9d0)",
+  green: "light-dark(#15924a, #4ade80)",
+  amber: "light-dark(#a87700, #fbbf24)",
+  orange: "light-dark(#e2620e, #fb923c)",
+  red: "light-dark(#e11d48, #ff5d73)",
+  pink: "light-dark(#d13fae, #f58ad8)",
+  silver: "light-dark(#717a96, #c5cbe0)",
+} as const;
 export type IconColor = keyof typeof ICON_COLORS;
 
 /** Takes "cat.red" apart. */

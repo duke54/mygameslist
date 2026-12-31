@@ -8,12 +8,14 @@ import { isAvailable, type Entry } from "../lib/games";
 import { closeGame, GAME_TABS, goBack, neighbours, turnGame, useGameShown, type GameTab, type Shown } from "../lib/gameWindow";
 import { canFloat, startGuide, visitSteam } from "../lib/guideWindows";
 import { clientUrl } from "../lib/links";
+import { useIntend } from "../lib/useIntend";
 import { useLoaded } from "../lib/useLoaded";
 import type { Library } from "../lib/useLibrary";
 import { CommunityTab } from "./CommunityTab";
 import { DetailsTab } from "./DetailsTab";
 import { Gallery } from "./Gallery";
 import { releaseText, Score, TagChips } from "./GameParts";
+import { PlanPanel } from "./Intentions";
 import { NewsTab } from "./NewsTab";
 import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
 import { PickDialog } from "./PickDialog";
@@ -256,7 +258,7 @@ function Description({ details, appid }: { details: GameDetails; appid: number }
         <div ref={text} inert={folded}>
           <RichText source={details.description} appid={appid} />
         </div>
-        {folded && <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-panel to-transparent" />}
+        {folded && <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-raised to-transparent" />}
       </div>
       {long && (
         <button className="btn mt-3 w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -275,6 +277,8 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
   const place = folders.get(appid) ?? null;
   const group = groups.find((g) => g.id === place);
   const inCollection = held.has(appid);
+
+  const intend = useIntend(library, say);
 
   const buy = () => {
     // Where the guide's panel cannot float, it stands on the page below this window.
@@ -325,7 +329,12 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
             Get this game
           </button>
         )}
-        <div className="mt-2 grid grid-cols-2 gap-2 [&>*]:px-2">
+        {known && (
+          <div className="mt-3">
+            <PlanPanel entry={entry} library={library} onIntend={intend} say={say} />
+          </div>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2 [&>*]:px-2">
           {known && (
             <>
               <button className={`btn ${inCollection ? "border-link text-link" : ""}`} aria-pressed={inCollection} onClick={collect}>

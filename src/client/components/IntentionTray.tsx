@@ -56,7 +56,7 @@ export function IntentionTray({ library, say }: { library: Library; say: Say }) 
               <ChevronDown size={20} aria-hidden />
             </button>
           </header>
-          <div data-scroll className={`flex min-h-0 flex-1 gap-2 overflow-x-auto px-3 pb-2.5 max-lg:snap-x max-lg:snap-mandatory lg:gap-2.5 lg:px-4 lg:pb-3 ${tall ? "lg:h-[calc(100dvh-var(--bar)-140px)]" : "lg:h-[236px]"}`}>
+          <div data-scroll className={`flex min-h-0 flex-1 gap-2 lg:flex-none overflow-x-auto px-3 pb-2.5 max-lg:snap-x max-lg:snap-mandatory lg:gap-2.5 lg:px-4 lg:pb-3 ${tall ? "lg:h-[calc(100dvh-var(--bar)-140px)]" : "lg:h-[236px]"}`}>
             {areas.map((area) => (
               <AreaColumn
                 key={area.id}

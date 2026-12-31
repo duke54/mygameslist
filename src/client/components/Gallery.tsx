@@ -72,7 +72,7 @@ export function Gallery({ details, name }: { details: GameDetails; name: string 
               >
                 {(p.kind === "image" || p.video.poster) && <img src={p.kind === "image" ? p.image.small : p.video.poster!} alt="" loading="lazy" decoding="async" className="size-full object-cover" />}
                 {p.kind === "video" && (
-                  <span className="absolute inset-0 flex items-center justify-center bg-page/30">
+                  <span className="absolute inset-0 flex items-center justify-center bg-black/30 text-white">
                     <Play size={24} fill="currentColor" aria-hidden />
                   </span>
                 )}
@@ -171,7 +171,7 @@ function Player({ video }: { video: GameVideo }) {
             <Play size={32} fill="currentColor" aria-hidden />
           </span>
         </span>
-        <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-page/90 to-transparent px-4 pt-8 pb-3 text-left font-semibold">{video.name}</span>
+        <span className="absolute inset-x-0 bottom-0 bg-linear-to-t from-black/80 to-transparent px-4 pt-8 pb-3 text-left font-semibold text-white">{video.name}</span>
       </button>
     );
   }

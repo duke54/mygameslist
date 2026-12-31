@@ -1,6 +1,10 @@
 # My Games List
 
-A website that sorts a Steam wishlist into groups, shows what each group costs, and opens every game on Steam ready to buy.
+A website that turns a Steam wishlist into a plan, in three steps:
+
+1. **Sort** the wishlist into groups and dynamic lists by what the games are.
+2. **Decide** on an intention for each game, such as "Get first" or "Wait for a lower price".
+3. **Get** the games on Steam with a guide: at once, together with friends, or when the price is low enough.
 
 ## What it does
 
@@ -10,18 +14,21 @@ A website that sorts a Steam wishlist into groups, shows what each group costs, 
 - Filters in a column beside the list, with the menus of Steam's own search: price, tags, types, number of players, features, controllers, accessibility, Steam Deck, VR, operating system and languages. Added to these are custom tags, discount, lowest price, review score, release status, groups and friends' recommendations.
 - Saves filters as dynamic lists, which always hold the games that meet them.
 - Opens every list with a header of one line, which unfolds into tabs, such as sales, price drops since the last visit, upcoming releases, friends and budget. Tabs can be added, removed and put in another order.
-- Shows games as rows, cards, tiles, a grid with sortable columns, or chips, each in a full or compact size.
+- Keeps what a person intends to do with a game apart from its group: a bar at the bottom of the page holds an area for each intention. Games are dragged there and still stay in their group.
+- Asks friends whether they would get a game too, and reports when a price is low enough.
+- Shows games as a list with sortable columns, covers, rows, cards or chips, each in a full or compact size.
+- Has a light and a dark look, and an "Inventory" look in the style of a role-playing game.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
 - Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Groups can lie inside groups. Games are dragged from folder to folder, several at once after drawing a box around them.
-- Holds games in a "Collection" box above every list, which can be bought at once or saved as a group.
+- Holds games in a "Collection" beside the intentions, for games that belong together in some way that has no name yet. It can be saved as a group.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
 - Watches a group and reports when its total falls to an amount, enough of its games are on sale, a game reaches its lowest price since a chosen date, or a sale is about to end. Reports appear on the Alerts page and, where turned on, as notifications.
-- Plans a purchase: for a given budget, picks the best set of games by wishlist rank, reviews, savings or number of games.
-- Gives each group a purchase page with a total price, store links, Steam app links and an optional shared link.
-- Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page. The panel shows the standard price, the expected price and the savings of each game and of the whole purchase.
-- Keeps a purchase history with the money saved on each game, on each group and in total.
+- Plans a budget: for a given amount, picks the best set of games by wishlist rank, reviews, savings or number of games.
+- Gives each group a page with a total price, links to Steam and its app, and an optional shared link.
+- Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page. The panel shows the standard price, the expected price and the savings of each game and of the whole group.
+- Keeps a history of the games acquired, with the money saved on each game, on each group and in total.
 - Shows the price history of a game as a chart, and today's price in other shops such as Epic Games Store and GOG. A click on any price opens both.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
@@ -54,9 +61,9 @@ Without a key, price history starts on the day a game is first loaded. To import
 
 [CheapShark](https://apidocs.cheapshark.com/) can block sites that collect its prices in bulk. Because of this, other shops are asked only when the prices of one game are opened, and a list cannot be sorted by them. The code is in `src/client/lib/shops.ts` and `src/worker/shops.ts`.
 
-### Check purchases against the Steam library (optional)
+### Check the Steam library (optional)
 
-Without a key, a game counts as bought once it has left the Steam wishlist. With a [Steam Web API key](https://steamcommunity.com/dev/apikey) in `.dev.vars` as `STEAM_API_KEY`, the site also asks Steam which games are owned, which is more certain. The key is private: it belongs in `.dev.vars` only.
+Without a key, a game counts as acquired once it has left the Steam wishlist. With a [Steam Web API key](https://steamcommunity.com/dev/apikey) in `.dev.vars` as `STEAM_API_KEY`, the site also asks Steam which games are owned, which is more certain. The key is private: it belongs in `.dev.vars` only.
 
 ### Try the friend features alone
 
@@ -90,11 +97,12 @@ The computer can use the site at the same time at <http://localhost:5173>, with 
 
 This command shows a finished copy of the site. After changing the code, run it again.
 
-## Groups, tags and dynamic lists
+## Groups, intentions, tags and dynamic lists
 
 | | What it is for | Games |
 | --- | --- | --- |
 | Group | The place where a game is kept, like a folder. Up to five levels of groups inside groups. | Each game is in one group, or on the wishlist |
+| Intention | What to do with a game. See the next section. | A game can have one, and keeps its group and tags |
 | Tag | What a game is like. A new one can be made under "New tag, manage tags" or by dropping games on the header. Tags named "Mechanic: stealth" and "Mechanic: puzzle" are shown under the heading "Mechanic". | A game can have many |
 | Dynamic list | A saved search, defined by its filters only | Worked out whenever the page is open |
 
@@ -102,11 +110,11 @@ Every group has a name of its own. A name that exists already, in whatever case,
 
 There are no separate categories. A group at the top level does the work of one that a game belongs to, and a tag heading the work of one that several games share.
 
-Everything done with a group includes the groups inside it and the games held in the Collection: totals, alerts, shared links, recommendations and buying. A game leaves its group when it is moved, or once a purchase is confirmed. Deleting a group moves its games and the groups inside it up one level.
+Everything done with a group includes the groups inside it and the games held in the Collection: totals, alerts, shared links, recommendations and the guide. A game leaves its group when it is moved, or once it is confirmed as acquired. Deleting a group moves its games and the groups inside it up one level.
 
 Filters decide what a list contains, and sorting only the order in which it is read. Several tags, features, players or accessibility choices must all match. One match is enough among types, operating systems, languages and Deck results. This is how Steam's search combines them. The minus sign beside a tag leaves its games out. Steam does not tell other sites which items a person ignores, so that filter is missing. The names and numbers of Steam's features are in `src/client/lib/facets.ts`.
 
-"Save as dynamic list" is at the top of the filters, and "New dynamic list" is in the left column. The games of such a list join and leave by themselves and stay in the folders they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal groups only.
+"Save as dynamic list" is at the top of the filters, and "New dynamic list" is in the left column. The games of such a list join and leave by themselves and stay in the groups they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal groups only.
 
 "Lowest price" sets what a price is compared with:
 
@@ -115,6 +123,25 @@ Filters decide what a list contains, and sorting only the order in which it is r
 - **Ever**: the lowest price on record.
 
 A game takes part once more than one price is on record for it. Without imported prices, that is after its price has changed for the first time.
+
+## Intentions
+
+Groups say what games are, and intentions say what happens to them. The two are kept apart: an intention stands outside all groups, and a game that gets one stays in its group and keeps its tags.
+
+Everyone starts with four areas. Their titles, order and number can be changed, and an area of one's own can be added. Each follows one of these rules:
+
+| Rule | First title | What the site does |
+| --- | --- | --- |
+| Get now | Get first | The guide opens each game on Steam, one after the other |
+| Get with friends | Get with friends | Friends are asked, and answer on their Friends page: confirm, later, decline, or already in the library. An answer is reported. A game is ready once one of them has confirmed |
+| Wait for a lower price | Wait for a lower price | Prices are checked every hour. A message follows once the price is below that of the day of placing, at a chosen discount, or at an amount set for that game. An even lower price is reported again |
+| Decide later | Not sure yet | Nothing. The games only stay together |
+
+A game is given an intention by dragging it onto the bar, with "Decide…" in its row, with "Intention" in the toolbar for several games, or in the game's window. Games that were acquired leave their intention. Lists can be filtered and split by intention.
+
+The bar is at the bottom of the page, because it can then be reached from every list and slides open without covering the groups. "View" can move the intentions into the left column instead. On phones they have a button at the bottom of the screen, and appear as places to drop a game while it is dragged.
+
+The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
 
 ## Selecting and moving games
 
@@ -126,6 +153,7 @@ A game takes part once more than one price is on record for it. Without imported
 | Select several groups | Drag a box, "Select" above the groups, or Ctrl-click and Shift-click | "Select groups", then tap each one |
 | Select all, or none | Ctrl+A, Escape | "Select all", the X in the bar |
 | Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
+| Give an intention | Drag them onto one, "Decide…" in the list, or "Intention" | Press and hold, then drag, "Decide…", or "Intention" |
 | Hold games | Drag them onto the Collection, or "Collect" | "Collect" |
 | Tag games | Drag them onto a tag in the header, drag the tag onto a game, or "Tag" | Press and hold a tag, then drag, or "Tag" |
 | Change the order of groups | Drag a group between two others, or Alt with the up and down keys | Press and hold, then drag |
@@ -135,7 +163,7 @@ A box starts on empty parts of the page and on the background of a game. Draggin
 
 In the column of groups, a box starts beside the text of a group or on the empty page around the column. Dragging the icon or the text moves the group, together with the other selected ones. After "Select", a box starts on every group that is not selected. A box also selects the groups in the header and in the list. One that touches both games and groups selects the games.
 
-Selected groups can be bought in one go, moved into another group, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
+The games of selected groups can be opened on Steam in one go. The groups can also be moved into another group, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
 Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder and count in its totals. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
 
@@ -163,7 +191,7 @@ A click on a game's title opens its page above the list. The list keeps its plac
 
 | Tab | Contents | Source |
 | --- | --- | --- |
-| Overview | Videos, images, description, price, purchase and moving | `IStoreBrowseService/GetItems` |
+| Overview | Videos, images, description, price, intention and moving | `IStoreBrowseService/GetItems` |
 | Overview, at the bottom | User reviews with Steam's filters | `IUserReviewsService/GetAppReviews` |
 | Prices | Price history and other shops | See above |
 | News | Announcements and update notes by the developer | `ISteamNews/GetNewsForApp` |
@@ -173,17 +201,17 @@ A click on a game's title opens its page above the list. The list keeps its plac
 - Reviews load when the reader comes near them. "Summary" shows the most helpful ones beside the newest ones. All filters are Steam's own, and `src/client/lib/reviewChoices.ts` holds their names. The chosen languages, display and helpfulness setting are kept in the browser. Steam's helpfulness system moves jokes and one-word reviews to the end; it works for the "Most helpful" order only.
 - Reviewers' names and pictures are not part of the answer, and their Steam IDs are left out. Rating a review is possible on Steam only.
 - System requirements, add-ons and press reviews come only from `store.steampowered.com/api/appdetails`, which Steam does not document and which allows few requests. The page works without it.
-- No official way to read Steam's discussions from another site was found, and Steam forbids showing its pages in a frame. A floating panel therefore moves one Steam tab from page to page and leads back to the site. It works like the buying guide and shares its Steam tab. Browsers without floating panels open Steam in a window beside the site, and phones open a new tab.
+- No official way to read Steam's discussions from another site was found, and Steam forbids showing its pages in a frame. A floating panel therefore moves one Steam tab from page to page and leads back to the site. It works like the guide for groups and shares its Steam tab. Browsers without floating panels open Steam in a window beside the site, and phones open a new tab.
 - Images and videos that a developer marks as not suitable for all ages appear only on request. For games with adult-only content they are left to Steam.
 - Steam's texts are never put into the page as HTML. `src/client/lib/richText.ts` turns them into a small tree, and loads pictures only from Steam's servers.
 - Videos are HLS streams. The library for them (hls.js) loads when a video is started.
 - Descriptions, pictures and videos belong to the games' publishers. Ask Valve before advertisements are shown beside them.
 
-## Buying a group
+## Getting the games of a group
 
-"Start buying" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The buyer presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
+"Get these games" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The person presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
 
-"Return to site" closes the panel and shows the site, where "Continue buying" goes on with the purchase. The X of the floating window does the same. Browsers do not let a site come to the front after that X, unless a button in the panel was pressed just before. In that case the site closes its Steam tab, which has the same effect. The cart is kept by Steam, and going on opens the tab again. After the last game the Steam tab stays open, because the payment may be under way there.
+"Return to site" closes the panel and shows the site, where "Continue getting games" goes on. The X of the floating window does the same. Browsers do not let a site come to the front after that X, unless a button in the panel was pressed just before. In that case the site closes its Steam tab, which has the same effect. Steam keeps its cart, and going on opens the tab again. After the last game the Steam tab stays open, because the last step may be under way there.
 
 Steam does not allow its pages inside another site, so Steam always has its own tab. The site cannot see that tab or press anything in it: progress follows the answers given in the panel, and the cart is the final check.
 
@@ -197,27 +225,27 @@ Steam does not allow its pages inside another site, so Steam always has its own 
 
 "Open all store pages" opens a tab for each game. Browsers allow a site one new tab for each click, unless pop-ups are allowed for it. When the browser stops the others, a window explains how to allow them and offers the remaining pages. More than 10 pages are opened only after a question, and at most 15 with one click. Both numbers are at the top of `src/client/lib/useBuying.ts`.
 
-### Savings and purchase history
+### Savings
 
-Starting a purchase notes Steam's prices for the group at that moment. This covers the panel, the extension and "Open all store pages". The Savings page then shows each game as one of these:
+Starting the guide notes Steam's prices for the group at that moment. This covers the panel, the extension and "Open all store pages". The Savings page then shows each game as one of these:
 
 | State | When |
 | --- | --- |
-| Waiting | The purchase was started, and Steam gives no sign yet. Games skipped in the panel are left out. |
-| Bought | The game was on the wishlist and has left it, or it is in the Steam library (with a key). |
-| Not bought | The game is still on the wishlist after one hour, or there was no sign for 30 days. The time can be changed to 6, 12 or 24 hours or three days on the Savings page. |
+| Waiting | The guide was started, and Steam gives no sign yet. Games skipped in the panel are left out. |
+| Acquired | The game was on the wishlist and has left it, or it is in the Steam library (with a key). |
+| Not acquired | The game is still on the wishlist after one hour, or there was no sign for 30 days. The time can be changed to 6, 12 or 24 hours or three days on the Savings page. |
 
-One look at the wishlist is enough to count a game as bought. A game that is still there proves less, because a filled cart may be paid later. It therefore counts as bought after all when it leaves the wishlist within three days.
+One look at the wishlist is enough to count a game as acquired. A game that is still there proves less, because Steam's cart may be completed later. It therefore counts as acquired after all when it leaves the wishlist within three days.
 
-Steam is asked when the site is opened, on return to the tab, and with "Check now". While the site stays open, it asks every 2 minutes in the first 15 minutes of a purchase, every 10 minutes for two hours, and then every hour. Without a purchase, the wishlist and prices are read again every hour. The Savings page changes this to 6, 12 or 24 hours, or to the opening of the site only. The times are in `src/client/lib/refresh.ts`.
+Steam is asked when the site is opened, on return to the tab, and with "Check now". While the site stays open, it asks every 2 minutes in the first 15 minutes after the guide was started, every 10 minutes for two hours, and then every hour. Without a waiting game, the wishlist and prices are read again every hour. The Savings page changes this to 6, 12 or 24 hours, or to the opening of the site only. The times are in `src/client/lib/refresh.ts`.
 
 Steam's [terms](https://steamcommunity.com/dev/apiterms) allow 100,000 calls a day for each key. One look at a wishlist is one call and needs no key; no published limit for calls without a key was found. A private or empty wishlist decides nothing. Every answer can be corrected by hand, for example after a refund. The rules are in `src/worker/purchases.ts`.
 
-Amounts are Steam's prices at the start of the purchase, not a receipt. Steam offers other sites neither past purchases nor the amounts paid, so games bought before joining cannot be included.
+Amounts are Steam's prices at the start of the guide, not a receipt. Steam does not share its account history with other sites, so games acquired before joining cannot be included.
 
 ### Browser extension (optional)
 
-The same guide also exists as an extension for Chrome, Edge and Brave on a computer, where it opens in the browser's side panel. "Buy with the extension" appears on group pages once it is installed. The extension has no access to Steam's pages, and works on `http://localhost:5173` only.
+The same guide also exists as an extension for Chrome, Edge and Brave on a computer, where it opens in the browser's side panel. "Get games with the extension" appears on group pages once it is installed. The extension has no access to Steam's pages, and works on `http://localhost:5173` only.
 
 1. `npm run extension`
 2. Open `chrome://extensions` (`brave://extensions` in Brave) and turn on Developer mode.
@@ -228,18 +256,25 @@ After an update, run `npm run extension` again, press the reload button on the e
 
 ## Change the look
 
+"View" in the menu bar holds the choice between light, dark, the look of the device, and "Inventory". It is kept in the browser. All of them share one layout and differ in the values of `theme.css` only.
+
 | To change | Edit |
 | --- | --- |
-| Colours, fonts, corners | `src/client/theme.css` |
+| Colours, fonts, corners of each look | `src/client/theme.css`, `src/client/fonts.ts` |
+| The list of looks | `src/client/lib/theme.ts`, `public/theme.js` |
 | Profile pictures and colours to choose from | `src/client/components/Person.tsx`, `src/shared/types.ts` |
 | Advertisement spaces: sizes, or turning them off | `src/client/ads.ts` |
+
+### Wording
+
+Nothing is sold on this site. Games are acquired on Steam. The site therefore speaks of "getting" games, never of buying, and shows no cart, except among the icons that a group can have. `test/client/wording.test.ts` checks this in all visible texts.
 
 ## Project layout
 
 | Folder | Contents |
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
-| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, sale alerts, purchase history |
+| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, intentions, alerts, savings |
 | `src/extension` | The optional browser extension |
 | `src/shared` | Types and limits used by all of them |
 | `migrations` | Database structure (Cloudflare D1) |
@@ -247,18 +282,29 @@ After an update, run `npm run extension` again, press the reload button on the e
 
 ## Publish it
 
-A free Cloudflare account is enough to start.
+A free Cloudflare account is enough to start. Several copies of the site can be online at the same time, each with its own address, database and private keys. This is how a new version is tested without touching an older one. `sites.json` lists them:
+
+| Name | Address begins with | Holds |
+| --- | --- | --- |
+| `live` | `mygameslist` | The first design. It stays as it is. |
+| `redesign` | `mygameslist-redesign` | This version |
+
+Each site names the edition that it takes, and `scripts/sites.mjs` names the edition of this folder. A site of another edition refuses the publication, so the redesign cannot replace the first site by mistake.
+
+For a new site:
 
 1. `npx cf auth login`
-2. `npx cf d1 create --name mygameslist`, then copy the new ID into `LIVE_DATABASE_ID` in `cloudflare.config.ts`.
-3. `npm run deploy`
+2. `npx cf d1 create --name mygameslist-redesign`, then copy the new ID into `database` of that site in `sites.json`.
+3. `npm run deploy redesign`
 
-The last command runs all checks, prepares the live database, and publishes. Run it again for every update. The database on the computer is a separate one and is never copied. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
+The last command runs all checks, prepares the site's database, and publishes. Run it again for every update. A new site starts empty: accounts, groups and tags are not shared between sites, and neither is the database on the computer. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
 
-The first run creates `.live.vars` with the private keys of the published site. Git ignores this file. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next `npm run deploy`.
+To keep updating the first site as well, keep its version in a folder of its own and publish from there. To add a third site, add a line to `sites.json`.
+
+The first run creates a file with the private keys of the published site: `.live.vars` for `live`, and `.redesign.vars` for `redesign`. Git ignores these files. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next publication.
 
 On Cloudflare's free plan, one hourly run is kept to 50 watched groups and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
 
-The published site is a test version for now: it is marked "Test", shows no advertisement spaces and asks search engines to stay away. `PUBLISH_AS_TEST` in `src/client/site.ts` turns this off. The same file holds the address for problem reports, and the contact and country shown on the privacy page. Both addresses are empty during the test phase, which hides their links. A public site needs a contact. The copy on a computer keeps the advertisement spaces.
+The published sites are test versions for now: they are marked "Test", show no advertisement spaces and ask search engines to stay away. `PUBLISH_AS_TEST` in `src/client/site.ts` turns this off. The same file holds the address for problem reports, and the contact and country shown on the privacy page. Both addresses are empty during the test phase, which hides their links. A public site needs a contact. The copy on a computer keeps the advertisement spaces.
 
 Before opening the site to the public or showing advertisements, check the terms of the [Steam Web API](https://steamcommunity.com/dev/apiterms), Steam and IsThereAnyDeal, and add contact details to the privacy page.

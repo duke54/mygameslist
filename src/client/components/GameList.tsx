@@ -63,7 +63,8 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
   const items: ReactNode[] = entries.map((entry) => (
     <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={onDetails} />
   ));
-  if (ad && items.length > 0) {
+  // A short list ends before this space, right above the one at the end of the page.
+  if (ad && items.length > BEFORE_AD[layout][size]) {
     const space = <AdSpace place="inline" />;
     items.splice(
       BEFORE_AD[layout][size],

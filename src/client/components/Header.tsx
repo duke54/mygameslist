@@ -81,8 +81,8 @@ export function Header({ me, say }: { me: Me | null; say: (message: string) => v
             />
           </div>
         )}
-        {!me && <span className="grow" />}
-        <ViewMenu lists={me !== null} className={`${ENTRY} ${me ? "max-lg:ml-auto" : ""}`} />
+        <span className={me ? "grow lg:hidden" : "grow"} />
+        <ViewMenu lists={me !== null} className={ENTRY} />
         {me && (
           <div className="flex items-center gap-0.5 lg:ml-auto">
             <Link to="/alerts" className={`${ENTRY} max-lg:hidden`}>
