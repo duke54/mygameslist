@@ -1,0 +1,12 @@
+{
+  "live": {
+    "worker": "mygameslist",
+    "database": "1e462486-d302-4da5-ab59-bb7e6264e90e",
+    "edition": "first"
+  },
+  "redesign": {
+    "worker": "mygameslist-redesign",
+    "database": "",
+    "edition": "redesign"
+  }
+}

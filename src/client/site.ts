@@ -3,8 +3,14 @@
 /** Published as a test version: marked "Test", without advertisement spaces and hidden from search engines. */
 const PUBLISH_AS_TEST = true;
 
-/** The copy on a computer is never a test site. `npm run deploy` builds in the mode "live". */
-export const isTestSite = (mode: string) => PUBLISH_AS_TEST && mode === "live";
+/** Modes of the copy on a computer, which is never a test site. */
+const LOCAL = ["development", "production", "test"];
+
+/** `npm run deploy` builds in a mode with the name of the site in sites.json. */
+export const isTestSite = (mode: string) => PUBLISH_AS_TEST && !LOCAL.includes(mode);
+
+/** Tells several test sites apart. The first one has no name of its own. */
+export const testName = (mode: string) => (mode === "live" ? "Test" : `Test: ${mode}`);
 
 /**
  * Where testers report problems, such as a form or "mailto:" with an address. Empty hides the link.
