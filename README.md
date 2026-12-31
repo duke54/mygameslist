@@ -287,21 +287,21 @@ A free Cloudflare account is enough to start. Several copies of the site can be 
 | Name | Address begins with | Holds |
 | --- | --- | --- |
 | `live` | `mygameslist` | The first design. It stays as it is. |
-| `redesign` | `mygameslist-redesign` | This version |
+| `exploration1` | `mygameslist-exploration1` | This version |
 
-Each site names the edition that it takes, and `scripts/sites.mjs` names the edition of this folder. A site of another edition refuses the publication, so the redesign cannot replace the first site by mistake.
+Each site names the edition that it takes, and `scripts/sites.mjs` names the edition of this folder. A site of another edition refuses the publication, so a new version cannot replace the first site by mistake.
 
 For a new site:
 
 1. `npx cf auth login`
-2. `npx cf d1 create --name mygameslist-redesign`, then copy the new ID into `database` of that site in `sites.json`.
-3. `npm run deploy redesign`
+2. `npx cf d1 create --name mygameslist-exploration1`, then copy the new ID into `database` of that site in `sites.json`.
+3. `npm run deploy exploration1`
 
 The last command runs all checks, prepares the site's database, and publishes. Run it again for every update. A new site starts empty: accounts, groups and tags are not shared between sites, and neither is the database on the computer. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
 
 To keep updating the first site as well, keep its version in a folder of its own and publish from there. To add a third site, add a line to `sites.json`.
 
-The first run creates a file with the private keys of the published site: `.live.vars` for `live`, and `.redesign.vars` for `redesign`. Git ignores these files. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next publication.
+The first run creates a file with the private keys of the published site: `.live.vars` for `live`, and `.exploration1.vars` for `exploration1`. Git ignores these files. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next publication.
 
 On Cloudflare's free plan, one hourly run is kept to 50 watched groups and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
 

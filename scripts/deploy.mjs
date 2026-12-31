@@ -1,6 +1,6 @@
 // Publishes the site.
 //   npm run deploy             to the only site of this edition
-//   npm run deploy redesign    to the site of that name in sites.json
+//   npm run deploy exploration1    to the site of that name in sites.json
 import { execSync } from "node:child_process";
 import { chooseSite, keysFile, readSites } from "./sites.mjs";
 

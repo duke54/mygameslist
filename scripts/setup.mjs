@@ -1,6 +1,6 @@
 // Prepares the site's database, and on a computer also its private settings file.
 //   node scripts/setup.mjs                     local copy
-//   node scripts/setup.mjs --remote redesign   the database of that site on Cloudflare
+//   node scripts/setup.mjs --remote exploration1   the database of that site on Cloudflare
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";

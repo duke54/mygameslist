@@ -3,7 +3,7 @@
 import { readFileSync } from "node:fs";
 
 /** The design that this code holds. A site takes only the edition that sites.json names for it. */
-export const EDITION = "redesign";
+export const EDITION = "exploration1";
 
 /** Names that Vite uses for the copy on a computer. */
 const TAKEN = ["development", "production", "test"];
