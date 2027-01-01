@@ -49,7 +49,7 @@ export interface DashboardProps {
   above?: Group[];
   /** Set on the page of a group. */
   group?: Group;
-  /** Every game of the list, with those in the Collection and in groups inside this one. */
+  /** Every game of the list, with those in groups inside this one. */
   games: Entry[];
   state: ViewState;
   /** Offers to buy the whole list. */
@@ -216,7 +216,7 @@ function Overview({ library, games, group, children }: DashboardProps) {
                 {plural(inner.length, "group")} inside, with {plural(innerGames, "game")}
               </li>
             )}
-            {waiting > 0 && <li>{waiting.toLocaleString("en")} held in the Collection</li>}
+            {waiting > 0 && <li>{waiting.toLocaleString("en")} also in the Collection</li>}
             {sum.unpriced > 0 && <li>{sum.unpriced.toLocaleString("en")} without a price, not counted</li>}
           </ul>
         </div>

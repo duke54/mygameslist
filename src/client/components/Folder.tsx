@@ -82,18 +82,14 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
   const inner = useMemo(() => (group ? inside(groups, group.id) : []), [groups, group]);
   const { deep } = view.filters;
-  const contents = useMemo(() => (group && deep ? (branches.get(group.id) ?? own) : own), [group, deep, branches, own]);
-  // Games in the collection are out of the way until they are taken out of it. Their folder does not change.
-  const listed = useMemo(() => contents.filter((e) => !held.has(e.appid)), [contents, held]);
+  const listed = useMemo(() => (group && deep ? (branches.get(group.id) ?? own) : own), [group, deep, branches, own]);
 
   const { reply } = view.filters;
   const { filters, period, sort, reversed } = view;
   /** What the filters choose from. */
-  const pool = useMemo(() => (isDynamic ? dynamicPool(contents, filters, places) : recommended ? filterReplies(contents, filters.reply) : contents), [contents, filters, places, isDynamic, recommended]);
-  /** Games in the collection are out of sight, but still belong to the list. */
+  const pool = useMemo(() => (isDynamic ? dynamicPool(listed, filters, places) : recommended ? filterReplies(listed, filters.reply) : listed), [listed, filters, places, isDynamic, recommended]);
   const matching = useMemo(() => filterEntries(pool, filters, places, period), [pool, filters, places, period]);
-  const shown = useMemo(() => sortEntries(matching.filter((e) => !held.has(e.appid)), sort, reversed, period), [matching, held, sort, reversed, period]);
-  const away = matching.length - shown.length;
+  const shown = useMemo(() => sortEntries(matching, sort, reversed, period), [matching, sort, reversed, period]);
   const criteria = describe(filters, period, library);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
@@ -169,12 +165,11 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     [actions, entries, groups, report],
   );
   /** Puts dropped games into a new group at once. It can be renamed on its own page. */
-  const dropIntoNew = async (appids: number[], fromCollection: boolean, parent: string | null) => {
+  const dropIntoNew = async (appids: number[], parent: string | null) => {
     const before = whereAre(groups, appids);
     const made = await actions.createGroup(newGroupName(groups), appids, parent);
     if (!made) return;
     setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
-    if (fromCollection) letGo(appids);
     report(`"${made.name}" created with ${plural(appids.length, "game")}.`, before, made.id);
   };
   const tag = async (label: string, appids: number[]) => {
@@ -187,6 +182,16 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const remove = useCallback((appid: number) => void move([appid], null), [move]);
 
   const letGo = (appids: number[]) => actions.setCollection(collection.filter((id) => !appids.includes(id)));
+
+  /** Adds games to the Collection. They stay in this list as well. */
+  const collect = (appids: number[]) => {
+    const added = appids.filter((id) => !held.has(id));
+    setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
+    if (added.length === 0) return say(appids.length === 1 ? "This game is in the Collection already." : "These games are in the Collection already.");
+    actions.setCollection([...collection, ...added]);
+    const name = added.length === 1 ? (entries.get(added[0]!)?.name ?? "1 game") : plural(added.length, "game");
+    say(`${name} added to the Collection.`, { label: "Undo", run: () => actions.setCollection(collection) });
+  };
 
   /** Games that were given an intention are done with, so they are no longer selected. */
   const place = async (appids: number[], to: string | null) => {
@@ -205,15 +210,14 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       if (key.startsWith(DROP_TAG)) return appids.some((id) => !labels[key.slice(DROP_TAG.length)]?.includes(id));
       if (key.startsWith(DROP_AREA)) return appids.some((id) => entries.get(id)?.area?.id !== key.slice(DROP_AREA.length));
       if (key === DROP_LIST) return from !== null;
-      if (from === "collection" || key === DROP_NEW || key.startsWith(DROP_NEW_IN)) return true;
+      if (key === DROP_NEW || key.startsWith(DROP_NEW_IN)) return true;
       const to = key === DROP_WISHLIST ? null : key;
       return appids.some((id) => (folders.get(id) ?? null) !== to);
     },
     onDrop: (appids, key, from) => {
       const fromCollection = from === "collection";
       if (key === DROP_COLLECTION) {
-        actions.setCollection([...collection, ...appids]);
-        setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
+        collect(appids);
       } else if (key === DROP_LIST) {
         if (fromCollection) letGo(appids);
         else void intend(appids, null);
@@ -224,14 +228,10 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       else if (key.startsWith(DROP_AREA)) {
         void place(appids, key.slice(DROP_AREA.length));
         if (fromCollection) letGo(appids);
-      } else if (key === DROP_NEW) void dropIntoNew(appids, fromCollection, null);
-      else if (key.startsWith(DROP_NEW_IN)) void dropIntoNew(appids, fromCollection, key.slice(DROP_NEW_IN.length));
-      else {
-        const to = key === DROP_WISHLIST ? null : key;
-        // Dropped on the folder that it belongs to, a held game only goes back.
-        if (fromCollection && appids.every((id) => (folders.get(id) ?? null) === to)) letGo(appids);
-        else void move(appids, to).then((moved) => moved && fromCollection && letGo(appids));
-      }
+      } else if (key === DROP_NEW) void dropIntoNew(appids, null);
+      else if (key.startsWith(DROP_NEW_IN)) void dropIntoNew(appids, key.slice(DROP_NEW_IN.length));
+      // Groups stand apart from the Collection and the intentions: a game changes its group and stays in both.
+      else void move(appids, key === DROP_WISHLIST ? null : key);
     },
   });
 
@@ -276,10 +276,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     money,
     onMove: () => setDialog({ kind: "move", appids: chosenIds() }),
     onIntend: (to: string | null) => (to === "new" ? setDialog({ kind: "area", appids: chosenIds() }) : void place(chosenIds(), to)),
-    onCollect: () => {
-      actions.setCollection([...collection, ...chosenIds()]);
-      clear();
-    },
+    onCollect: () => collect(chosenIds()),
     onTag: () => setDialog({ kind: "tag", appids: chosenIds() }),
     onRecommend: () => setDialog({ kind: "recommend", appids: chosenIds() }),
     onGet: () => void startGuide(plural(chosen.length, "game"), chosen.filter(isAvailable)),
@@ -292,7 +289,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       <div className="min-w-0 pb-6">
         {header(matching, state)}
         <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} />
-        <div data-drop={DROP_LIST} data-says="Put back in the list" className="min-h-[50dvh]">
+        <div data-drop={DROP_LIST} data-says="Take out" className="min-h-[50dvh]">
           <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:px-4">
             <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm">
               <input
@@ -320,7 +317,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
               {library.loading
                 ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
-                : `${plural(matching.length, "game")}, ${money(total(matching).final)}${away ? ` (${away} in the Collection)` : ""}`}
+                : `${plural(matching.length, "game")}, ${money(total(matching).final)}`}
             </p>
           </div>
           {dynamic?.group && saved.edited && !wide && (
@@ -355,7 +352,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
           {listed.length > 0 && shown.length === 0 && !library.loading && (
             <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
-              <p className="text-lg font-semibold">{away ? "Every matching game is in the Collection" : dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
+              <p className="text-lg font-semibold">{dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
               {dynamic?.group && !saved.edited ? (
                 <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the filters.</p>
               ) : (
@@ -365,13 +362,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
               )}
             </div>
           )}
-          {contents.length > 0 && listed.length === 0 && !library.loading && (
-            <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
-              <p className="text-lg font-semibold">Every game of this list is in the Collection</p>
-              <p className="mt-2 text-soft">Games return here when they are taken out of it.</p>
-            </div>
-          )}
-          {contents.length === 0 && inner.length === 0 && !library.loading && empty && <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">{empty}</div>}
+          {listed.length === 0 && inner.length === 0 && !library.loading && empty && <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">{empty}</div>}
           {sections.map((section, s) => (
             <div key={section.key}>
               {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}

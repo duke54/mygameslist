@@ -17,6 +17,8 @@ export interface Entry extends Game {
   recs: Recommendation[];
   /** What the person intends to do with the game, or null while nothing is decided. */
   area: Area | null;
+  /** True for games in the Collection. They stay in their group all the same. */
+  collected: boolean;
 }
 
 const NO_RECS: Recommendation[] = [];
@@ -43,6 +45,7 @@ export function toEntries(
   lows: Record<number, PastLows>,
   recs: Map<number, Recommendation[]> = new Map(),
   areas: ReadonlyMap<number, Area> = new Map(),
+  collection: ReadonlySet<number> = new Set(),
 ): Map<number, Entry> {
   const items = new Map(wishlist.map((i) => [i.appid, i]));
   const labelsOf = new Map<number, string[]>();
@@ -59,6 +62,7 @@ export function toEntries(
         lows: lows[id] ?? null,
         recs: recs.get(id) ?? NO_RECS,
         area: areas.get(id) ?? null,
+        collected: collection.has(id),
       },
     ]),
   );

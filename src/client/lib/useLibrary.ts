@@ -145,7 +145,8 @@ export function useLibrary(me: Me, say: Say) {
 
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
   const areaOf = useMemo(() => areaOfGames(areas), [areas]);
-  const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs, areaOf), [games, wishlist, labels, lows, recs, areaOf]);
+  const held = useMemo(() => new Set(collection), [collection]);
+  const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs, areaOf, held), [games, wishlist, labels, lows, recs, areaOf, held]);
   const folders = useMemo(() => groupOfGames(groups), [groups]);
   const places = useMemo(() => placesOf(groups), [groups]);
   /** The games of each group, with those of the groups inside it. */
@@ -164,7 +165,6 @@ export function useLibrary(me: Me, say: Say) {
   useEffect(() => {
     latestEntries.current = entries;
   }, [entries]);
-  const held = useMemo(() => new Set(collection), [collection]);
   const onWishlist = useMemo(() => wishlist.filter((i) => !folders.has(i.appid)).length, [wishlist, folders]);
   const latestGroups = useRef(groups);
   useEffect(() => {
@@ -204,7 +204,7 @@ export function useLibrary(me: Me, say: Say) {
       .catch(() => ids.forEach((id) => requested.current.delete(id)));
   }, []);
 
-  /** The collection is a short-lived holding place, so it stays in this browser. */
+  /** The collection is a place for quick notes, so it stays in this browser. */
   const keepCollection = useCallback((change: (appids: number[]) => number[]) => {
     const list = [...new Set(change(readCollection()))].slice(0, LIMITS.gamesPerGroup);
     localStorage.setItem(COLLECTION, JSON.stringify(list));
@@ -523,9 +523,9 @@ export function useLibrary(me: Me, say: Say) {
     folders,
     places,
     branches,
-    /** How many games lie in the wishlist folder, with those in the collection. */
+    /** How many games lie in the wishlist folder. */
     onWishlist,
-    /** Games held for a moment. Lists hide them, but they count as part of their folder until they are bought or moved. */
+    /** Games gathered without a stated reason. Like an intention, this stands apart from the groups, and the games stay in theirs. */
     collection,
     held,
     loading: status === "ready" && !settled,

@@ -20,7 +20,7 @@ A website that turns a Steam wishlist into a plan, in three steps:
 - Has a light and a dark look, and an "Inventory" look in the style of a role-playing game.
 - Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
 - Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Groups can lie inside groups. Games are dragged from folder to folder, several at once after drawing a box around them.
-- Holds games in a "Collection" beside the intentions, for games that belong together in some way that has no name yet. It can be saved as a group.
+- Gathers games in a "Collection" beside the intentions, for games that belong together in some way that has no name yet. It can be saved as a group.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
@@ -110,7 +110,7 @@ Every group has a name of its own. A name that exists already, in whatever case,
 
 There are no separate categories. A group at the top level does the work of one that a game belongs to, and a tag heading the work of one that several games share.
 
-Everything done with a group includes the groups inside it and the games held in the Collection: totals, alerts, shared links, recommendations and the guide. A game leaves its group when it is moved, or once it is confirmed as acquired. Deleting a group moves its games and the groups inside it up one level.
+Everything done with a group includes the groups inside it: totals, alerts, shared links, recommendations and the guide. A game leaves its group when it is moved, or once it is confirmed as acquired. Deleting a group moves its games and the groups inside it up one level.
 
 Filters decide what a list contains, and sorting only the order in which it is read. Several tags, features, players or accessibility choices must all match. One match is enough among types, operating systems, languages and Deck results. This is how Steam's search combines them. The minus sign beside a tag leaves its games out. Steam does not tell other sites which items a person ignores, so that filter is missing. The names and numbers of Steam's features are in `src/client/lib/facets.ts`.
 
@@ -154,7 +154,7 @@ The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
 | Select all, or none | Ctrl+A, Escape | "Select all", the X in the bar |
 | Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
 | Give an intention | Drag them onto one, "Decide…" in the list, or "Intention" | Press and hold, then drag, "Decide…", or "Intention" |
-| Hold games | Drag them onto the Collection, or "Collect" | "Collect" |
+| Add games to the Collection | Drag them onto it, or "Collect" | Press and hold, then drag, or "Collect" |
 | Tag games | Drag them onto a tag in the header, drag the tag onto a game, or "Tag" | Press and hold a tag, then drag, or "Tag" |
 | Change the order of groups | Drag a group between two others, or Alt with the up and down keys | Press and hold, then drag |
 | Put a group inside another | Drag it onto the other, or Alt with the right key. Alt with the left key takes it out | "Move into a group" in its menu |
@@ -165,7 +165,7 @@ In the column of groups, a box starts beside the text of a group or on the empty
 
 The games of selected groups can be opened on Steam in one go. The groups can also be moved into another group, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
-Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Games in the Collection are hidden from the lists, but still belong to their folder and count in its totals. They show up again when they are taken out, by dragging them back to the list, with their X or with "Clear". The Collection is kept in the browser, so each device has its own.
+Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Adding games to the Collection, like giving them an intention, never changes their group: they stay in its list, where a small tray beside the name marks them. They are taken out by dragging them onto the list, with their X or with "Clear". Moving a game to another group leaves it in the Collection. The Collection is kept in the browser, so each device has its own.
 
 ## The tabs of the header
 

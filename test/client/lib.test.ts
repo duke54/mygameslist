@@ -41,6 +41,7 @@ function entry(appid: number, over: Partial<Entry> & { cents?: number; off?: num
     lows: null,
     recs: [],
     area: null,
+    collected: false,
     ...rest,
   };
 }

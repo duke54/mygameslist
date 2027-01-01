@@ -20,7 +20,7 @@ export const DROP_COLLECTION = "collection";
 /** The list of the page, where a game from the tray can be put back. */
 export const DROP_LIST = "list";
 
-const COLLECTION_TEXT = "For games that belong together in some way that has no name yet. They leave their lists while they are here.";
+const COLLECTION_TEXT = "For games that belong together in some way that has no name yet. They stay in their groups.";
 
 type Open = { kind: "area"; area: Area | null } | { kind: "game"; appid: number } | { kind: "ask"; appids: number[] } | { kind: "save"; appids: number[] };
 
@@ -102,6 +102,7 @@ export function IntentionTray({ library, say }: { library: Library; say: Say }) 
       {dialog?.kind === "save" && (
         <PickDialog
           title={`Save ${plural(dialog.appids.length, "game")} as a group`}
+          note="A game is in one group at a time. These games move there from their present group."
           newLabel="New group"
           maxLength={LIMITS.nameLength}
           choices={groupChoices(library, { wishlist: false, except: groups.filter((g) => dialog.appids.every((id) => folders.get(id) === g.id)).map((g) => g.id) })}
@@ -236,7 +237,7 @@ function GameRows({ games, ids, money, empty, from, onMore, onTake }: { games: (
             </button>
           )}
           {onTake && (
-            <button data-remove className="btn btn-quiet btn-icon btn-small min-w-7!" aria-label={`Put ${entry.name} back in its list`} title="Put back" onClick={() => onTake(entry.appid)}>
+            <button data-remove className="btn btn-quiet btn-icon btn-small min-w-7!" aria-label={`Take ${entry.name} out of the Collection`} title="Take out of the Collection" onClick={() => onTake(entry.appid)}>
               <X size={16} aria-hidden />
             </button>
           )}
@@ -246,7 +247,7 @@ function GameRows({ games, ids, money, empty, from, onMore, onTake }: { games: (
   );
 }
 
-/** A place without a meaning of its own, like a desk beside a filing cabinet. Its games are hidden from the lists, but still belong to their group. */
+/** A place without a meaning of its own, like a desk beside a filing cabinet. Its games stay in their groups and lists. */
 function CollectionColumn({ library, games, onSave, say }: { library: Library; games: Entry[]; onSave: () => void; say: Say }) {
   const { collection, money, actions } = library;
   const sum = total(games);
@@ -262,7 +263,7 @@ function CollectionColumn({ library, games, onSave, say }: { library: Library; g
               title="Clear the Collection"
               onClick={() => {
                 actions.setCollection([]);
-                say("Collection cleared. The games are back in their lists.", { label: "Undo", run: () => actions.setCollection(collection) });
+                say("Collection cleared. The games are still in their groups.", { label: "Undo", run: () => actions.setCollection(collection) });
               }}
             >
               <X size={16} aria-hidden />
@@ -272,11 +273,11 @@ function CollectionColumn({ library, games, onSave, say }: { library: Library; g
       <GameRows games={games.map((entry) => ({ entry }))} ids={collection} money={money} empty={COLLECTION_TEXT} from="collection" onTake={(appid) => actions.setCollection(collection.filter((id) => id !== appid))} />
       {games.length > 0 && (
         <footer className="flex gap-1.5 p-2 pt-1.5">
-          <button className="btn btn-small min-w-0 flex-1 px-2" onClick={onSave}>
-            <FolderPlus size={16} aria-hidden />
-            <span className="truncate">Save as group</span>
+          <button className="btn btn-small min-w-0 flex-1 px-2" onClick={onSave} title="Save as a group" aria-label="Save as a group">
+            <FolderPlus size={16} className="shrink-0" aria-hidden />
+            Save
           </button>
-          <GetButtons name="Collection" games={games.filter(isAvailable)} label={`Get ${plural(games.filter(isAvailable).length, "game")}`} say={say} />
+          <GetButtons name="Collection" games={games.filter(isAvailable)} label={`Get ${games.filter(isAvailable).length}`} say={say} />
         </footer>
       )}
     </section>

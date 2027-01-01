@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Area, AreaGame, Ask, Friend, Price } from "../../src/shared/types";
-import type { Entry } from "../../src/client/lib/games";
+import { toEntries, type Entry } from "../../src/client/lib/games";
 import { areaOfGames, areaSum, placedGames, placeInArea } from "../../src/client/lib/intentions";
 import { readTheme, lookOf } from "../../src/client/lib/theme";
 import { readTray, writeTray } from "../../src/client/lib/tray";
@@ -62,5 +62,13 @@ describe("settings of the browser", () => {
     expect(readTray(null)).toEqual({ open: false, tall: false, place: "bottom" });
     expect(readTheme("toString")).toBe("system");
     expect([lookOf("system", true), lookOf("system", false), lookOf("inventory", false)]).toEqual(["dark", "light", "inventory"]);
+  });
+});
+
+describe("levels of order", () => {
+  it("keeps every game in the list, with its intention and the Collection as marks only", () => {
+    const games = new Map([entry(1), entry(2)]);
+    const entries = toEntries(games, [], {}, {}, new Map(), areaOfGames([area("a", "now", [game(1)])]), new Set([1]));
+    expect([...entries.values()].map((e) => [e.appid, e.area?.id ?? null, e.collected])).toEqual([[1, "a", true], [2, null, false]]);
   });
 });

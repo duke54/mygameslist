@@ -29,7 +29,7 @@ import { Art, Failed, plural, type Say } from "./ui";
 
 const TAB_KEYS = Object.keys(GAME_TABS) as GameTab[];
 /** A game that is in none of the lists, such as an add-on. */
-const alone = (game: Game): Entry => ({ ...game, wishlist: null, labels: [], lows: null, recs: [], area: null });
+const alone = (game: Game): Entry => ({ ...game, wishlist: null, labels: [], lows: null, recs: [], area: null, collected: false });
 
 /** Everything that Steam's page of a game shows, above the list that it was opened from. */
 export function GameWindow({ library, say }: { library: Library; say: Say }) {
@@ -359,7 +359,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         {known && (
           <p className="mt-2 text-sm text-soft">
             {group ? `In the group "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
-            {inCollection && ", held in the Collection"}
+            {inCollection && ", also in the Collection"}
           </p>
         )}
       </div>

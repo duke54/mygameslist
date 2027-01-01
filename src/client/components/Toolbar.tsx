@@ -60,7 +60,7 @@ function SelectionTools({ chosen, areas, onMove, onIntend, onTag, onCollect, onR
         </select>
       </span>
       <Tool Icon={Tag} name="Tag" title={hint("Give the selected games a tag")} disabled={none} onClick={onTag} />
-      <Tool Icon={Inbox} name="Collect" title={hint("Hold the selected games in the Collection")} disabled={none} onClick={onCollect} />
+      <Tool Icon={Inbox} name="Collect" title={hint("Add the selected games to the Collection. They stay in their group")} disabled={none} onClick={onCollect} />
       <Tool Icon={Send} name="Recommend" title={hint("Recommend the selected games to friends")} disabled={none} onClick={onRecommend} />
       <Tool Icon={Gamepad2} name={none ? "Get games" : `Get ${plural(ready, "game")}`} short={`Get ${ready}`} title={hint("Open the selected games on Steam one after the other")} disabled={ready === 0} primary={!none} onClick={onGet} />
     </>

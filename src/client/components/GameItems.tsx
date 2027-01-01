@@ -1,5 +1,5 @@
 import { memo, type CSSProperties } from "react";
-import { ChartLine } from "lucide-react";
+import { ChartLine, Inbox } from "lucide-react";
 import { Actions, Facts, Intention, Low, PriceButton, releaseText, Score, SelectBox, TagChips, type ItemProps } from "./GameParts";
 import { RecommendedLine, RecommendedMark } from "./Recommended";
 import { Art, plural } from "./ui";
@@ -14,10 +14,16 @@ const HEADER = "aspect-[460/215]";
 /** A name that opens the details window, for layouts too small to hold every button. */
 function DetailsName({ entry, onDetails, className = "" }: Pick<ItemProps, "entry" | "onDetails"> & { className?: string }) {
   return (
-    <h3 className="min-w-0 font-body">
-      <button className={`block max-w-full truncate text-left font-semibold hover:text-link hover:underline touch:py-2 ${className}`} title={entry.name} onClick={() => onDetails(entry.appid)}>
+    <h3 className="flex min-w-0 items-center gap-1.5 font-body">
+      <button className={`block min-w-0 truncate text-left font-semibold hover:text-link hover:underline touch:py-2 ${className}`} title={entry.name} onClick={() => onDetails(entry.appid)}>
         {entry.name}
       </button>
+      {entry.collected && (
+        <span className="shrink-0 text-link" title="Also in the Collection">
+          <Inbox size={15} aria-hidden />
+          <span className="sr-only">Also in the Collection</span>
+        </span>
+      )}
     </h3>
   );
 }
