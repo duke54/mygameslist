@@ -54,14 +54,14 @@ export function AlertDialog({ library, group, games, say, onClose }: { library: 
   };
 
   return (
-    <Dialog title="Sale alert for this group" onClose={onClose}>
+    <Dialog title="Sale alert for this folder" onClose={onClose}>
       <form onSubmit={save}>
         <p className="text-soft">A message is sent as soon as one of the chosen conditions becomes true, at most once a day.</p>
         <fieldset className="mt-4 grid gap-2">
           <legend className="sr-only">Conditions</legend>
           <Condition label="Low total" on={useTotal} onChange={setUseTotal} now={`${money(sum.final)} now`} met={cents >= sum.final && priced.length > 0}>
             <label className="label" htmlFor="alert-total">
-              The group costs no more than, in {money(0).replace(/[\d.,\s]+/, "").trim() || "local currency"}
+              The folder costs no more than, in {money(0).replace(/[\d.,\s]+/, "").trim() || "local currency"}
             </label>
             <input id="alert-total" type="number" inputMode="decimal" min={0.01} step={0.01} required className="field" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Condition>

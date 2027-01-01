@@ -4,10 +4,13 @@
 /* Phones and tablets: a finger is the only pointer. */
 @custom-variant touch (@media (hover: none) and (pointer: coarse));
 
+/* Windows with enough room to keep the whole top of a list in place. */
+@custom-variant pinned (@media (width >= 64rem) and (height >= 36rem));
+
 @layer base {
   html {
     background: var(--color-page);
-    scroll-padding-top: calc(var(--bar) + 16px);
+    scroll-padding-top: calc(var(--top-list) + 48px);
     scroll-padding-bottom: calc(var(--nav) + 64px);
   }
   body {
@@ -102,6 +105,27 @@
   .range-end::-moz-range-track {
     background: none;
   }
+  /* A part of the left column: folders, dynamic lists, intentions and more. Each look sets them apart in its own way. */
+  @media (width >= 64rem) {
+    .rail-part {
+      @apply shrink-0 rounded-card border border-line bg-raised;
+    }
+    .rail-head {
+      @apply rounded-t-[calc(var(--radius-card)-1px)] border-b border-line bg-head;
+    }
+    [data-theme="inventory"] .rail-part {
+      border-width: 2px;
+      border-style: ridge;
+    }
+    [data-theme="inventory"] .rail-head {
+      box-shadow: inset 0 1px rgb(255 240 200 / 0.14);
+    }
+  }
+  /* Borders of a table do not move with titles that stay in place, so a shadow draws the line. */
+  .grid-head {
+    background: var(--color-page);
+    box-shadow: inset 0 -1px var(--color-line);
+  }
   .panel {
     @apply rounded-card border border-line bg-raised;
   }
@@ -121,6 +145,13 @@
     contain-intrinsic-size: auto var(--item);
   }
 
+  /* These parts are always in view, so the page does not scroll when one of their controls gets the focus. */
+  :is([data-top], [data-rail], [data-bar]) :is(a, button, input, select) {
+    scroll-margin-top: -100vh;
+  }
+  [data-bottom] :is(a, button, input, select) {
+    scroll-margin-bottom: -100vh;
+  }
   /* Selecting and dragging games, see lib/drag.ts. */
   [data-game] {
     -webkit-touch-callout: none;

@@ -11,6 +11,7 @@ import { isPlaced, rating, total, type Entry } from "../lib/games";
 import { useGroupSelection } from "../lib/groupSelection";
 import { readTabs, type TabKey } from "../lib/headerTabs";
 import { savingsOf } from "../lib/purchases";
+import { usePinned } from "../lib/stack";
 import { useBuying } from "../lib/useBuying";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
@@ -19,6 +20,7 @@ import { GroupIcon } from "./GroupIcon";
 import { Budget, Drops, FriendNews, GameLine, Unsorted, Upcoming } from "./HeaderTabs";
 import { Menu, MENU_ITEM } from "./Menu";
 import { OpenPages } from "./OpenPages";
+import { PriceSum } from "./PriceSum";
 import { Discount, PriceTag } from "./PriceTag";
 import { TABS, TabBar } from "./TabBar";
 import { TagDialog } from "./TagDialog";
@@ -54,7 +56,11 @@ export interface DashboardProps {
   state: ViewState;
   /** Offers to buy the whole list. */
   buy?: boolean;
+  /** The games that can be carried out now, where that is not simply every one: the button then gets only these. */
+  ready?: Entry[] | undefined;
   actions?: Action[];
+  /** A strip below the first line, such as the tools of an intention. */
+  band?: ReactNode;
   /** A few words about the list, on the first tab. */
   children?: ReactNode;
   say: Say;
@@ -70,19 +76,19 @@ function readHeader(): { open: boolean; tab: TabKey } {
 }
 
 /**
- * The top of every list. One line with the name, the total and the actions is always there. The part with
- * the tabs can be folded away, and all tabs have the same height, so that the list below never jumps.
+ * The top of every list. One line with the name, the prices and the actions is always there, also while the list
+ * scrolls. The part with the tabs can be folded away, and all tabs have the same height, so that the list never jumps.
  */
 export function Dashboard(props: DashboardProps) {
-  const { library, name, note, icon, above = [], games, buy = false, actions = [], say } = props;
+  const { library, name, note, icon, above = [], games, buy = false, actions = [], ready, band, say } = props;
   const { money } = library;
   const [{ open, tab: last }, setHeader] = useState(readHeader);
   const [tabs, setTabs] = useState(readTabs);
   // A tab that was removed since makes way for the first one.
   const tab = tabs.includes(last) ? last : tabs[0]!;
-  const buying = useBuying(name, games, say);
+  const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
-  const saved = sum.regular - sum.final;
+  const head = usePinned("head");
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
@@ -94,82 +100,78 @@ export function Dashboard(props: DashboardProps) {
   ];
   const Content = CONTENT[tab];
   return (
-    <section data-still data-blank aria-label={name} className="@container border-b border-line">
-      <div data-blank className="flex min-h-14 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1.5 lg:px-4">
-        <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
-          {icon}
-          <div className="min-w-0">
-            {above.length > 0 && (
-              <nav aria-label="Groups around this one" className="flex min-w-0 items-center text-sm text-soft">
-                {above.map((g) => (
-                  <span key={g.id} className="flex min-w-6 items-center">
-                    <Link to={`/groups/${g.id}`} className="truncate hover:text-link hover:underline" data-drop={g.id} data-name={g.name}>
-                      {g.name}
-                    </Link>
-                    <ChevronRight size={14} className="shrink-0" aria-hidden />
-                  </span>
-                ))}
-              </nav>
+    <>
+      <div ref={head} data-top data-still data-blank role="region" aria-label={name} className="@container z-9 border-b border-line bg-page pinned:sticky pinned:top-(--top-head)">
+        <div data-blank className="flex min-h-17 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1 lg:px-4">
+          <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
+            {icon}
+            <div className="min-w-0">
+              {above.length > 0 && (
+                <nav aria-label="Folders around this one" className="flex min-w-0 items-center text-sm text-soft">
+                  {above.map((g) => (
+                    <span key={g.id} className="flex min-w-6 items-center">
+                      <Link to={`/folders/${g.id}`} className="truncate hover:text-link hover:underline" data-drop={g.id} data-name={g.name}>
+                        {g.name}
+                      </Link>
+                      <ChevronRight size={14} className="shrink-0" aria-hidden />
+                    </span>
+                  ))}
+                </nav>
+              )}
+              <h1 className="truncate text-xl" title={name}>
+                {name}
+                {note && <span className="font-body text-base font-semibold text-soft"> {note}</span>}
+              </h1>
+              <p className="truncate text-sm text-soft">
+                {plural(sum.games, "game")}
+                {sum.unpriced > 0 && `, ${sum.unpriced.toLocaleString("en")} without a price`}
+              </p>
+            </div>
+          </div>
+          <div className="flex items-center justify-between gap-5 @max-xl:order-1 @max-xl:w-full">
+            <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />
+            {buy && (
+              <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
+                <Gamepad2 size={18} aria-hidden />
+                {ready ? `Get ${buying.count.toLocaleString("en")} ready` : "Get these games"}
+              </button>
             )}
-            <h1 className="truncate text-xl" title={name}>
-              {name}
-              {note && <span className="font-body text-base font-semibold text-soft"> {note}</span>}
-            </h1>
+          </div>
+          <div className="flex shrink-0 gap-1.5">
+            {actions.filter((a) => a.direct).map(({ label, Icon, run, disabled }) => (
+              <button key={label} className="btn btn-icon hidden @min-[820px]:inline-flex" onClick={run} disabled={disabled} aria-label={label} title={label}>
+                <Icon size={18} aria-hidden />
+              </button>
+            ))}
+            {more.length > 0 && (
+              <Menu name="More actions" className="btn btn-icon" label={<Ellipsis size={18} aria-hidden />} closes>
+                <div className="grid min-w-52">
+                  {more.map(({ label, Icon, run, disabled }) => (
+                    <button key={label} className={MENU_ITEM} onClick={run} disabled={disabled}>
+                      <Icon size={18} className="shrink-0 text-soft" aria-hidden />
+                      {label}
+                    </button>
+                  ))}
+                </div>
+              </Menu>
+            )}
+            <button className="btn btn-quiet btn-icon" aria-expanded={open} aria-label={open ? "Fold the header" : "Open the header"} title={open ? "Fold the header" : "Open the header"} onClick={() => turn({ open: !open, tab })}>
+              {open ? <ChevronUp size={20} aria-hidden /> : <ChevronDown size={20} aria-hidden />}
+            </button>
           </div>
         </div>
-        <div className="flex items-center justify-between gap-4 @max-xl:order-1 @max-xl:w-full">
-          <p className="leading-tight @xl:text-right">
-            <span className="block whitespace-nowrap">
-              <span className="text-sm text-soft">{plural(sum.games, "game")} </span>
-              <strong className="text-lg">{money(sum.final)}</strong>
-            </span>
-            <span className="block text-sm whitespace-nowrap">
-              {saved > 0 ? (
-                <>
-                  <Discount className="text-xs" percent={percentOff(sum.regular, sum.final)} /> <strong className="text-good">saves {money(saved)}</strong>
-                </>
-              ) : (
-                <span className="text-soft">nothing on sale</span>
-              )}
-            </span>
-          </p>
-          {buy && (
-            <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
-              <Gamepad2 size={18} aria-hidden />
-              Get these games
-            </button>
-          )}
-        </div>
-        <div className="flex shrink-0 gap-1.5">
-          {actions.filter((a) => a.direct).map(({ label, Icon, run, disabled }) => (
-            <button key={label} className="btn btn-icon hidden @min-[820px]:inline-flex" onClick={run} disabled={disabled} aria-label={label} title={label}>
-              <Icon size={18} aria-hidden />
-            </button>
-          ))}
-          {more.length > 0 && (
-            <Menu name="More actions" className="btn btn-icon" label={<Ellipsis size={18} aria-hidden />} closes>
-              <div className="grid min-w-52">
-                {more.map(({ label, Icon, run, disabled }) => (
-                  <button key={label} className={MENU_ITEM} onClick={run} disabled={disabled}>
-                    <Icon size={18} className="shrink-0 text-soft" aria-hidden />
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </Menu>
-          )}
-          <button className="btn btn-quiet btn-icon" aria-expanded={open} aria-label={open ? "Fold the header" : "Open the header"} title={open ? "Fold the header" : "Open the header"} onClick={() => turn({ open: !open, tab })}>
-            {open ? <ChevronUp size={20} aria-hidden /> : <ChevronDown size={20} aria-hidden />}
-          </button>
-        </div>
       </div>
+      {band}
+      {/* The tabs scroll away under the line above, so that they do not take the room of the list. */}
       {open && (
-        <TabBar tabs={tabs} tab={tab} onTab={(key) => turn({ open, tab: key })} onTabs={setTabs}>
-          <Content {...props} />
-        </TabBar>
+        <div data-still data-blank className="@container border-b border-line">
+          <TabBar tabs={tabs} tab={tab} onTab={(key) => turn({ open, tab: key })} onTabs={setTabs}>
+            <Content {...props} />
+          </TabBar>
+        </div>
       )}
       <OpenPages buying={buying} />
-    </section>
+    </>
   );
 }
 
@@ -213,7 +215,7 @@ function Overview({ library, games, group, children }: DashboardProps) {
             </li>
             {inner.length > 0 && (
               <li>
-                {plural(inner.length, "group")} inside, with {plural(innerGames, "game")}
+                {plural(inner.length, "folder")} inside, with {plural(innerGames, "game")}
               </li>
             )}
             {waiting > 0 && <li>{waiting.toLocaleString("en")} placed in intentions or the Collection</li>}
@@ -254,7 +256,7 @@ function Groups({ library, group, say }: DashboardProps) {
     <>
       <div className={TILES}>
         {group && (
-          <Link to={group.parent ? `/groups/${group.parent}` : "/"} className={`${TILE} text-soft`} data-drop={group.parent ?? "wishlist"} data-name={group.parent ? pathName(groups, group.parent) : "Wishlist"}>
+          <Link to={group.parent ? `/folders/${group.parent}` : "/"} className={`${TILE} text-soft`} data-drop={group.parent ?? "wishlist"} data-name={group.parent ? pathName(groups, group.parent) : "Wishlist"}>
             <ChevronUp size={18} className="shrink-0" aria-hidden />
             <span className="min-w-0 truncate font-semibold">{group.parent ? `Up to "${groups.find((g) => g.id === group.parent)?.name}"` : "Up to the wishlist"}</span>
           </Link>
@@ -262,12 +264,12 @@ function Groups({ library, group, say }: DashboardProps) {
         {list.map((g) => (
           <GroupTile key={g.id} library={library} group={g} />
         ))}
-        <button className={`${TILE} border-dashed text-soft hover:text-ink`} onClick={() => setNaming(true)} data-drop={level === null ? "new" : `${DROP_NEW_IN}${level}`} data-name={level === null ? "New group" : `New group in ${group!.name}`}>
+        <button className={`${TILE} border-dashed text-soft hover:text-ink`} onClick={() => setNaming(true)} data-drop={level === null ? "new" : `${DROP_NEW_IN}${level}`} data-name={level === null ? "New folder" : `New folder in ${group!.name}`}>
           <FolderPlus size={18} className="shrink-0" aria-hidden />
-          <span className="font-semibold">{group ? "New group here" : "New group"}</span>
+          <span className="font-semibold">{group ? "New folder here" : "New folder"}</span>
         </button>
       </div>
-      {list.length === 0 && <p className="mt-3 text-sm text-soft">{group ? "No group lies inside this one yet. Drag another group onto it in the left column, or make a new one here." : "Groups work like folders, and can hold other groups. Drag games onto one to move them."}</p>}
+      {list.length === 0 && <p className="mt-3 text-sm text-soft">{group ? "No folder lies inside this one yet. Drag another folder onto it in the left column, or make a new one here." : "Folders can hold other folders. Drag games onto one to move them."}</p>}
       {naming && <NewGroupDialog library={library} parent={level} say={say} onClose={() => setNaming(false)} />}
     </>
   );
@@ -291,7 +293,7 @@ export function GroupTile({ library, group, wide = false, listed = false }: { li
         <Box size={20} aria-hidden />
       </button>
     )}
-    <Link to={`/groups/${group.id}`} className={look} data-drop={group.id} data-name={pathName(groups, group.id)}>
+    <Link to={`/folders/${group.id}`} className={look} data-drop={group.id} data-name={pathName(groups, group.id)}>
       {selecting.on && !listed ? <Box size={18} className={`shrink-0 ${marked ? "text-link" : "text-soft"}`} aria-label={marked ? "Selected" : "Not selected"} /> : <GroupIcon icon={group.icon} size={wide ? 28 : 20} />}
       <span className="min-w-0 flex-1">
         <span className="flex items-center gap-1.5 font-semibold">
@@ -300,7 +302,7 @@ export function GroupTile({ library, group, wide = false, listed = false }: { li
         </span>
         <span className="block truncate text-sm text-soft">
           {plural(games.length, "game")}
-          {inner > 0 && `, ${plural(inner, "group")}`}
+          {inner > 0 && `, ${plural(inner, "folder")}`}
           {!wide && `, ${money(sum.final)}`}
         </span>
       </span>
@@ -377,12 +379,12 @@ function Alerts({ library }: DashboardProps) {
       return { group, near: steps[0]?.near ?? null, text: steps[0]?.text ?? `Reports when ${joinWords(alertWords(alert, money))}` };
     })
     .sort((a, b) => (b.near ?? -1) - (a.near ?? -1));
-  if (watched.length === 0) return <p className="max-w-[60ch] text-soft">No group is watched yet. "Set alert" in the menu of a group reports when the group is worth getting.</p>;
+  if (watched.length === 0) return <p className="max-w-[60ch] text-soft">No folder is watched yet. "Set alert" in the menu of a folder reports when the folder is worth getting.</p>;
   return (
     <ul className="grid gap-2 @2xl:grid-cols-2">
       {watched.map(({ group, near, text }) => (
         <li key={group.id} className="min-w-0">
-          <Link to={`/groups/${group.id}`} className={TILE}>
+          <Link to={`/folders/${group.id}`} className={TILE}>
             <BellRing size={18} className={`shrink-0 ${near === 1 ? "text-good" : "text-soft"}`} aria-hidden />
             <span className="min-w-0 flex-1">
               <span className="block truncate font-semibold">{pathName(groups, group.id)}</span>

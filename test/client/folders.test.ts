@@ -16,17 +16,17 @@ describe("folders", () => {
     expect(groupOfGames(after).get(2)).toBe("c");
   });
 
-  it("leaves other groups untouched and adds nothing twice", () => {
+  it("leaves other folders untouched and adds nothing twice", () => {
     const after = moveGames(groups, [1, 1], "a");
     expect(after.every((g, i) => g === groups[i])).toBe(true);
     expect(contents(moveGames(groups, [9, 9], "b")).b).toEqual([3, 9]);
   });
 
-  it("numbers groups that are made by dropping games", () => {
+  it("numbers folders that are made by dropping games", () => {
     const named = (...names: string[]) => newGroupName(names.map((name) => ({ ...group(name, []), name })));
-    expect(named()).toBe("New group 1");
-    expect(named("Weekend", "New group", "New groups 7")).toBe("New group 1");
-    expect(named("New group 1", "new group 3")).toBe("New group 4");
+    expect(named()).toBe("New folder 1");
+    expect(named("Weekend", "New folder", "New folders 7")).toBe("New folder 1");
+    expect(named("New folder 1", "new folder 3")).toBe("New folder 4");
   });
 
   it("remembers every place, so that a move can be undone", () => {
@@ -38,26 +38,26 @@ describe("folders", () => {
   });
 });
 
-describe("groups inside groups", () => {
+describe("folders inside folders", () => {
   // a holds b, which holds c. d is beside a.
   const groups = [group("a", [1]), group("c", [3], "b"), group("b", [2], "a"), group("d", [4])];
   const drawn = (list: Group[]) => tree(list).map(({ group, level }) => "-".repeat(level) + group.id).join(" ");
 
-  it("lists the tree, the branch and the way to a group", () => {
+  it("lists the tree, the branch and the way to a folder", () => {
     expect(drawn(groups)).toBe("a -b --c d");
     expect(branch(groups, "a").map((g) => g.id)).toEqual(["a", "b", "c"]);
     expect(pathName(groups, "c")).toBe("a / b / c");
     expect(placesOf(groups).get(3)).toEqual(["a", "b", "c"]);
   });
 
-  it("puts a group elsewhere, with everything in it", () => {
+  it("puts a folder elsewhere, with everything in it", () => {
     expect(drawn(placeGroup(groups, "b", "d", null))).toBe("a d -b --c");
     expect(drawn(placeGroup(groups, "b", null, "a"))).toBe("b -c a d");
     expect(drawn(placeGroup(groups, "d", "a", "b"))).toBe("a -d -b --c");
     expect(besides(groups, "d").map((g) => g?.id)).toEqual(["a", undefined]);
   });
 
-  it("never lets a group lie inside itself, or deeper than the limit", () => {
+  it("never lets a folder lie inside itself, or deeper than the limit", () => {
     expect(["a", "b", "c", "d", null].map((to) => canLieIn(groups, "a", to))).toEqual([false, false, false, true, true]);
     const deep = ["1", "2", "3", "4", "5"].map((id, i, all) => group(id, [], all[i - 1] ?? null));
     expect([hasRoom(deep, "4"), hasRoom(deep, "5"), hasRoom(deep, null)]).toEqual([true, false, true]);
@@ -66,7 +66,7 @@ describe("groups inside groups", () => {
     expect(canLieIn(groups, "a", "gone")).toBe(false);
   });
 
-  it("moves the contents of a deleted group up one level", () => {
+  it("moves the contents of a deleted folder up one level", () => {
     const after = dropGroup(groups, "b");
     expect(drawn(after)).toBe("a -c d");
     expect(contents(after)).toEqual({ a: [1, 2], c: [3], d: [4] });

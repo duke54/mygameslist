@@ -21,7 +21,7 @@ function Panel() {
     return (
       <main className="p-5">
         <h1 className="text-2xl">Getting games</h1>
-        <p className="mt-3 text-soft">Open a group on My Games List and choose "Get games with the extension". The games then appear here one at a time.</p>
+        <p className="mt-3 text-soft">Open a folder on My Games List and choose "Get games with the extension". The games then appear here one at a time.</p>
       </main>
     );
   }

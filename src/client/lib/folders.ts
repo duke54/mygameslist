@@ -69,8 +69,8 @@ export function moveGames(groups: Group[], appids: number[], to: FolderId): Grou
   });
 }
 
-/** The name of a group made by dropping games: "New group 1", then one more than the highest number in use. */
+/** The name of a group made by dropping games: "New folder 1", then one more than the highest number in use. */
 export function newGroupName(groups: Group[]): string {
-  const numbers = groups.map((g) => Number(/^new group (\d{1,6})$/i.exec(g.name)?.[1] ?? 0));
-  return `New group ${Math.max(0, ...numbers) + 1}`;
+  const numbers = groups.map((g) => Number(/^new folder (\d{1,6})$/i.exec(g.name)?.[1] ?? 0));
+  return `New folder ${Math.max(0, ...numbers) + 1}`;
 }

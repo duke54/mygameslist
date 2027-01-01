@@ -1,9 +1,10 @@
 import { useMemo, useRef } from "react";
 import type { Area } from "../../shared/types";
 import { plural, type Say } from "../components/ui";
+import { COLLECTION_ID } from "./intentions";
 import type { Library } from "./useLibrary";
 
-/** Gives games an intention, or none with null. */
+/** Gives games an intention, or none with null. The ID of the Collection puts them there. */
 export type Intend = (appids: number[], to: string | null) => Promise<boolean>;
 
 /** Where games lie among the intentions. */
@@ -37,30 +38,35 @@ export function usePlacing(library: Library, say: Say) {
     };
 
     const intend: Intend = async (appids, to) => {
+      if (to === COLLECTION_ID) return collect(appids);
       const { areas, actions, collection } = latest.current;
       const before = placesIn(areas, appids);
       const known = new Set(before.flatMap((b) => b.games.map((g) => g.appid)));
-      const moving = appids.filter((id) => !areas.find((a) => a.id === to)?.games.some((g) => g.appid === id) && (to !== null || known.has(id)));
-      if (moving.length === 0 || !(await actions.placeInArea(moving, to))) return false;
-      const collected = to === null ? [] : collection.filter((id) => moving.includes(id));
+      // Without an intention, only games that lie somewhere have to move.
+      const moving = appids.filter((id) => (to === null ? known.has(id) || collection.includes(id) : !areas.find((a) => a.id === to)?.games.some((g) => g.appid === id)));
+      if (moving.length === 0) return false;
+      const changing = to === null ? moving.filter((id) => known.has(id)) : moving;
+      if (changing.length > 0 && !(await actions.placeInArea(changing, to))) return false;
+      const collected = collection.filter((id) => moving.includes(id));
       if (collected.length) actions.setCollection(collection.filter((id) => !collected.includes(id)));
       const title = areas.find((a) => a.id === to)?.title;
       const from = before.map((b) => ({ ...b, games: b.games.filter((g) => moving.includes(g.appid)) })).filter((b) => b.games.length > 0);
-      talk.current(title ? `${nameOf(moving)}: "${title}".` : `${nameOf(moving)}: no intention now.`, { label: "Undo", run: () => void restore(moving, from, to === null ? collection.filter((id) => moving.includes(id)) : collected, to === null) });
+      talk.current(title ? `${nameOf(moving)}: "${title}".` : `${nameOf(moving)}: no intention now.`, { label: "Undo", run: () => void restore(moving, from, collected, to === null) });
       return true;
     };
 
-    const collect = async (appids: number[]) => {
+    const collect = async (appids: number[]): Promise<boolean> => {
       const { areas, actions, collection } = latest.current;
       const added = appids.filter((id) => !collection.includes(id));
       if (added.length === 0) {
         talk.current(appids.length === 1 ? "This game is in the Collection already." : "These games are in the Collection already.");
-        return;
+        return false;
       }
       const before = placesIn(areas, added);
-      if (before.length && !(await actions.placeInArea(before.flatMap((b) => b.games.map((g) => g.appid)), null))) return;
+      if (before.length && !(await actions.placeInArea(before.flatMap((b) => b.games.map((g) => g.appid)), null))) return false;
       actions.setCollection([...latest.current.collection, ...added]);
       talk.current(`${nameOf(added)} added to the Collection.`, { label: "Undo", run: () => void restore(added, before, [], true) });
+      return true;
     };
 
     const takeOut = (appids: number[]) => {

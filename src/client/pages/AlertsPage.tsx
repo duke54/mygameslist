@@ -34,7 +34,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
         <div className="page py-5 sm:py-8">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Alerts</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">
-            {watched.length ? `${plural(watched.length, "group")} watched. Prices are checked every hour.` : "An alert watches a whole group and reports when it is worth getting."}{" "}
+            {watched.length ? `${plural(watched.length, "folder")} watched. Prices are checked every hour.` : "An alert watches a whole folder and reports when it is worth getting."}{" "}
             Games that wait for a lower price, and answers of friends, are reported here as well.
           </p>
         </div>
@@ -49,7 +49,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           <ul className="mt-3 grid gap-2">
             {info?.notices.map((n) => {
               // A report leads to its page, or to its group for as long as that exists.
-              const target = n.link ?? (library.groups.some((g) => g.id === n.groupId) ? `/groups/${n.groupId}` : null);
+              const target = n.link ?? (library.groups.some((g) => g.id === n.groupId) ? `/folders/${n.groupId}` : null);
               const content = (
                 <>
                   <span className="min-w-0 flex-1">
@@ -60,7 +60,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
                     <span className="mt-0.5 block break-words">{n.body}</span>
                     <span className="mt-1 block text-sm text-soft">
                       {formatMoment(n.at)}
-                      {!target && ". This group has been deleted."}
+                      {!target && ". This folder has been deleted."}
                     </span>
                   </span>
                   {target && <ChevronRight size={20} className="shrink-0 text-link" aria-hidden />}
@@ -85,12 +85,12 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           {info && <Quiet quiet={info.quiet} say={say} onSaved={refresh} />}
           <section aria-labelledby="watched" className="panel p-4">
             <h2 id="watched" className="text-xl">
-              Watched groups
+              Watched folders
             </h2>
             <ul className="mt-2">
               {watched.map((g) => (
                 <li key={g.id} className="border-t border-line first:border-t-0">
-                  <Link to={`/groups/${g.id}`} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
+                  <Link to={`/folders/${g.id}`} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
                     <BellRing size={18} className="mt-1 shrink-0 text-good" aria-hidden />
                     <span className="min-w-0">
                       <span className="block break-words font-semibold">{pathName(library.groups, g.id)}</span>
@@ -103,8 +103,8 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
             {(library.groups.length === 0 || others > 0) && (
               <p className="mt-2 text-sm text-soft">
                 {library.groups.length === 0
-                  ? "There are no groups yet. Groups are made on the wishlist page or with the budget planner."
-                  : `To watch ${watched.length ? "another" : "a"} group, open it and choose "Set alert".`}
+                  ? "There are no folders yet. Folders are made on the wishlist page or with the budget planner."
+                  : `To watch ${watched.length ? "another" : "a"} folder, open it and choose "Set alert".`}
               </p>
             )}
           </section>

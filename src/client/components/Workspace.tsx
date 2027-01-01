@@ -19,7 +19,7 @@ export const useArea = () => useContext(Area);
  * The frame around every list. The folders on the left stay in place, and only the middle column changes
  * when another folder is opened, as in a desktop program.
  */
-export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
+export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
   const [tray] = useTray();
   const [naming, setNaming] = useState(false);
@@ -31,11 +31,11 @@ export function Workspace({ library, current, say, children }: { library: Librar
     <Area value={area}>
       <Groups value={selecting}>
       <main ref={area} style={{ "--tray": trayHeight(tray) } as CSSProperties} className="grid grid-cols-[minmax(0,1fr)] items-start lg:grid-cols-[256px_minmax(0,1fr)]">
-        <div className="min-w-0 border-line bg-panel max-lg:border-b lg:sticky lg:top-(--bar) lg:h-[calc(100dvh-var(--bar))] lg:border-r">
-          <GroupRail library={library} current={current} onNew={() => setNaming(true)} hints={lists} />
+        <div className="min-w-0 border-line bg-panel max-lg:border-b lg:sticky lg:top-(--bar) lg:h-[calc(100dvh-var(--bar)-var(--nav))] lg:border-r">
+          <GroupRail library={library} say={say} current={current} onNew={() => setNaming(true)} hints={lists} />
         </div>
         {/* The height keeps a short list from pulling the page up. */}
-        <div className="flex min-h-[calc(100dvh-var(--bar))] min-w-0 flex-col">
+        <div className="flex min-h-[calc(100dvh-var(--bar)-var(--nav))] min-w-0 flex-col">
           <div className={`flex-1 ${lists ? "" : "grid grid-cols-[minmax(0,1fr)] items-start gap-6 px-4 py-4 lg:px-6 3xl:grid-cols-[minmax(0,1fr)_300px]"}`}>
             {lists ? children : <div className="min-w-0">{children}</div>}
             {!lists && <AdSpace place="side" />}
@@ -44,7 +44,7 @@ export function Workspace({ library, current, say, children }: { library: Librar
           {/* The place on the left does not scroll, so the groups can be reached while the intentions are open. */}
           <div data-bottom className="sticky bottom-(--nav) z-10 [overflow-anchor:none]">
             <GroupBar library={library} current={current} say={say} />
-            <IntentionTray library={library} say={say} />
+            <IntentionTray library={library} current={current} say={say} />
           </div>
         </div>
       </main>

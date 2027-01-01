@@ -355,7 +355,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         </div>
         {known && (
           <p className="mt-2 text-sm text-soft">
-            {group ? `In the group "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
+            {group ? `In the folder "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
             {inCollection && ", now in the Collection"}
           </p>
         )}
@@ -381,7 +381,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
       {dialog === "move" && (
         <PickDialog
           title={`Move ${name}`}
-          newLabel="New group"
+          newLabel="New folder"
           initialName={groups.length === 0 ? newGroupName(groups) : ""}
           maxLength={LIMITS.nameLength}
           choices={groupChoices(library, { wishlist: place !== null, except: place ? [place] : [] })}

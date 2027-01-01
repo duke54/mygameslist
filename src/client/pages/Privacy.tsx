@@ -1,10 +1,19 @@
 import { CONTACT_URL, DATA_COUNTRY } from "../site";
 
+/** The address of the privacy text by itself. On the site it opens in a window, from the foot of each page. */
 export function Privacy() {
   return (
-    <article className="page max-w-[760px]! py-12 [&_h2]:mt-9 [&_h2]:mb-2 [&_h2]:text-xl [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
-      <h1 className="text-4xl">Privacy</h1>
-      <p className="mt-4 text-soft">Last updated 31 December 2026</p>
+    <div className="page max-w-[760px]! py-12">
+      <h1 className="mb-4 text-4xl">Privacy</h1>
+      <PrivacyText />
+    </div>
+  );
+}
+
+export function PrivacyText() {
+  return (
+    <article className="[&_h2]:mt-7 [&_h2]:mb-2 [&_h2]:text-lg [&_li]:mt-1.5 [&_ul]:list-disc [&_ul]:pl-5">
+      <p className="text-soft">Last updated 1 January 2027</p>
 
       <h2>Information from Steam</h2>
       <ul>
@@ -18,11 +27,11 @@ export function Privacy() {
         <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
-        <li>Groups, their names, icons and games, the filters saved as dynamic lists, and custom tags.</li>
+        <li>Folders, their names, icons and games, the filters saved as dynamic lists, and custom tags.</li>
         <li>Intentions: their titles and rules, the games in them, the day and the price when each game was placed there, and a price that is waited for.</li>
         <li>Questions to friends about getting a game together, with their notes and answers.</li>
-        <li>Rounds of getting games that were started on this site: the group's name, the games, their prices that day, whether they were on the wishlist, whether each was acquired, and the chosen time until a game counts as not acquired. The site never learns the final amount on Steam.</li>
-        <li>Alerts on groups, the reports they and the intentions produced in the last 90 days, quiet hours and the time zone they follow.</li>
+        <li>Rounds of getting games that were started on this site: the folder's name, the games, their prices that day, whether they were on the wishlist, whether each was acquired, and the chosen time until a game counts as not acquired. The site never learns the final amount on Steam.</li>
+        <li>Alerts on folders, the reports they and the intentions produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
           A list of games with their prices over time. It is kept by country and has no link to any person.
@@ -38,12 +47,12 @@ export function Privacy() {
 
       <h2>Sharing</h2>
       <p>
-        A group is private until its owner turns on a shared link. Anyone with that link can see the group's name and
-        games, with those of the groups inside it, but not the owner's Steam ID. Turning sharing off stops the link from working.
+        A folder is private until its owner turns on a shared link. Anyone with that link can see the folder's name and
+        games, with those of the folders inside it, but not the owner's Steam ID. Turning sharing off stops the link from working.
       </p>
       <p className="mt-3">
         Friends see each other's profile, the recommendations they exchange, and the games that one of them asks the other about. The name and picture are also visible to
-        anyone who has the person's invitation link. Friends do not see the Steam ID, wishlist, groups, intentions or tags, and there
+        anyone who has the person's invitation link. Friends do not see the Steam ID, wishlist, folders, intentions or tags, and there
         is no public list of people. Names typed into the game search are sent to Steam.
       </p>
       <p className="mt-3">
@@ -65,13 +74,13 @@ export function Privacy() {
 
       <h2>Browser extension</h2>
       <p>
-        The optional extension receives a group's name, games and prices when the games are sent to it. They stay in
+        The optional extension receives a folder's name, games and prices when the games are sent to it. They stay in
         the browser and are erased when it closes. The extension cannot read Steam's pages or the Steam account.
       </p>
 
       <h2>Deleting information</h2>
       <p>
-        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, groups, dynamic lists, intentions, questions to friends, alerts, savings history, devices, shared links and custom
+        The Account window has an option to delete stored data. It removes the Steam ID, profile, friends, recommendations in both directions, folders, dynamic lists, intentions, questions to friends, alerts, savings history, devices, shared links and custom
         tags immediately and permanently.
       </p>
 

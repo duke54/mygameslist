@@ -194,7 +194,7 @@ describe("dynamic lists", () => {
     entry(5, { wishlist: null }), // A friend's favourite, which belongs to no list.
   ];
   const pool = (f: Partial<typeof NO_FILTERS>) => ids(dynamicPool(games, { ...NO_FILTERS, ...f }, new Map([[2, ["genres", "rpg"]]])));
-  it("choose from the wishlist and all groups, and from friends' games only when asked", () => {
+  it("choose from the wishlist and all folders, and from friends' games only when asked", () => {
     expect(pool({ onSale: true })).toEqual([1, 2]);
     expect(pool({ recommended: true })).toEqual([1, 2, 3]);
     expect(pool({ from: ["a"], reply: "declined" })).toEqual([4]);
@@ -207,7 +207,7 @@ describe("dynamic lists", () => {
     expect(list.map((c) => c.text)).toEqual(["$10 or less", "On sale", "Lowest price since the last sale", "RPG", 'In "Genres / Role play"', "Recommended by Alex or a former friend"]);
     expect(list.reduce((rest, c) => ({ ...rest, ...c.off }), f)).toEqual(NO_FILTERS);
     expect(suggestName(list, 30)).toBe("$10 or less, On sale");
-    expect(inWords({ ...NO_FILTERS, folder: "gone" }, "year", lists)[0]!.text).toBe("In a deleted group");
+    expect(inWords({ ...NO_FILTERS, folder: "gone" }, "year", lists)[0]!.text).toBe("In a deleted folder");
   });
   it("have every filter in words", () => {
     const all: typeof NO_FILTERS = {

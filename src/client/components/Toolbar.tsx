@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { FolderInput, FolderPlus, Inbox, Gamepad2, Send, SlidersHorizontal, Tag, Target, X, type LucideIcon } from "lucide-react";
 import type { Area } from "../../shared/types";
+import { usePinned } from "../lib/stack";
 import { isAvailable, total, type Entry } from "../lib/games";
 import { DROP_NEW } from "./GroupRail";
 import { plural } from "./ui";
@@ -42,7 +43,7 @@ function SelectionTools({ chosen, areas, onMove, onIntend, onTag, onCollect, onR
   const hint = (text: string) => (none ? `${text}. Select games first.` : text);
   return (
     <>
-      <Tool Icon={FolderInput} name="Move to" title={hint("Move the selected games into a group")} disabled={none} onClick={onMove} />
+      <Tool Icon={FolderInput} name="Move to" title={hint("Move the selected games into a folder")} disabled={none} onClick={onMove} />
       <span className={`tool relative ${none ? "opacity-45" : "hover:bg-tint hover:text-on-tint focus-within:outline-2 focus-within:outline-link"}`} title={hint("Decide what to do with the selected games")}>
         <Target size={20} aria-hidden />
         <span aria-hidden>Intention</span>
@@ -93,8 +94,8 @@ function Sum({ chosen, hidden, money, onClear }: Selected) {
 /** The labelled buttons above every list on wide screens. They stay in view while the list scrolls. */
 export function Toolbar({ filters, filtering, onFilters, onNewGroup, children, ...selected }: Selected & { /** How many filters are in use. */ filters: number; filtering: boolean; onFilters: () => void; onNewGroup: () => void; children?: ReactNode }) {
   return (
-    <div data-top data-still role="toolbar" aria-label="Actions" className="sticky top-(--bar) z-10 col-span-full flex h-16 items-center gap-0.5 border-b border-line bg-panel px-2.5 max-lg:hidden">
-      <Tool Icon={FolderPlus} name="New group" title="Make a group, or drop games here" onClick={onNewGroup} data-drop={DROP_NEW} data-name="New group" />
+    <div ref={usePinned("tools")} data-top data-still role="toolbar" aria-label="Actions" className="sticky top-(--bar) z-10 col-span-full flex h-16 items-center gap-0.5 border-b border-line bg-panel px-2.5 max-lg:hidden">
+      <Tool Icon={FolderPlus} name="New folder" title="Make a folder, or drop games here" onClick={onNewGroup} data-drop={DROP_NEW} data-name="New folder" />
       <Line />
       <SelectionTools {...selected} />
       <Line />

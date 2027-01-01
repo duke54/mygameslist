@@ -327,7 +327,7 @@ describe("alerts on groups", () => {
     shop[2] = [900, 3000];
     await later();
     expect(pushed.map((p) => p.url)).toEqual([device().endpoint]);
-    expect(JSON.parse(decrypt(pushed[0]!.body, browser, auth))).toEqual({ title: "Co-op: 3 games for $39.00", body: "The total is $40.00 or less.", url: `/groups/${group.id}` });
+    expect(JSON.parse(decrypt(pushed[0]!.body, browser, auth))).toEqual({ title: "Co-op: 3 games for $39.00", body: "The total is $40.00 or less.", url: `/folders/${group.id}` });
 
     pushAnswer = 410;
     expect(await (await send("POST", "/api/devices/test")).json()).toEqual({ sent: 0 });

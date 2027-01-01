@@ -32,7 +32,7 @@ export function SharedGroup({ slug, say }: { slug: string; say: (message: string
     const gone = error instanceof ApiError && error.status === 404;
     return (
       <Notice
-        title={gone ? "This group is not available" : "The group could not be loaded"}
+        title={gone ? "This folder is not available" : "The folder could not be loaded"}
         action={
           <Link to="/" className="btn btn-primary">
             Go to the start page
@@ -46,7 +46,7 @@ export function SharedGroup({ slug, say }: { slug: string; say: (message: string
   if (!data) {
     return (
       <p role="status" className="page py-10 text-soft">
-        Loading the group…
+        Loading the folder…
       </p>
     );
   }
@@ -58,7 +58,7 @@ export function SharedGroup({ slug, say }: { slug: string; say: (message: string
           <p>{plural(entries.length, "game")}, highest price first</p>
           <DisplayMenu />
         </div>
-        <GameList entries={entries} display={display} tagNames={NO_TAGS} money={money} period={null} />
+        <GameList sections={[{ key: "", title: "", entries }]} display={display} tagNames={NO_TAGS} money={money} period={null} />
       </section>
       <div className="lg:col-span-2">
         <AdSpace place="banner" />

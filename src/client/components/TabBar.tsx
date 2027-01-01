@@ -6,7 +6,7 @@ import { TILE } from "./ui";
 
 export const TABS = {
   overview: { label: "Overview", Icon: LayoutDashboard },
-  groups: { label: "Groups", Icon: FolderTree },
+  groups: { label: "Folders", Icon: FolderTree },
   unsorted: { label: "Unsorted", Icon: Inbox },
   sales: { label: "Sales", Icon: TrendingDown },
   drops: { label: "Price drops", Icon: ArrowDownToLine },
@@ -21,12 +21,12 @@ export const TABS = {
 /** What each tab is for, shown where tabs are added. */
 const ABOUT: Record<TabKey, string> = {
   overview: "Totals and the best deal of this list",
-  groups: "The groups on this level",
-  unsorted: "Games in no group, and ideas for groups",
+  groups: "The folders on this level",
+  unsorted: "Games in no folder, and ideas for folders",
   sales: "Sales that end soon, and the largest discounts",
   drops: "Games that became cheaper since the last visit",
   upcoming: "Games that are not out yet, by date",
-  alerts: "How close each watched group is to its alert",
+  alerts: "How close each watched folder is to its alert",
   tags: "Own tags, to filter by and to drag onto games",
   friends: "Recommendations and answers of friends",
   budget: "The best set of games for an amount",

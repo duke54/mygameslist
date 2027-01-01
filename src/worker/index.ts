@@ -660,7 +660,7 @@ app.delete("/api/devices", async (c) => {
 });
 
 app.post("/api/devices/test", async (c) => {
-  const message = { title: "Alerts are working", body: "Messages about game groups will look like this one.", url: "/alerts" };
+  const message = { title: "Alerts are working", body: "Messages about game folders will look like this one.", url: "/alerts" };
   return c.json({ sent: await alerts.deliver(c.env, [{ steamId: c.var.steamId, message }], now()) });
 });
 

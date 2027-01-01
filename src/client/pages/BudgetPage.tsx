@@ -92,7 +92,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
               Choose from
             </label>
             <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="">Wishlist and all groups</option>
+              <option value="">Wishlist and all folders</option>
               <option value={DROP_WISHLIST}>Wishlist (unsorted)</option>
               {tree(groups).map(({ group: g }) => (
                 <option key={g.id} value={g.id}>
@@ -126,7 +126,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
           </div>
           <button className="btn btn-primary max-sm:w-full" disabled={plan.games.length === 0} onClick={() => setSaving(true)}>
             <FolderPlus size={18} aria-hidden />
-            Save as group
+            Save as folder
           </button>
         </div>
 
@@ -166,7 +166,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
         )}
         {plan.games.length > 0 && (
           <p className="mt-4 text-sm text-soft">
-            Kept games stay in the plan while the rest is chosen around them. A saved group can carry a sale alert.{" "}
+            Kept games stay in the plan while the rest is chosen around them. A saved folder can carry a sale alert.{" "}
             {groups.length > 0 && (
               <Link to="/alerts" className="font-semibold text-link underline">
                 See all alerts
@@ -178,23 +178,23 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
 
       {saving && (
         <PickDialog
-          title={`Save ${plural(plan.games.length, "game")} as a group`}
-          note={inGroups > 0 && `${plural(inGroups, "game")} will move out of ${inGroups === 1 ? "its present group" : "their present groups"}.`}
-          newLabel="New group"
+          title={`Save ${plural(plan.games.length, "game")} as a folder`}
+          note={inGroups > 0 && `${plural(inGroups, "game")} will move out of ${inGroups === 1 ? "its present folder" : "their present folders"}.`}
+          newLabel="New folder"
           initialName={`Plan for ${money(limit)}`}
           maxLength={LIMITS.nameLength}
           choices={groupChoices(library, { wishlist: false })}
           onCreate={async (name) => {
             const group = await actions.createGroup(name, plan.games.map((e) => e.appid));
             if (group) {
-              say(`Group "${group.name}" created.`);
-              navigate(`/groups/${group.id}`);
+              say(`Folder "${group.name}" created.`);
+              navigate(`/folders/${group.id}`);
             }
             return group;
           }}
           onPick={async (key) => {
             const done = await actions.moveGames(plan.games.map((e) => e.appid), key);
-            if (done) navigate(`/groups/${key}`);
+            if (done) navigate(`/folders/${key}`);
             return done;
           }}
           onClose={() => setSaving(false)}

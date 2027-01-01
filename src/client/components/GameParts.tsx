@@ -3,6 +3,7 @@ import type { Area, Period, Reply } from "../../shared/types";
 import { formatDate, formatExpected, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
+import type { Placed } from "../lib/intentions";
 import type { Intend } from "../lib/useIntend";
 import { IntentionPicker } from "./Intentions";
 import { PriceTag, ShortPrice } from "./PriceTag";
@@ -20,6 +21,8 @@ export interface ItemProps {
   onSelect?: (appid: number, selected: boolean) => void;
   onRemoveLabel?: (label: string, appid: number) => void;
   onRemove?: (appid: number) => void;
+  /** What `onRemove` takes the game out of. */
+  removeFrom?: string;
   /** Opens the written reviews. Without it, the reviews link to Steam. */
   onReviews?: (appid: number) => void;
   /** Opens the price history and the comparison with other shops. Without it, prices are plain text. */
@@ -31,6 +34,10 @@ export interface ItemProps {
   /** The intentions to choose from, and what gives the game one. Lists of other people have neither. */
   areas?: Area[];
   onIntend?: Intend;
+  /** What the intention of the game needs, such as a price or an answer. */
+  plan?: Placed | undefined;
+  /** Opens the plan for a game with an intention. */
+  onPlan?: (appid: number) => void;
   /** Opens a window with everything known about the game. */
   onDetails: (appid: number) => void;
 }
@@ -51,8 +58,18 @@ export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<It
 }
 
 /** The intention for the game, in lists that belong to the person. */
-export function Intention({ entry, areas, onIntend, className }: Pick<ItemProps, "entry" | "areas" | "onIntend"> & { className?: string }) {
-  return areas && onIntend ? <IntentionPicker entry={entry} areas={areas} onIntend={onIntend} className={className} /> : null;
+export function Intention({ entry, areas, onIntend, plan, onPlan, className = "" }: Pick<ItemProps, "entry" | "areas" | "onIntend" | "plan" | "onPlan"> & { className?: string }) {
+  if (!areas || !onIntend) return null;
+  const picker = <IntentionPicker entry={entry} areas={areas} onIntend={onIntend} className={plan?.text ? "" : className} />;
+  if (!plan?.text) return picker;
+  return (
+    <span className={`flex max-w-full min-w-0 flex-col items-start ${className}`}>
+      {picker}
+      <button data-still className={`max-w-full truncate px-0.5 text-left text-xs leading-5 hover:underline touch:min-h-9 ${plan.ready ? "font-semibold text-good" : "text-soft"}`} title={`${plan.text}. Opens the plan for this game.`} onClick={() => onPlan?.(entry.appid)}>
+        {plan.text}
+      </button>
+    </span>
+  );
 }
 
 /** Shortens large counts, such as 912K, so that they fit on a phone. */
@@ -129,7 +146,7 @@ export function PriceButton({ entry, onPrices, short = false, line, plain = fals
 }
 
 /** Buttons for one game. `words` shows their names beside the icons. */
-export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
+export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, removeFrom = "the folder", small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove" | "removeFrom"> & { small?: boolean; words?: boolean }) {
   const { appid, name } = entry;
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
   /** On phones a compact row in a group has room for two buttons beside the price. The game's window has the reviews as well. */
@@ -172,9 +189,9 @@ export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, sma
         </button>
       )}
       {onRemove && (
-        <button className={`${button} ${words ? "" : "btn-quiet"}`} onClick={() => onRemove(appid)} title="Remove from group" aria-label={`Remove ${name} from the group`}>
+        <button className={`${button} ${words ? "" : "btn-quiet"}`} onClick={() => onRemove(appid)} title={`Take out of ${removeFrom}`} aria-label={`Take ${name} out of ${removeFrom}`}>
           <X size={18} aria-hidden />
-          {text("Remove from group")}
+          {text(`Take out of ${removeFrom}`)}
         </button>
       )}
     </div>

@@ -27,22 +27,22 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
     const made = await actions.createGroup(name.trim(), [], place || null);
     setBusy(false);
     if (!made) return;
-    say(place ? `Group "${pathName([...groups, made], made.id)}" created.` : `Group "${made.name}" created.`);
+    say(place ? `Folder "${pathName([...groups, made], made.id)}" created.` : `Folder "${made.name}" created.`);
     onClose();
   };
   const places = tree(groups).filter(({ group }) => hasRoom(groups, group.id));
   return (
-    <Dialog title="Create a group" onClose={onClose}>
+    <Dialog title="Create a folder" onClose={onClose}>
       <form onSubmit={save}>
         <label className="label" htmlFor="new-group">
-          Group name
+          Folder name
         </label>
         <input id="new-group" data-focus className="field" maxLength={LIMITS.nameLength} value={name} onChange={(e) => setName(e.target.value)} />
         <p role="status" className="mt-1.5 min-h-6 text-sm text-dynamic">
           {same && (
             <>
-              This group exists already.{" "}
-              <Link to={`/groups/${same.id}`} className="font-semibold text-link underline" onGo={onClose}>
+              This folder exists already.{" "}
+              <Link to={`/folders/${same.id}`} className="font-semibold text-link underline" onGo={onClose}>
                 Open it
               </Link>
             </>
@@ -54,7 +54,7 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
               Inside
             </label>
             <select id="new-group-place" className="field" value={place} onChange={(e) => setPlace(e.target.value)}>
-              <option value="">No other group (top level)</option>
+              <option value="">No other folder (top level)</option>
               {places.map(({ group }) => (
                 <option key={group.id} value={group.id}>
                   {pathName(groups, group.id)}
@@ -86,7 +86,7 @@ export function groupChoices({ groups, onWishlist }: Library, { wishlist, except
 export function MoveGroupDialog({ library, group, say, onClose }: { library: Library; group: Group; say: Say; onClose: () => void }) {
   const { groups, branches, actions } = library;
   const choices = [
-    ...(group.parent !== null ? [{ key: TOP, name: "Top level", note: "In no other group" }] : []),
+    ...(group.parent !== null ? [{ key: TOP, name: "Top level", note: "In no other folder" }] : []),
     ...tree(groups)
       .filter(({ group: g }) => g.id !== group.parent && canLieIn(groups, group.id, g.id))
       .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), note: plural(branches.get(g.id)?.length ?? 0, "game") })),
@@ -94,7 +94,7 @@ export function MoveGroupDialog({ library, group, say, onClose }: { library: Lib
   return (
     <PickDialog
       title={`Move "${group.name}" into`}
-      note={choices.length === 0 ? "There is no other group that it could be put into." : undefined}
+      note={choices.length === 0 ? "There is no other folder that it could be put into." : undefined}
       choices={choices}
       onPick={async (key) => {
         const to = key === TOP ? null : key;

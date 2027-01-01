@@ -32,7 +32,7 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
       <section className="panel p-5 sm:p-7">
         <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Savings</h1>
         {totals.length === 0 ? (
-          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Every group of games that this site helped to get appears here, with the money saved on each game, on each group and in total.</p>
+          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Every folder of games that this site helped to get appears here, with the money saved on each game, on each folder and in total.</p>
         ) : (
           totals.map((t) => (
             <div key={t.country} className="mt-4">
@@ -164,7 +164,7 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
         <div className="panel mt-4 p-8 text-center">
           <PiggyBank size={40} className="mx-auto text-good" aria-hidden />
           <p className="mt-3 text-lg font-semibold">No games acquired yet</p>
-          <p className="mx-auto mt-2 max-w-[55ch] text-soft">Open a group and choose "Get these games". The prices of that day are kept, and the savings appear once Steam shows that the games were acquired.</p>
+          <p className="mx-auto mt-2 max-w-[55ch] text-soft">Open a folder and choose "Get these games". The prices of that day are kept, and the savings appear once Steam shows that the games were acquired.</p>
           <Link to="/" className="btn btn-primary mt-5">
             Go to the wishlist
           </Link>

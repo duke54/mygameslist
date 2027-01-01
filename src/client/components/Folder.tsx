@@ -11,9 +11,10 @@ import { ALL_AREAS, arrange, dynamicPool, filterEntries, filterReplies, isAvaila
 import { openGame, type GameTab } from "../lib/gameWindow";
 import { useGroupSelection } from "../lib/groupSelection";
 import type { Library } from "../lib/useLibrary";
-import { DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
+import { COLLECTION_ID, DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
 import { startGuide } from "../lib/guideWindows";
 import { usePlacing } from "../lib/useIntend";
+import { usePinned } from "../lib/stack";
 import { useView, type ViewState } from "../lib/view";
 import { useWide } from "../lib/wide";
 import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
@@ -23,10 +24,11 @@ import { GameList } from "./GameList";
 import { DROP_WISHLIST, groupChoices, NewGroupDialog } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
 import { DROP_NEW } from "./GroupRail";
-import { AreaDialog, AreaIcon } from "./Intentions";
+import { AreaDialog, AreaIcon, PlanDialog } from "./Intentions";
 import { DROP_COLLECTION, DROP_LIST } from "./IntentionTray";
 import { PickDialog } from "./PickDialog";
 import { RecommendDialog } from "./RecommendDialog";
+import { SectionMenu } from "./SectionMenu";
 import { SortRow } from "./SortRow";
 import { SelectionBar, Toolbar } from "./Toolbar";
 import { AdSpace, Art, plural, SelectionBox, type Say } from "./ui";
@@ -36,7 +38,7 @@ interface Props {
   library: Library;
   /** The address of the page, which also keeps the filters. */
   path: string;
-  /** A group, "recommended", "dynamic" with or without an ID, or null for the wishlist. */
+  /** A group, "recommended", "dynamic:" or "area:" with an ID, or null for the wishlist. */
   current: string | null;
   /** The games in the folder. For a dynamic list, the games that it can choose from. */
   listed: Entry[];
@@ -44,25 +46,27 @@ interface Props {
   say: Say;
   /** Shown when the folder holds nothing. */
   empty: ReactNode;
-  /** Makes this a dynamic list, whose filters are saved. `group` is null for a new one. */
-  dynamic?: { group: DynamicGroup | null };
+  /** Makes this a dynamic list, whose filters are saved. */
+  dynamic?: { group: DynamicGroup };
+  /** Makes this the folder of an intention, or of the Collection. Its games are then those on the screen. */
+  intention?: { id: string; title: string };
   /** Draws the top of the page, from the games that meet the filters and the state of the list. */
   header: (games: Entry[], state: ViewState) => ReactNode;
 }
 
 interface Pick {
-  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "group";
+  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "group" | "plan";
   appids: number[];
   name?: string;
 }
 
 /** The contents of the wishlist, a group, a dynamic list or the recommended games: filters, sections, selection and dragging. */
-export function Folder({ library, path, current, listed: own, sortFirst = "discount", say, empty, dynamic, header }: Props) {
+export function Folder({ library, path, current, listed: own, sortFirst = "discount", say, empty, dynamic, intention, header }: Props) {
   const { folders, places, branches, tagNames, money, actions, friends, groups, held, labels } = library;
   const recommended = current === "recommended";
   const group = groups.find((g) => g.id === current);
   const isDynamic = dynamic !== undefined;
-  const saved = useView(path, sortFirst, dynamic?.group?.query);
+  const saved = useView(path, sortFirst, dynamic?.group.query);
   // An address can name a friend who has been removed since. The criteria of a dynamic list stay as they are,
   // because it would otherwise fill with games that nobody asked for.
   const state = useMemo(() => {
@@ -89,11 +93,14 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   /** What the filters choose from. */
   const pool = useMemo(() => (isDynamic ? dynamicPool(listed, filters, places) : recommended ? filterReplies(listed, filters.reply) : listed), [listed, filters, places, isDynamic, recommended]);
   const matching = useMemo(() => filterEntries(pool, filters, places, period), [pool, filters, places, period]);
-  const shown = useMemo(() => sortEntries(onScreen(matching, view), sort, reversed, period), [matching, view, sort, reversed, period]);
+  const isIntention = intention !== undefined;
+  const shown = useMemo(() => sortEntries(isIntention ? matching : onScreen(matching, view), sort, reversed, period), [matching, view, sort, reversed, period, isIntention]);
   const away = matching.length - shown.length;
   const criteria = describe(filters, period, library);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
+  const split = view.arrange !== "none" && sections.length > 0;
+  const selectLine = usePinned("select");
   /** The list in its present order, through which the game window can leaf. */
   const order = useRef<number[]>([]);
   order.current = [...new Set(sections.flatMap((s) => s.entries.map((e) => e.appid)))];
@@ -187,6 +194,12 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const place = async (appids: number[], to: string | null) => {
     if (await intend(appids, to)) unmark(appids);
   };
+  /** In the folder of an intention, the button beside a game takes it out of there. */
+  const { id: here } = intention ?? { id: null };
+  const withdraw = useCallback((appid: number) => (here === COLLECTION_ID ? takeOut([appid]) : void intend([appid], null)), [here, intend, takeOut]);
+  const openPlan = useCallback((appid: number) => setDialog({ kind: "plan", appids: [appid] }), []);
+  const plans = useMemo(() => new Map([...library.placed.values()].flat().map((p) => [p.entry.appid, p])), [library.placed]);
+  const planned = dialog?.kind === "plan" ? library.entries.get(dialog.appids[0]!) : undefined;
   const collect = (appids: number[]) => {
     unmark(appids);
     void putInCollection(appids);
@@ -203,7 +216,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       if (key === DROP_NEW_TAG || key === DROP_NEW_AREA) return true;
       if (key.startsWith(DROP_TAG)) return appids.some((id) => !labels[key.slice(DROP_TAG.length)]?.includes(id));
       if (key.startsWith(DROP_AREA)) return appids.some((id) => entries.get(id)?.area?.id !== key.slice(DROP_AREA.length));
-      if (key === DROP_LIST) return from !== null;
+      if (key === DROP_LIST) return from !== null && from !== here;
       if (key === DROP_NEW || key.startsWith(DROP_NEW_IN)) return true;
       const to = key === DROP_WISHLIST ? null : key;
       return appids.some((id) => (folders.get(id) ?? null) !== to);
@@ -212,7 +225,9 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       if (key === DROP_COLLECTION) {
         collect(appids);
       } else if (key === DROP_LIST) {
-        if (from === "collection") takeOut(appids);
+        if (here === COLLECTION_ID) collect(appids);
+        else if (here) void place(appids, here);
+        else if (from === COLLECTION_ID) takeOut(appids);
         else void intend(appids, null);
       } else if (key === DROP_NEW_TAG) setDialog({ kind: "tag", appids });
       // Tagged games stay where they are, and stay selected for the next tag.
@@ -238,13 +253,13 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const chosenIds = () => shownFirst(chosen, shownIds);
 
   const saveChanges = async () => {
-    const { id, name } = dynamic!.group!;
+    const { id, name } = dynamic!.group;
     if (await actions.updateDynamic(id, { query: saved.criteria })) say(`"${name}" now uses these filters.`);
   };
   const filterProps: FilterProps = {
     library,
     entries: pool,
-    kind: isDynamic ? "dynamic" : recommended ? "recommended" : "folder",
+    kind: isDynamic ? "dynamic" : recommended ? "recommended" : intention ? "intention" : "folder",
     state,
     criteria,
     dynamic,
@@ -280,9 +295,9 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       <div className="min-w-0 pb-6">
         {header(matching, state)}
         <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} />
-        <div data-drop={DROP_LIST} data-says="Back to its list" className="min-h-[50dvh]">
-          <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:px-4">
-            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm">
+        <div ref={selectLine} data-top data-still className="sticky top-(--top-select) z-7 bg-page">
+          <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:min-h-10 lg:px-4">
+            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm lg:min-h-10">
               <input
                 type="checkbox"
                 className="size-5 accent-primary"
@@ -292,7 +307,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
               />
               Select all
             </label>
-            <div data-still className={`flex h-11 min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:order-1 max-md:basis-full [scrollbar-width:none] ${hadChips.current ? "" : "max-md:hidden"}`}>
+            <div className={`flex h-11 lg:h-10 min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:order-1 max-md:basis-full [scrollbar-width:none] ${hadChips.current ? "" : "max-md:hidden"}`}>
               {criteria.map((c) => (
                 <button key={c.key} className="flex min-h-8 max-w-[260px] shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-tint pr-2 pl-3 text-sm font-semibold text-on-tint hover:border-link touch:min-h-10" title="Remove this filter" onClick={() => state.filter(c.off)}>
                   <span className="truncate">{c.text}</span>
@@ -316,7 +331,10 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
               </button>
             )}
           </div>
-          {dynamic?.group && saved.edited && !wide && (
+          {split && <SectionMenu sections={sections} />}
+        </div>
+        <div data-drop={DROP_LIST} data-says={intention ? intention.title : "Back to its list"} className="min-h-[50dvh]">
+          {dynamic && saved.edited && !wide && (
             <div data-still className="mx-3 flex flex-wrap items-center gap-2 rounded-control border border-dynamic/60 bg-dynamic/10 px-3 py-1.5 lg:mx-4">
               <span className="mr-auto text-sm">The filters differ from the saved ones.</span>
               <button className="btn btn-small btn-primary px-3" onClick={() => void saveChanges()} disabled={criteria.length === 0}>
@@ -328,7 +346,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             </div>
           )}
           {inner.length > 0 && !isFiltered(filters.area === ALL_AREAS ? { ...filters, area: null } : filters) && (
-            <ul data-still aria-label="Groups inside this one" className={`mt-1 mb-3 grid gap-2 px-3 lg:px-4 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
+            <ul data-still aria-label="Folders inside this one" className={`mt-1 mb-3 grid gap-2 px-3 lg:px-4 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
               {inner.map((g) => (
                 <li key={g.id} className="min-w-0">
                   <GroupTile library={library} group={g} wide={!tiled} listed />
@@ -348,7 +366,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
           {listed.length > 0 && shown.length === 0 && !library.loading && (
             <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
-              <p className="text-lg font-semibold">{away ? "Every game here has been placed" : dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
+              <p className="text-lg font-semibold">{away ? "Every game here has been placed" : dynamic && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
               {away ? (
                 <>
                   <p className="mt-2 text-soft">The games are in an intention or in the Collection. They return here when they are taken out.</p>
@@ -356,7 +374,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
                     Show placed games
                   </button>
                 </>
-              ) : dynamic?.group && !saved.edited ? (
+              ) : dynamic && !saved.edited ? (
                 <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the filters.</p>
               ) : (
                 <button className="btn mt-4" onClick={state.clear}>
@@ -366,31 +384,29 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             </div>
           )}
           {listed.length === 0 && inner.length === 0 && !library.loading && empty && <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">{empty}</div>}
-          {sections.map((section, s) => (
-            <div key={section.key}>
-              {section.title && <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
-              <div className={section.title ? "mt-2" : ""}>
-                <GameList
-                  entries={section.entries}
-                  display={display}
-                  tagNames={tagNames}
-                  money={money}
-                  period={view.period}
-                  selected={selected}
-                  onSelect={select}
-                  onRemove={group && remove}
-                  onRemoveLabel={removeLabel}
-                  onRecommend={recommend}
-                  onReply={answer}
-                  areas={library.areas}
-                  onIntend={intend}
-                  sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
-                  ad={s === 0}
-                  onOpen={open}
-                />
-              </div>
-            </div>
-          ))}
+          <GameList
+            sections={sections}
+            heading={(section) => <SectionHeading section={section} money={money} onSave={(appids) => setDialog({ kind: "create", appids, name: section.title })} />}
+            pinned
+            plans={plans}
+            onPlan={openPlan}
+            display={display}
+            tagNames={tagNames}
+            money={money}
+            period={view.period}
+            selected={selected}
+            onSelect={select}
+            onRemove={intention ? withdraw : group && remove}
+            removeFrom={intention ? (here === COLLECTION_ID ? "the Collection" : "the intention") : "the folder"}
+            onRemoveLabel={removeLabel}
+            onRecommend={recommend}
+            onReply={answer}
+            areas={library.areas}
+            onIntend={intend}
+            sorting={{ sort: view.sort, reversed: view.reversed, onSort: sortBy }}
+            ad
+            onOpen={open}
+          />
         </div>
         <div className="mt-8">
           <AdSpace place="banner" />
@@ -405,14 +421,15 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       {drag && drag.tag === undefined && <DropTray library={library} current={current} />}
       {drag && <Ghost ref={ghost} drag={drag} library={library} />}
 
+      {planned && <PlanDialog entry={planned} library={library} onIntend={intend} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "dynamic" && <DynamicDialog library={library} view={view} current={current} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "area" && <AreaDialog library={library} area={null} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
       {dialog?.kind === "group" && <NewGroupDialog library={library} parent={null} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
         <PickDialog
-          title={dialog.kind === "move" ? `Move ${plural(dialog.appids.length, "game")}` : `Save ${plural(dialog.appids.length, "game")} as a group`}
-          newLabel="New group"
+          title={dialog.kind === "move" ? `Move ${plural(dialog.appids.length, "game")}` : `Save ${plural(dialog.appids.length, "game")} as a folder`}
+          newLabel="New folder"
           initialName={dialog.name}
           maxLength={LIMITS.nameLength}
           choices={groupChoices(library, {
@@ -426,7 +443,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             const made = await actions.createGroup(name, dialog.appids);
             if (made) {
               clear();
-              report(`Group "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before);
+              report(`Folder "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before);
             }
             return made;
           }}
@@ -483,7 +500,7 @@ function DropTray({ library, current }: { library: Library; current: string | nu
           Collection
         </div>
       </div>
-      <p className="mb-2 text-sm text-soft">Or in a group</p>
+      <p className="mb-2 text-sm text-soft">Or in a folder</p>
       <div className="flex flex-wrap gap-2">
         {current !== null && (
           <div data-drop={DROP_WISHLIST} data-name="Wishlist" className={place}>
@@ -499,9 +516,9 @@ function DropTray({ library, current }: { library: Library; current: string | nu
               <span className="truncate">{pathName(library.groups, g.id)}</span>
             </div>
           ))}
-        <div data-drop={DROP_NEW} data-name="New group" className={place}>
+        <div data-drop={DROP_NEW} data-name="New folder" className={place}>
           <FolderPlus size={18} className="shrink-0 text-good" aria-hidden />
-          New group
+          New folder
         </div>
       </div>
     </div>
@@ -547,15 +564,15 @@ function Ghost({ ref, drag, library }: { ref: React.Ref<HTMLDivElement>; drag: D
 
 function SectionHeading({ section, money, onSave }: { section: { title: string; entries: Entry[] }; money: (amount: number) => string; onSave: (appids: number[]) => void }) {
   return (
-    <div className="mt-6 flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 lg:px-4">
+    <div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 px-3 pt-5 pb-2 lg:px-4">
       <h2 className="text-lg">{section.title}</h2>
       <div className="flex items-center gap-3">
         <span className="text-soft">
           {plural(section.entries.length, "game")}, {money(total(section.entries).final)}
         </span>
-        <button className="btn" onClick={() => onSave(section.entries.map((e) => e.appid))}>
+        <button className="btn btn-small px-3 text-sm" onClick={() => onSave(section.entries.map((e) => e.appid))}>
           <FolderPlus size={18} aria-hidden />
-          Save as group
+          Save section as folder
         </button>
       </div>
     </div>

@@ -1,10 +1,13 @@
 import { useEffect, type ReactNode } from "react";
 import type { Me } from "../../shared/types";
 import { INVITE, redirect } from "../lib/router";
+import { COLLECTION_ID } from "../lib/intentions";
+import { askNewList, useNewList } from "../lib/newList";
 import { changeTray } from "../lib/tray";
 import { Footer } from "../components/Header";
 import { Link, Notice, type Say } from "../components/ui";
 import { GameWindow } from "../components/GameWindow";
+import { NewListDialog } from "../components/NewListDialog";
 import { Workspace } from "../components/Workspace";
 import { PRIVACY_SETTINGS_URL } from "../lib/links";
 import { useLibrary, type Library as Loaded } from "../lib/useLibrary";
@@ -14,6 +17,7 @@ import { DynamicPage } from "./DynamicPage";
 import { FriendPage } from "./FriendPage";
 import { FriendsPage } from "./FriendsPage";
 import { GroupPage } from "./GroupPage";
+import { IntentionPage } from "./IntentionPage";
 import { InvitePage } from "./InvitePage";
 import { ProfilePage } from "./ProfilePage";
 import { SavingsPage } from "./SavingsPage";
@@ -29,19 +33,21 @@ interface Props {
 /** Holds the loaded wishlist and groups, so moving between pages does not load them again. */
 export function Library(props: Props) {
   const library = useLibrary(props.me, props.say);
+  const newList = useNewList();
   return (
     <>
       <Pages {...props} library={library} />
       {library.status === "ready" && <GameWindow library={library} say={props.say} />}
+      {library.status === "ready" && newList && <NewListDialog library={library} say={props.say} onClose={() => askNewList(false)} />}
     </>
   );
 }
 
-/** Messages about intentions lead here: to the wishlist, with the intentions open. */
-function ToIntentions() {
+/** Leads to the wishlist, and does something there. */
+function ToWishlist({ and }: { and?: () => void }) {
   useEffect(() => {
-    changeTray({ open: true });
     redirect("/");
+    and?.();
   }, []);
   return null;
 }
@@ -91,14 +97,22 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
       {page}
     </Workspace>
   );
-  if (path === "/intentions") return framed(null, <ToIntentions />);
-  const groupId = /^\/groups\/([\w-]+)$/.exec(path)?.[1];
+  // Messages about intentions lead here: to the wishlist, with the intentions open.
+  if (path === "/intentions") return framed(null, <ToWishlist and={() => changeTray({ open: true })} />);
+  const areaId = /^\/intentions\/([\w-]+)$/.exec(path)?.[1];
+  if (areaId) {
+    const area = library.areas.find((a) => a.id === areaId);
+    if (area || areaId === COLLECTION_ID) return framed(`area:${areaId}`, <IntentionPage key={areaId} library={library} area={area ?? null} say={say} />);
+    // The intention was deleted.
+    return framed(null, <ToWishlist />);
+  }
+  const groupId = /^\/folders\/([\w-]+)$/.exec(path)?.[1];
   const group = library.groups.find((g) => g.id === groupId);
   if (group) return framed(group.id, <GroupPage key={group.id} library={library} group={group} say={say} />);
   const dynamicId = /^\/dynamic\/([\w-]+)$/.exec(path)?.[1];
   const dynamic = library.dynamicGroups.find((g) => g.id === dynamicId);
   if (dynamic) return framed(`dynamic:${dynamic.id}`, <DynamicPage key={dynamic.id} library={library} group={dynamic} say={say} />);
-  if (path === "/dynamic") return framed("dynamic", <DynamicPage key="new" library={library} group={null} say={say} />);
+  if (path === "/dynamic") return framed(null, <ToWishlist and={() => askNewList(true)} />);
   const invite = INVITE.exec(path)?.[1];
   if (invite) return whole(<InvitePage key={invite} library={library} code={invite} say={say} />);
   if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);
@@ -123,7 +137,7 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
             </Link>
           }
         >
-          The group may have been deleted, the friend may have been removed, or the address may be incomplete.
+          The folder may have been deleted, the friend may have been removed, or the address may be incomplete.
         </Notice>
       </main>,
     );

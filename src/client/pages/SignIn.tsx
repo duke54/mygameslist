@@ -13,13 +13,13 @@ const FEATURES = [
   },
   {
     icon: FolderHeart,
-    title: "Build groups with a price",
-    text: "Collect games into groups such as a weekend with friends. Each group shows its total price and the current saving.",
+    title: "Build folders with a price",
+    text: "Collect games into folders such as a weekend with friends. Each folder shows its total price and the current saving.",
   },
   {
     icon: PiggyBank,
     title: "See the money saved",
-    text: "The saving on every game that was acquired is kept, for each game, each group and in total.",
+    text: "The saving on every game that was acquired is kept, for each game, each folder and in total.",
   },
   {
     icon: BellRing,
@@ -54,7 +54,7 @@ export function SignIn({ invite }: { /** The code of the invitation link that wa
             <div className="my-auto max-w-[560px] py-14">
               <h1 className="text-[clamp(2.1rem,5vw,3.4rem)]">Turn a Steam wishlist into a plan</h1>
               <p className="mt-5 max-w-[46ch] text-lg text-ink/85">
-                Sort every wishlisted game into groups, decide what to do with each one, and get them on Steam once the time and the price are right.
+                Sort every wishlisted game into folders, decide what to do with each one, and get them on Steam once the time and the price are right.
               </p>
               {inviter && (
                 <p className="mt-6 flex items-center gap-3 rounded-card border border-link bg-page/90 p-3 text-lg">

@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "My Games List guide",
-  "description": "Leads through a group of games on Steam one store page at a time. Every step on Steam stays with the person.",
+  "description": "Leads through a folder of games on Steam one store page at a time. Every step on Steam stays with the person.",
   "version": "0.5.0",
   "minimum_chrome_version": "116",
   "permissions": ["sidePanel", "storage"],

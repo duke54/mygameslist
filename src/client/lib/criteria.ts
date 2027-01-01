@@ -59,9 +59,9 @@ export function describe(f: Filters, period: Period, { money, tagNames, groups, 
 }
 
 function folderText(folder: string, groups: Library["groups"]): string {
-  if (folder === ON_WISHLIST) return "Not in a group";
+  if (folder === ON_WISHLIST) return "Not in a folder";
   const path = pathTo(groups, folder);
-  return path.length ? `In "${path.map((g) => g.name).join(" / ")}"` : "In a deleted group";
+  return path.length ? `In "${path.map((g) => g.name).join(" / ")}"` : "In a deleted folder";
 }
 
 /** A name made from the criteria, cut at a whole criterion where possible. */

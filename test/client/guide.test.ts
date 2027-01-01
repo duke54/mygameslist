@@ -8,7 +8,7 @@ const start = (...ids: number[]) => begin(toRequest("Co-op", ids.map((id) => gam
 
 const added = (guide: Guide) => sumOf(addedGames(guide));
 
-describe("buying a group one game at a time", () => {
+describe("buying a folder one game at a time", () => {
   it("goes from game to game and ends after the last answer", () => {
     let guide = start(1, 2, 3);
     guide = answer(guide, "added");

@@ -16,16 +16,19 @@ export interface FilterProps {
   library: Library;
   /** The games that the filters apply to. */
   entries: Entry[];
-  /** "recommended" has its own choice of friends. "dynamic" draws from every folder. */
-  kind: "folder" | "recommended" | "dynamic";
+  /** "recommended" has its own choice of friends. "dynamic" and "intention" draw from every folder. */
+  kind: "folder" | "recommended" | "dynamic" | "intention";
   state: ViewState;
   criteria: Criterion[];
-  /** Set for the page of a dynamic list. `group` is null for a new one. */
-  dynamic?: { group: DynamicGroup | null } | undefined;
+  /** Set for the page of a dynamic list. */
+  dynamic?: { group: DynamicGroup } | undefined;
   /** Offers to list the games of the groups inside this one as well. */
   hasInner: boolean;
   onSave: () => void;
-  onSaveAs: () => void;
+  /** Offers to save the filters as a new dynamic list. */
+  onSaveAs?: (() => void) | undefined;
+  /** Leaves out the buttons, and spreads the menus over several columns. For the window of a new dynamic list. */
+  spread?: boolean;
 }
 
 /** Lists longer than this show their most common choices, and find the others by name. */
@@ -37,7 +40,7 @@ const REVIEWS = [70, 80, 90, 95];
 const toggled = <T,>(list: readonly T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
 
 /** Everything that decides which games the list contains, in the order and with the names of Steam's search. Sorting has its own row. */
-export function FilterColumn({ library, entries, kind, state, criteria, dynamic, hasInner, onSave, onSaveAs }: FilterProps) {
+export function FilterColumn({ library, entries, kind, state, criteria, dynamic, hasInner, onSave, onSaveAs, spread = false }: FilterProps) {
   const { filter, clear, change, reset, edited } = state;
   const { filters: f, period } = state.view;
   const { places, labels, tagNames } = library;
@@ -59,7 +62,6 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
   }, [entries, tagNames]);
   const highest = useMemo(() => Math.max(0, ...entries.map((e) => e.price?.final ?? 0)), [entries]);
   const friends = kind !== "recommended" && entries.some((e) => e.recs.length > 0);
-  const isNew = dynamic?.group === null;
   const saved = dynamic?.group;
   const nothing = criteria.length === 0;
   const priced = entries.filter((e) => e.price);
@@ -77,41 +79,39 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
   return (
     <div className="grid grid-cols-[minmax(0,1fr)]">
       <div className="grid grid-cols-[minmax(0,1fr)] gap-2 pb-2.5">
-        <div className="relative">
-          <Search size={18} className="pointer-events-none absolute left-3 top-3.5 text-soft" aria-hidden />
-          <input type="search" placeholder="Find by name" aria-label="Find by name" className="field pl-10" value={f.text} onChange={(e) => filter({ text: e.target.value })} />
-        </div>
-        {hasInner && <Check label="Include groups inside this one" checked={f.deep} onChange={(deep) => filter({ deep })} />}
-        {saved && edited ? (
-          <div className="grid grid-cols-2 gap-2">
-            <button className="btn btn-primary px-2" onClick={onSave} disabled={nothing}>
-              <Save size={18} aria-hidden />
-              Save
-            </button>
-            <button className="btn px-2" onClick={reset}>
-              <Undo2 size={18} aria-hidden />
-              Undo
-            </button>
-            <button className="btn col-span-2 px-2" onClick={onSaveAs} disabled={nothing}>
-              <ListFilter size={18} className="text-dynamic" aria-hidden />
-              Save as a new list
-            </button>
-          </div>
-        ) : (
-          <div className="flex gap-1.5 text-sm">
-            {!saved && (
-              <button className={`btn min-w-0 flex-1 gap-1.5 px-2 ${isNew ? "btn-primary" : "border-dynamic/70"}`} onClick={onSaveAs} disabled={nothing} title={nothing ? "Choose at least one filter first" : "Saves the filters as a list that keeps itself up to date"}>
-                <ListFilter size={18} className={isNew ? "" : "text-dynamic"} aria-hidden />
-                Save as dynamic list
+        {!spread && (
+          <div className="grid grid-cols-2 gap-2 text-sm">
+            {saved && edited && (
+              <>
+                <button className="btn btn-primary px-2" onClick={onSave} disabled={nothing}>
+                  <Save size={18} aria-hidden />
+                  Save
+                </button>
+                <button className="btn px-2" onClick={reset}>
+                  <Undo2 size={18} aria-hidden />
+                  Undo
+                </button>
+              </>
+            )}
+            {onSaveAs && (!saved || edited) && (
+              <button className="btn col-span-2 gap-1.5 border-dynamic/70 px-2" onClick={onSaveAs} disabled={nothing} title={nothing ? "Choose at least one filter first" : "Saves the filters as a list that keeps itself up to date"}>
+                <ListFilter size={18} className="text-dynamic" aria-hidden />
+                {saved ? "Save as a new list" : "Save filters as dynamic list"}
               </button>
             )}
-            <button className={`btn px-2.5 ${saved ? "flex-1" : ""}`} onClick={clear} disabled={nothing} aria-label="Clear all filters" title="Clear all filters">
-              {saved ? "Clear all" : "Clear"}
+            <button className="btn btn-small col-span-2 px-2" onClick={clear} disabled={nothing}>
+              Clear filters
             </button>
           </div>
         )}
+        <div className="relative">
+          <Search size={18} className="pointer-events-none absolute left-3 top-3.5 text-soft" aria-hidden />
+          <input type="search" placeholder="Find game by name" aria-label="Find game by name" className="field pl-10" value={f.text} onChange={(e) => filter({ text: e.target.value })} />
+        </div>
+        {hasInner && <Check label="Include folders inside this one" checked={f.deep} onChange={(deep) => filter({ deep })} />}
       </div>
 
+      <div className={spread ? "gap-x-7 sm:columns-2 lg:columns-3 [&>*]:break-inside-avoid" : "grid grid-cols-[minmax(0,1fr)]"}>
       <Fold id="price" title="Filter by price" used={used(f.maxPrice !== null) + used(f.onSale) + used(f.hideFree) + used(f.minDiscount !== null) + used(f.atLow)} open>
         <PriceLimit highest={highest} value={f.maxPrice} money={library.money} onChange={(maxPrice) => filter({ maxPrice })} />
         <hr className="my-1.5 border-line" />
@@ -146,28 +146,30 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         </Long>
       </Fold>
 
-      <Fold id="intention" title="Filter by intention" used={used(f.area !== null)} open>
-        <Pick
-          label="Intention"
-          hidden
-          any="Games not placed yet"
-          value={f.area}
-          options={[[ALL_AREAS, "All games, placed or not"], ...library.areas.map((a) => [a.id, a.title]), ...(f.area === NO_AREA ? [[NO_AREA, "No intention yet"]] : []), ...(f.area !== null && f.area !== NO_AREA && f.area !== ALL_AREAS && !library.areas.some((a) => a.id === f.area) ? [[f.area, "A removed intention"]] : [])]}
-          onChange={(v) => filter({ area: v || null })}
-        />
-      </Fold>
+      {kind !== "intention" && (
+        <Fold id="intention" title="Filter by intention" used={used(f.area !== null)} open>
+          <Pick
+            label="Intention"
+            hidden
+            any="Games not placed yet"
+            value={f.area}
+            options={[[ALL_AREAS, "All games, placed or not"], ...library.areas.map((a) => [a.id, a.title]), ...(f.area === NO_AREA ? [[NO_AREA, "No intention yet"]] : []), ...(f.area !== null && f.area !== NO_AREA && f.area !== ALL_AREAS && !library.areas.some((a) => a.id === f.area) ? [[f.area, "A removed intention"]] : [])]}
+            onChange={(v) => filter({ area: v || null })}
+          />
+        </Fold>
+      )}
 
       {kind !== "folder" && (
-        <Fold id="folder" title="Filter by group" used={used(f.folder !== null)} open>
+        <Fold id="folder" title="Filter by folder" used={used(f.folder !== null)} open>
           <Pick
-            label="Group"
+            label="Folder"
             hidden
             value={f.folder}
-            any="Wishlist and all groups"
+            any="Wishlist and all folders"
             options={[
-              [ON_WISHLIST, "Only games in no group"],
+              [ON_WISHLIST, "Only games in no folder"],
               ...tree(library.groups).map(({ group }) => [group.id, pathName(library.groups, group.id)]),
-              ...(f.folder !== null && f.folder !== ON_WISHLIST && !library.groups.some((g) => g.id === f.folder) ? [[f.folder, "A deleted group"]] : []),
+              ...(f.folder !== null && f.folder !== ON_WISHLIST && !library.groups.some((g) => g.id === f.folder) ? [[f.folder, "A deleted folder"]] : []),
             ]}
             onChange={(v) => filter({ folder: v || null })}
           />
@@ -238,6 +240,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
           {({ id, name }) => <Check key={id} label={name} count={counts.languages.get(id) ?? 0} checked={f.languages.includes(id)} onChange={() => filter({ languages: toggled(f.languages, id) })} />}
         </Long>
       </Fold>
+      </div>
     </div>
   );
 }
@@ -406,7 +409,7 @@ function PriceLimit({ highest, value, money, onChange }: { highest: number; valu
 export function FilterAside(props: FilterProps) {
   return (
     <aside data-still aria-label="Filters" className="self-stretch border-l border-line bg-panel">
-      <div className="sticky top-[calc(var(--bar)+4rem)] max-h-[calc(100dvh-var(--bar)-4rem-var(--tray))] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
+      <div className="sticky top-(--top-head) max-h-[calc(100dvh-var(--top-head)-var(--tray))] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
         <FilterColumn {...props} />
         <AdSpace place="filters" />
       </div>

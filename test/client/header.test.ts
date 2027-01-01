@@ -49,7 +49,7 @@ describe("groups", () => {
     expect(sameName("Co-op", "Coop")).toBe(false);
   });
 
-  it("leave out selected groups that lie in another selected one", () => {
+  it("leave out selected folders that lie in another selected one", () => {
     const group = (id: string, parent: string | null) => ({ id, parent, name: id, appids: [], shareSlug: null, alert: null, icon: null }) as Group;
     const groups = [group("a", null), group("b", "a"), group("c", "b"), group("d", null)];
     expect(outermost(groups, new Set(["a", "c", "d"])).map((g) => g.id)).toEqual(["a", "d"]);

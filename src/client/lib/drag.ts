@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { followDrags, type Handlers, type Motion } from "./pointer";
+import { listTop } from "./stack";
 
 /**
  * Desktop-style selecting and dragging for a list of games.
@@ -51,7 +52,6 @@ export interface Drag {
 /** Distance from the edge of the window at which scrolling starts, and its greatest speed in pixels per frame. */
 const EDGE = 70;
 const SPEED = 18;
-const HEADER = 48;
 /** How far outside the list of groups a dragged group can still be dropped. */
 const NEAR = 60;
 const STILL = "input, select, textarea, label, nav, dialog, [data-still]";
@@ -78,9 +78,8 @@ function scroll(m: Motion, under: Element | null, area: Element, box: boolean) {
     // The list stays where it is while the pointer is over a folder or the tray.
     if (inner || under?.closest('nav, [data-bottom], [data-drop]:not([data-drop="list"])')) return;
   }
-  const top = area.querySelector("[data-top]")?.getBoundingClientRect();
   const bottom = area.querySelector("[data-bottom]")?.getBoundingClientRect();
-  window.scrollBy(0, pull(m.y, top && top.top <= HEADER + 1 ? top.bottom : HEADER, bottom?.height ? Math.min(bottom.top, innerHeight) : innerHeight));
+  window.scrollBy(0, pull(m.y, listTop(), bottom?.height ? Math.min(bottom.top, innerHeight) : innerHeight));
 }
 
 type Box = RefObject<HTMLDivElement | null>;

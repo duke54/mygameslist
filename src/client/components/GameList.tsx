@@ -2,14 +2,22 @@ import { useMemo, useState, type ReactNode } from "react";
 import { ArrowDown, ArrowUp } from "lucide-react";
 import type { Display, Layout } from "../lib/display";
 import type { GameTab } from "../lib/gameWindow";
-import { SORTS, type Entry, type SortKey } from "../lib/games";
+import { SORTS, type Entry, type Section, type SortKey } from "../lib/games";
+import type { Placed } from "../lib/intentions";
 import { GameDialog } from "./GameDialog";
 import { CardItem, ChipItem, GridItem, RowItem, TileItem } from "./GameItems";
 import type { ItemProps } from "./GameParts";
 import { AdSpace } from "./ui";
 
-interface Props extends Pick<ItemProps, "tagNames" | "areas" | "onIntend" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "onRecommend" | "onReply"> {
-  entries: Entry[];
+interface Props extends Pick<ItemProps, "tagNames" | "areas" | "onIntend" | "money" | "period" | "onSelect" | "onRemoveLabel" | "onRemove" | "removeFrom" | "onPlan" | "onRecommend" | "onReply"> {
+  /** The games in their sections. A list without sections has a single one without a title. */
+  sections: Section[];
+  /** Draws the line above a section that has a title. */
+  heading?: (section: Section) => ReactNode;
+  /** Keeps the column titles in view below the parts that stay above the list. */
+  pinned?: boolean;
+  /** What is planned for the games that were placed in an intention. */
+  plans?: ReadonlyMap<number, Placed>;
   display: Display;
   selected?: ReadonlySet<number>;
   /** Adds an advertisement space among the games. */
@@ -45,7 +53,7 @@ const BOXES: Record<Exclude<Layout, "grid">, [string, string]> = {
 /** Games shown before the advertisement space: [full, compact]. */
 const BEFORE_AD: Record<Layout, [number, number]> = { rows: [8, 14], cards: [8, 12], tiles: [12, 24], grid: [12, 20], chips: [30, 40] };
 
-export function GameList({ entries, display, selected, ad = false, onOpen, sorting, ...shared }: Props) {
+export function GameList({ sections, heading, pinned = false, plans, display, selected, ad = false, onOpen, sorting, ...shared }: Props) {
   const [open, setOpen] = useState<number | null>(null);
   const { onDetails, onReviews, onPrices } = useMemo(
     () => ({
@@ -55,51 +63,74 @@ export function GameList({ entries, display, selected, ad = false, onOpen, sorti
     }),
     [onOpen],
   );
-  if (entries.length === 0) return null;
+  if (!sections.some((s) => s.entries.length > 0)) return null;
   const { layout, compact } = display;
   const size = compact ? 1 : 0;
   const Item = ITEMS[layout];
 
-  const items: ReactNode[] = entries.map((entry) => (
-    <Item key={entry.appid} {...shared} entry={entry} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={onDetails} />
-  ));
-  // A short list ends before this space, right above the one at the end of the page.
-  if (ad && items.length > BEFORE_AD[layout][size]) {
-    const space = <AdSpace place="inline" />;
-    items.splice(
-      BEFORE_AD[layout][size],
-      0,
-      layout === "grid" ? (
-        <tr key="ad" className="border-t border-line">
-          <td colSpan={11} className="max-w-0 py-3">
+  const itemsOf = (entries: Entry[], first: boolean) => {
+    const items: ReactNode[] = entries.map((entry) => (
+      <Item key={entry.appid} {...shared} entry={entry} plan={plans?.get(entry.appid)} compact={compact} selected={selected?.has(entry.appid) ?? false} onReviews={onReviews} onPrices={onPrices} onDetails={onDetails} />
+    ));
+    // A short list ends before this space, right above the one at the end of the page.
+    if (ad && first && items.length > BEFORE_AD[layout][size]) {
+      const space = <AdSpace place="inline" />;
+      items.splice(
+        BEFORE_AD[layout][size],
+        0,
+        layout === "grid" ? (
+          <tr key="ad" className="border-t border-line">
+            <td colSpan={COLUMNS} className="max-w-0 py-3">
+              {space}
+            </td>
+          </tr>
+        ) : (
+          <li key="ad" className="col-span-full w-full py-2">
             {space}
-          </td>
-        </tr>
-      ) : (
-        <li key="ad" className="col-span-full w-full py-2">
-          {space}
-        </li>
-      ),
-    );
-  }
+          </li>
+        ),
+      );
+    }
+    return items;
+  };
 
-  const game = open !== null && entries.find((e) => e.appid === open);
+  const game = open !== null && sections.flatMap((s) => s.entries).find((e) => e.appid === open);
   return (
     <div className="@container">
       {layout === "grid" ? (
+        // One table for all sections, so that its columns line up and its titles stay above every one of them.
         <table className="w-full border-collapse text-sm">
-          <GridHead select={shared.onSelect !== undefined} own={shared.onIntend !== undefined} low={shared.period !== null} sorting={sorting} />
-          <tbody>{items}</tbody>
+          <GridHead select={shared.onSelect !== undefined} own={shared.onIntend !== undefined} low={shared.period !== null} sorting={sorting} pinned={pinned} />
+          {sections.map((section, s) => (
+            <tbody key={section.key}>
+              {section.title && (
+                <tr data-section={section.key}>
+                  <th colSpan={COLUMNS} scope="colgroup" className="max-w-0 p-0 text-left text-base font-medium">
+                    {heading?.(section)}
+                  </th>
+                </tr>
+              )}
+              {itemsOf(section.entries, s === 0)}
+            </tbody>
+          ))}
         </table>
       ) : (
-        <ul className={BOXES[layout][size]}>{items}</ul>
+        sections.map((section, s) => (
+          <div key={section.key} data-section={section.key}>
+            {section.title && heading?.(section)}
+            <ul className={BOXES[layout][size]}>{itemsOf(section.entries, s === 0)}</ul>
+          </div>
+        ))
       )}
       {game && <GameDialog {...shared} entry={game} onClose={() => setOpen(null)} />}
     </div>
   );
 }
 
-function GridHead({ select, own, low, sorting }: { select: boolean; /** The person's own games have intentions and tags. */ own: boolean; low: boolean; sorting?: Sorting }) {
+/** More than the table can have, for lines that go across all of it. */
+const COLUMNS = 11;
+
+function GridHead({ select, own, low, sorting, pinned }: { pinned: boolean; select: boolean; /** The person's own games have intentions and tags. */ own: boolean; low: boolean; sorting?: Sorting }) {
   const column = (sort: SortKey, title: string, className: string) => {
     const active = sorting?.sort === sort;
     const ascending = (SORTS[sort].first === "asc") !== sorting?.reversed;
@@ -118,12 +149,12 @@ function GridHead({ select, own, low, sorting }: { select: boolean; /** The pers
     );
   };
   const plain = (title: string, className: string) => (
-    <th scope="col" className={`px-2 text-left font-semibold ${className}`}>
+    <th scope="col" className={`px-2 text-left font-semibold whitespace-nowrap ${className}`}>
       {title}
     </th>
   );
   return (
-    <thead className="border-b border-line text-soft">
+    <thead {...(pinned && { "data-top": "" })} className={`grid-head text-soft ${pinned ? "sticky top-(--top-list) z-6" : ""}`}>
       <tr>
         {select && (
           <th scope="col">

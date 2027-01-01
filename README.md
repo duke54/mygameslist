@@ -2,7 +2,7 @@
 
 A website that turns a Steam wishlist into a plan, in three steps:
 
-1. **Sort** the wishlist into groups and dynamic lists by what the games are.
+1. **Sort** the wishlist into folders and dynamic lists by what the games are.
 2. **Decide** on an intention for each game, such as "Get first" or "Wait for a lower price".
 3. **Get** the games on Steam with a guide: at once, together with friends, or when the price is low enough.
 
@@ -11,24 +11,24 @@ A website that turns a Steam wishlist into a plan, in three steps:
 - Signs in through Steam and loads the public wishlist with prices, discounts, reviews and tags.
 - Sorts by discount, price, Steam rank, user reviews, release date, sale end, and lowest price since the last sale, in the last year or ever.
 - Shows a game's whole page in a window above the list: videos, images, description, user reviews, price history, news, editions, add-ons, achievements and system requirements. A small panel leads through its discussions and guides on Steam and back.
-- Filters in a column beside the list, with the menus of Steam's own search: price, tags, types, number of players, features, controllers, accessibility, Steam Deck, VR, operating system and languages. Added to these are custom tags, discount, lowest price, review score, release status, groups and friends' recommendations.
+- Filters in a column beside the list, with the menus of Steam's own search: price, tags, types, number of players, features, controllers, accessibility, Steam Deck, VR, operating system and languages. Added to these are custom tags, discount, lowest price, review score, release status, folders and friends' recommendations.
 - Saves filters as dynamic lists, which always hold the games that meet them.
 - Opens every list with a header of one line, which unfolds into tabs, such as sales, price drops since the last visit, upcoming releases, friends and budget. Tabs can be added, removed and put in another order.
-- Keeps what a person intends to do with a game apart from its group: a bar at the bottom of the page holds an area for each intention. Games are dragged there and still stay in their group.
+- Keeps what a person intends to do with a game apart from its folder: intentions are a second set of folders beside the first. Each opens in the list like any other folder, and adds tools that carry the intention out, such as asking friends. A game can be in a folder of both sets at the same time.
 - Asks friends whether they would get a game too, and reports when a price is low enough.
 - Shows games as a list with sortable columns, covers, rows, cards or chips, each in a full or compact size.
 - Has a light and a dark look, and an "Inventory" look in the style of a role-playing game.
-- Splits the list into sections, such as price ranges or Steam tags. Any section can be saved as a group.
-- Works like a desktop program. The wishlist and the groups are folders, and each game is in one of them at a time. Groups can lie inside groups. Games are dragged from folder to folder, several at once after drawing a box around them.
-- Gathers games in a "Collection" beside the intentions, for games that belong together in some way that has no name yet. It can be saved as a group.
+- Splits the list into sections, such as price ranges or Steam tags. A menu of the section titles leads to each of them, and any section can be saved as a folder.
+- Works like a desktop program. Each game is on the wishlist or in one folder at a time, and folders can lie inside folders. Games are dragged from folder to folder, several at once after drawing a box around them.
+- Gathers games in a "Collection" beside the intentions, for games that belong together in some way that has no name yet. It can be saved as a folder.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
-- Watches a group and reports when its total falls to an amount, enough of its games are on sale, a game reaches its lowest price since a chosen date, or a sale is about to end. Reports appear on the Alerts page and, where turned on, as notifications.
+- Watches a folder and reports when its total falls to an amount, enough of its games are on sale, a game reaches its lowest price since a chosen date, or a sale is about to end. Reports appear on the Alerts page and, where turned on, as notifications.
 - Plans a budget: for a given amount, picks the best set of games by wishlist rank, reviews, savings or number of games.
-- Gives each group a page with a total price, links to Steam and its app, and an optional shared link.
-- Leads through a group on Steam one game at a time, with a small panel that floats above the Steam page. The panel shows the standard price, the expected price and the savings of each game and of the whole group.
-- Keeps a history of the games acquired, with the money saved on each game, on each group and in total.
+- Gives each folder a page with a total price, links to Steam and its app, and an optional shared link.
+- Leads through a folder on Steam one game at a time, with a small panel that floats above the Steam page. The panel shows the standard price, the expected price and the savings of each game and of the whole folder.
+- Keeps a history of the games acquired, with the money saved on each game, on each folder and in total.
 - Shows the price history of a game as a chart, and today's price in other shops such as Epic Games Store and GOG. A click on any price opens both.
 - Records prices over time. Past prices can be imported from IsThereAnyDeal with an API key.
 
@@ -73,7 +73,7 @@ Real friends need an address that they can reach: the home network address descr
 
 ### Sale alerts
 
-Prices for watched groups are checked once an hour, and only while the site is running. On a computer, the first check comes about a minute after the start. A group is reported at most once a day.
+Prices for watched folders are checked once an hour, and only while the site is running. On a computer, the first check comes about a minute after the start. A folder is reported at most once a day.
 
 Notifications can be turned on under "Alerts". Browsers allow them only at `localhost` or a secure (`https`) address:
 
@@ -93,28 +93,28 @@ With the phone on the same home network as the computer:
 2. On the phone, open the "Network" address that is printed, such as `http://192.168.1.20:5173`. If several are printed, the one that starts with the same numbers as the phone's own address is correct.
 3. Optional: add the page to the phone's home screen from the browser menu.
 
-The computer can use the site at the same time at <http://localhost:5173>, with the same groups and tags. Any device on the home network can open the page while this runs, so use it on trusted networks only. If the phone cannot connect, check that the firewall allows Node.js on private networks and that a VPN is not blocking local devices.
+The computer can use the site at the same time at <http://localhost:5173>, with the same folders and tags. Any device on the home network can open the page while this runs, so use it on trusted networks only. If the phone cannot connect, check that the firewall allows Node.js on private networks and that a VPN is not blocking local devices.
 
 This command shows a finished copy of the site. After changing the code, run it again.
 
-## Groups, intentions, tags and dynamic lists
+## Folders, intentions, tags and dynamic lists
 
 | | What it is for | Games |
 | --- | --- | --- |
-| Group | The place where a game is kept, like a folder. Up to five levels of groups inside groups. | Each game is in one group, or on the wishlist |
-| Intention | What to do with a game. See the next section. | A game can have one, and keeps its group and tags |
+| Folder | The place where a game is kept. Up to five levels of folders inside folders. | Each game is in one folder, or on the wishlist |
+| Intention | What to do with a game. See the next section. | A game can have one, and keeps its folder and tags |
 | Tag | What a game is like. A new one can be made under "New tag, manage tags" or by dropping games on the header. Tags named "Mechanic: stealth" and "Mechanic: puzzle" are shown under the heading "Mechanic". | A game can have many |
 | Dynamic list | A saved search, defined by its filters only | Worked out whenever the page is open |
 
-Every group has a name of its own. A name that exists already, in whatever case, is refused, and the window for moving games offers the existing group instead. A group can carry one of more than 200 icons in nine colours, chosen in its menu. They are listed by section in `src/client/components/IconSet.tsx`, where more can be added.
+Every folder has a name of its own. A name that exists already, in whatever case, is refused, and the window for moving games offers the existing folder instead. A folder can carry one of more than 200 icons in nine colours, chosen in its menu. They are listed by section in `src/client/components/IconSet.tsx`, where more can be added.
 
-There are no separate categories. A group at the top level does the work of one that a game belongs to, and a tag heading the work of one that several games share.
+There are no separate categories. A folder at the top level does the work of one that a game belongs to, and a tag heading the work of one that several games share.
 
-Everything done with a group includes the groups inside it: totals, alerts, shared links, recommendations and the guide. A game leaves its group when it is moved, or once it is confirmed as acquired. Deleting a group moves its games and the groups inside it up one level.
+Everything done with a folder includes the folders inside it: totals, alerts, shared links, recommendations and the guide. A game leaves its folder when it is moved, or once it is confirmed as acquired. Deleting a folder moves its games and the folders inside it up one level.
 
 Filters decide what a list contains, and sorting only the order in which it is read. Several tags, features, players or accessibility choices must all match. One match is enough among types, operating systems, languages and Deck results. This is how Steam's search combines them. The minus sign beside a tag leaves its games out. Steam does not tell other sites which items a person ignores, so that filter is missing. The names and numbers of Steam's features are in `src/client/lib/facets.ts`.
 
-"Save as dynamic list" is at the top of the filters, and "New dynamic list" is in the left column. The games of such a list join and leave by themselves and stay in the groups they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal groups only.
+"Save filters as dynamic list" is at the top of the filters. "New dynamic list" in the left column opens a window with a name and every filter. The games of such a list join and leave by themselves and stay in the folders they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal folders only.
 
 "Lowest price" sets what a price is compared with:
 
@@ -124,9 +124,11 @@ Filters decide what a list contains, and sorting only the order in which it is r
 
 A game takes part once more than one price is on record for it. Without imported prices, that is after its price has changed for the first time.
 
+The top of a list stays in place while the list scrolls below it: the toolbar, the name with its prices, the sorting, the line with "Select all", the section titles and the column titles. Each part reports its height (`src/client/lib/stack.ts`), and `theme.css` adds them up. On phones and in low windows only the line with "Select all", the section titles and the column titles stay.
+
 ## Intentions
 
-Groups say what games are, and intentions say what happens to them. The two are kept apart: an intention stands outside all groups, and a game that gets one still belongs to its group and keeps its tags.
+Folders say what games are, and intentions say what happens to them. The two are kept apart: an intention stands outside all folders, and a game that gets one still belongs to its folder and keeps its tags.
 
 Everyone starts with four areas. Their titles, order and number can be changed, and an area of one's own can be added. Each follows one of these rules:
 
@@ -139,9 +141,13 @@ Everyone starts with four areas. Their titles, order and number can be changed, 
 
 A game is given an intention by dragging it onto the bar, with "Decide…" in its row, with "Intention" in the toolbar for several games, or in the game's window. Games that were acquired leave their intention. Lists can be filtered and split by intention.
 
-A game that was placed in an intention or in the Collection is no longer shown in its list, so that the list holds what is still to be decided. It still belongs there: it counts in the number, total, alerts and shared link of its group. A game lies in one of these places at a time. It is back in its list as soon as it is taken out, by dragging it onto the list, with "Clear" for a whole area, or by choosing "No intention yet". The line above a list says how many games are placed and can show them. They also appear when an intention is chosen in the filters, and when a list is split by intention. The rule is `onScreen` in `src/client/lib/games.ts`.
+The folders and the intentions are two structures of the same kind, side by side. Every game is somewhere in both: in a folder or on the wishlist, and in an intention or in none. Games without an intention have no list of their own there, because the lists of the first structure show them. The intention belongs to the folder, not to the game: choosing one for a game in the column "Intention" puts the game into that folder.
 
-The bar is at the bottom of the page, because it can then be reached from every list and slides open without covering the groups. "View" can move the intentions into the left column instead. On phones they have a button at the bottom of the screen, and appear as places to drop a game while it is dragged.
+An intention opens in the list with a click on its name, in the left column, in the bar, or in the panel. It has the same header, sorting, sections, filters and actions as any folder. Below its name it has a strip with the tools for its intention, such as "Ask friends" or the price that is waited for. New tools belong there: `Tools` in `src/client/pages/IntentionPage.tsx`. The Collection opens in the same way.
+
+A game that was placed in an intention or in the Collection is not shown in the list of its folder, so that the list holds what is still to be decided. It still belongs there: it counts in the number, total, alerts and shared link of its folder. A game lies in one of these places at a time. It is back in its list as soon as it is taken out, by dragging it onto the list, with "Clear" for a whole intention, or by choosing "No intention yet". The line above a list says how many games are placed and can show them. They also appear when an intention is chosen in the filters, and when a list is split by intention. The rule is `onScreen` in `src/client/lib/games.ts`.
+
+The bar at the bottom of the page takes games in from every list. "Intentions" in the bar, or "Panel" in the left column, slides open a panel with all of them side by side. "View" can leave the bar out. On phones the panel has a button at the bottom of the screen, and the intentions appear as places to drop a game while it is dragged.
 
 The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
 
@@ -152,34 +158,34 @@ The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
 | Select a game | Click its image or background | Tap its image or background |
 | Open its details | Click its title | Tap its title |
 | Select several | Drag a box, or Shift-click the last one | Tap each one |
-| Select several groups | Drag a box, "Select" above the groups, or Ctrl-click and Shift-click | "Select groups", then tap each one |
+| Select several folders | Drag a box, "Select" above the folders, or Ctrl-click and Shift-click | "Select folders", then tap each one |
 | Select all, or none | Ctrl+A, Escape | "Select all", the X in the bar |
 | Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
 | Give an intention | Drag them onto one, "Decide…" in the list, or "Intention" | Press and hold, then drag, "Decide…", or "Intention" |
 | Add games to the Collection | Drag them onto it, or "Collect" | Press and hold, then drag, or "Collect" |
 | Tag games | Drag them onto a tag in the header, drag the tag onto a game, or "Tag" | Press and hold a tag, then drag, or "Tag" |
-| Change the order of groups | Drag a group between two others, or Alt with the up and down keys | Press and hold, then drag |
-| Put a group inside another | Drag it onto the other, or Alt with the right key. Alt with the left key takes it out | "Move into a group" in its menu |
+| Change the order of folders | Drag a folder between two others, or Alt with the up and down keys | Press and hold, then drag |
+| Put a folder inside another | Drag it onto the other, or Alt with the right key. Alt with the left key takes it out | "Move into a folder" in its menu |
 
 A box starts on empty parts of the page and on the background of a game. Dragging from a game's image or title moves the game instead. With Shift or Ctrl held down, a box can start anywhere.
 
-In the column of groups, a box starts beside the text of a group or on the empty page around the column. Dragging the icon or the text moves the group, together with the other selected ones. After "Select", a box starts on every group that is not selected. A box also selects the groups in the header and in the list. One that touches both games and groups selects the games.
+In the column of folders, a box starts beside the text of a folder or on the empty page around the column. Dragging the icon or the text moves the folder, together with the other selected ones. After "Select", a box starts on every folder that is not selected. A box also selects the folders in the header and in the list. One that touches both games and folders selects the games.
 
-The games of selected groups can be opened on Steam in one go. The groups can also be moved into another group, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
+The games of selected folders can be opened on Steam in one go. The folders can also be moved into another folder, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
-Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Games in the Collection are out of sight in the lists, like those with an intention, and return in the same ways. The Collection is kept in the browser, so each device has its own.
+Games dropped on "New folder" start a folder called "New folder 1", "New folder 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Games in the Collection are out of sight in the lists, like those with an intention, and return in the same ways. The Collection is kept in the browser, so each device has its own.
 
 ## The tabs of the header
 
 | Tab | Contents |
 | --- | --- |
 | Overview | The most important numbers of the open list |
-| Groups | All groups, to open or to drop games on |
-| Unsorted | The newest games without a group, and ideas for groups from their Steam tags |
+| Folders | All folders, to open or to drop games on |
+| Unsorted | The newest games without a folder, and ideas for folders from their Steam tags |
 | Sales | Sales that end soon and the largest discounts |
 | Price drops | Games that have become cheaper since the last visit with this browser. A visit ends after an hour without the site. |
 | Upcoming | Games that are not out yet, the next one first |
-| Alerts | Watched groups and the newest reports |
+| Alerts | Watched folders and the newest reports |
 | My tags | Custom tags, to filter by, to drop games on, or to drag onto games |
 | Friends | Recommendations, answers and new friends |
 | Budget | The best set of games for an amount |
@@ -203,15 +209,15 @@ A click on a game's title opens its page above the list. The list keeps its plac
 - Reviews load when the reader comes near them. "Summary" shows the most helpful ones beside the newest ones. All filters are Steam's own, and `src/client/lib/reviewChoices.ts` holds their names. The chosen languages, display and helpfulness setting are kept in the browser. Steam's helpfulness system moves jokes and one-word reviews to the end; it works for the "Most helpful" order only.
 - Reviewers' names and pictures are not part of the answer, and their Steam IDs are left out. Rating a review is possible on Steam only.
 - System requirements, add-ons and press reviews come only from `store.steampowered.com/api/appdetails`, which Steam does not document and which allows few requests. The page works without it.
-- No official way to read Steam's discussions from another site was found, and Steam forbids showing its pages in a frame. A floating panel therefore moves one Steam tab from page to page and leads back to the site. It works like the guide for groups and shares its Steam tab. Browsers without floating panels open Steam in a window beside the site, and phones open a new tab.
+- No official way to read Steam's discussions from another site was found, and Steam forbids showing its pages in a frame. A floating panel therefore moves one Steam tab from page to page and leads back to the site. It works like the guide for folders and shares its Steam tab. Browsers without floating panels open Steam in a window beside the site, and phones open a new tab.
 - Images and videos that a developer marks as not suitable for all ages appear only on request. For games with adult-only content they are left to Steam.
 - Steam's texts are never put into the page as HTML. `src/client/lib/richText.ts` turns them into a small tree, and loads pictures only from Steam's servers.
 - Videos are HLS streams. The library for them (hls.js) loads when a video is started.
 - Descriptions, pictures and videos belong to the games' publishers. Ask Valve before advertisements are shown beside them.
 
-## Getting the games of a group
+## Getting the games of a folder
 
-"Get these games" on a group page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The person presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
+"Get these games" on a folder page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The person presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
 
 "Return to site" closes the panel and shows the site, where "Continue getting games" goes on. The X of the floating window does the same. Browsers do not let a site come to the front after that X, unless a button in the panel was pressed just before. In that case the site closes its Steam tab, which has the same effect. Steam keeps its cart, and going on opens the tab again. After the last game the Steam tab stays open, because the last step may be under way there.
 
@@ -229,7 +235,7 @@ Steam does not allow its pages inside another site, so Steam always has its own 
 
 ### Savings
 
-Starting the guide notes Steam's prices for the group at that moment. This covers the panel, the extension and "Open all store pages". The Savings page then shows each game as one of these:
+Starting the guide notes Steam's prices for the folder at that moment. This covers the panel, the extension and "Open all store pages". The Savings page then shows each game as one of these:
 
 | State | When |
 | --- | --- |
@@ -247,7 +253,7 @@ Amounts are Steam's prices at the start of the guide, not a receipt. Steam does 
 
 ### Browser extension (optional)
 
-The same guide also exists as an extension for Chrome, Edge and Brave on a computer, where it opens in the browser's side panel. "Get games with the extension" appears on group pages once it is installed. The extension has no access to Steam's pages, and works on `http://localhost:5173` only.
+The same guide also exists as an extension for Chrome, Edge and Brave on a computer, where it opens in the browser's side panel. "Get games with the extension" appears on folder pages once it is installed. The extension has no access to Steam's pages, and works on `http://localhost:5173` only.
 
 1. `npm run extension`
 2. Open `chrome://extensions` (`brave://extensions` in Brave) and turn on Developer mode.
@@ -269,14 +275,14 @@ After an update, run `npm run extension` again, press the reload button on the e
 
 ### Wording
 
-Nothing is sold on this site. Games are acquired on Steam. The site therefore speaks of "getting" games, never of buying, and shows no cart, except among the icons that a group can have. `test/client/wording.test.ts` checks this in all visible texts.
+Nothing is sold on this site. Games are acquired on Steam. The site therefore speaks of "getting" games, never of buying, and shows no cart, except among the icons that a folder can have. `test/client/wording.test.ts` checks this in all visible texts.
 
 ## Project layout
 
 | Folder | Contents |
 | --- | --- |
 | `src/client` | The pages, built with React and Tailwind CSS |
-| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, groups, friends, price history, intentions, alerts, savings |
+| `src/worker` | The server, a Cloudflare Worker: sign-in, Steam data, folders, friends, price history, intentions, alerts, savings |
 | `src/extension` | The optional browser extension |
 | `src/shared` | Types and limits used by all of them |
 | `migrations` | Database structure (Cloudflare D1) |
@@ -299,13 +305,13 @@ For a new site:
 2. `npx cf d1 create --name mygameslist-exploration1`, then copy the new ID into `database` of that site in `sites.json`.
 3. `npm run deploy exploration1`
 
-The last command runs all checks, prepares the site's database, and publishes. Run it again for every update. A new site starts empty: accounts, groups and tags are not shared between sites, and neither is the database on the computer. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
+The last command runs all checks, prepares the site's database, and publishes. Run it again for every update. A new site starts empty: accounts, folders and tags are not shared between sites, and neither is the database on the computer. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
 
 To keep updating the first site as well, keep its version in a folder of its own and publish from there. To add a third site, add a line to `sites.json`.
 
 The first run creates a file with the private keys of the published site: `.live.vars` for `live`, and `.exploration1.vars` for `exploration1`. Git ignores these files. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next publication.
 
-On Cloudflare's free plan, one hourly run is kept to 50 watched groups and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
+On Cloudflare's free plan, one hourly run is kept to 50 watched folders and 30 notifications. The rest follow in the next runs. The limits are at the top of `src/worker/alerts.ts`.
 
 The published sites are test versions for now: they are marked "Test", show no advertisement spaces and ask search engines to stay away. `PUBLISH_AS_TEST` in `src/client/site.ts` turns this off. The same file holds the address for problem reports, and the contact and country shown on the privacy page. Both addresses are empty during the test phase, which hides their links. A public site needs a contact. The copy on a computer keeps the advertisement spaces.
 

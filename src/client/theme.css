@@ -11,6 +11,8 @@
   --color-raised: #ffffff;
   --color-line: #dcdcd8;
   --color-faint: #ebebe8;
+  /* The title of a part of the left column. */
+  --color-head: #e4e7f0;
 
   --color-ink: #23252a;
   --color-soft: #5c5f67;
@@ -74,6 +76,11 @@
   /* The bar at the top of every page, and the buttons that phones have at the bottom. */
   --bar: 48px;
   --nav: 0px;
+  /* Where the parts that stay above a list begin, from top to bottom. lib/stack.ts measures their heights. */
+  --top-head: calc(var(--bar) + var(--h-tools, 0px));
+  --top-sort: calc(var(--top-head) + var(--h-head, 0px));
+  --top-select: calc(var(--top-sort) + var(--h-sort, 0px));
+  --top-list: calc(var(--top-select) + var(--h-select, 0px));
 }
 
 [data-theme="dark"] {
@@ -83,6 +90,7 @@
   --color-raised: #2a2c31;
   --color-line: #3b3e45;
   --color-faint: #2b2d32;
+  --color-head: #353943;
   --color-ink: #ededef;
   --color-soft: #abaeb7;
   --color-primary: #8aa4ff;
@@ -122,6 +130,7 @@
   --color-raised: #212621;
   --color-line: #5b543f;
   --color-faint: #30332a;
+  --color-head: #39331f;
   --color-ink: #ece3c9;
   --color-soft: #b9b093;
   --color-primary: #d5ad4f;
@@ -156,6 +165,13 @@
   --radius-control: 0px;
   --radius-card: 0px;
   --shade: rgb(0 0 0 / 0.7);
+}
+
+/* Small windows have no room for all of it. There the line with "Select all" and the column titles stay. */
+@media (width < 64rem) or (height < 36rem) {
+  :root {
+    --top-select: var(--top-head);
+  }
 }
 
 @media (width < 64rem) {

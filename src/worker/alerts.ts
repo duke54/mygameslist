@@ -194,7 +194,7 @@ async function checkGroups(db: D1Database, now: number): Promise<Message[]> {
           .prepare("INSERT INTO notices (id, steam_id, group_id, title, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
           .bind(crypto.randomUUID(), row.steam_id, row.group_id, title, body, now),
       );
-      messages.push({ steamId: row.steam_id, message: { title, body, url: `/groups/${row.group_id}` } });
+      messages.push({ steamId: row.steam_id, message: { title, body, url: `/folders/${row.group_id}` } });
     }
     await db.batch(changes);
   }

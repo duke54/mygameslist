@@ -35,7 +35,7 @@ export function GroupPage({ library, group, say }: Props) {
     <>
       <Folder
         library={library}
-        path={`/groups/${group.id}`}
+        path={`/folders/${group.id}`}
         current={group.id}
         header={(_, state) => (
           <Dashboard
@@ -58,8 +58,8 @@ export function GroupPage({ library, group, say }: Props) {
               { label: "Recommend", Icon: Send, run: () => setDialog("recommend"), disabled: all.length === 0, direct: true },
               { label: "Rename", Icon: Pencil, run: () => setDialog("rename") },
               { label: "Change icon", Icon: Shapes, run: () => setDialog("icon") },
-              { label: "Move into a group", Icon: FolderInput, run: () => setDialog("move") },
-              { label: "New group inside", Icon: FolderPlus, run: () => setDialog("new"), disabled: !hasRoom(groups, group.id) },
+              { label: "Move into a folder", Icon: FolderInput, run: () => setDialog("move") },
+              { label: "New folder inside", Icon: FolderPlus, run: () => setDialog("new"), disabled: !hasRoom(groups, group.id) },
               { label: "Delete", Icon: Trash2, run: () => setDialog("delete") },
             ]}
           />
@@ -68,8 +68,8 @@ export function GroupPage({ library, group, say }: Props) {
         say={say}
         empty={
           <>
-            <p className="text-lg font-semibold">This group has no games yet</p>
-            <p className="mt-2 text-soft">Drag games from the wishlist onto this group, or select them there and choose "Move to…".</p>
+            <p className="text-lg font-semibold">This folder has no games yet</p>
+            <p className="mt-2 text-soft">Drag games from the wishlist onto this folder, or select them there and choose "Move to…".</p>
             <Link to="/" className="btn btn-primary mt-5">
               Go to the wishlist
             </Link>
@@ -86,18 +86,18 @@ export function GroupPage({ library, group, say }: Props) {
       {dialog === "share" && <Share group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
-          <p className="text-soft">The group and its shared link will be removed. Its games{inner.length > 0 && " and the groups inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? "to the wishlist and the top level" : "to the wishlist"}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
+          <p className="text-soft">The folder and its shared link will be removed. Its games{inner.length > 0 && " and the folders inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? "to the wishlist and the top level" : "to the wishlist"}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
           <button
             className="btn mt-5 w-full border-deal"
             onClick={async () => {
               if (await actions.deleteGroup(group.id)) {
-                navigate(parent ? `/groups/${parent.id}` : "/");
-                say(`Group "${group.name}" deleted.`);
+                navigate(parent ? `/folders/${parent.id}` : "/");
+                say(`Folder "${group.name}" deleted.`);
               }
             }}
           >
             <Trash2 size={18} aria-hidden />
-            Delete group
+            Delete folder
           </button>
         </Dialog>
       )}
@@ -109,10 +109,10 @@ function Share({ group, inner, library, say, onClose }: { group: Group; /** How 
   const link = group.shareSlug ? `${location.origin}/shared/${group.shareSlug}` : "";
   const turn = (shared: boolean) => library.actions.updateGroup(group.id, { shared });
   return (
-    <Dialog title="Share this group" onClose={onClose}>
+    <Dialog title="Share this folder" onClose={onClose}>
       {link ? (
         <>
-          <CopyField id="share-link" label="Anyone with this link can view the group" value={link} say={say} />
+          <CopyField id="share-link" label="Anyone with this link can view the folder" value={link} say={say} />
           <button className="btn mt-4 w-full" onClick={() => turn(false)}>
             Turn off the link
           </button>
@@ -120,10 +120,10 @@ function Share({ group, inner, library, say, onClose }: { group: Group; /** How 
       ) : (
         <>
           <p className="text-soft">
-            A shared link shows the group's name, games and prices, with buttons that open each game on Steam. It does not
+            A shared link shows the folder's name, games and prices, with buttons that open each game on Steam. It does not
             show the owner's Steam ID.
           </p>
-          {inner > 0 && <p className="mt-2">The games of the {inner === 1 ? "group" : `${inner} groups`} inside are shown as well.</p>}
+          {inner > 0 && <p className="mt-2">The games of the {inner === 1 ? "group" : `${inner} folders`} inside are shown as well.</p>}
           <button className="btn btn-primary mt-5 w-full" onClick={() => turn(true)}>
             <Link2 size={18} aria-hidden />
             Create a link

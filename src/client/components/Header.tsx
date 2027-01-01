@@ -4,9 +4,11 @@ import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
 import { COLLECTION } from "../lib/useLibrary";
+import { askNewList } from "../lib/newList";
 import { navigate } from "../lib/router";
 import { useTray } from "../lib/tray";
 import { VISIT } from "../lib/visits";
+import { PrivacyText } from "../pages/Privacy";
 import { Menu, MENU_ITEM } from "./Menu";
 import { Picture } from "./Person";
 import { REPORT_URL, isTestSite, testName } from "../site";
@@ -29,17 +31,28 @@ export function Logo() {
 
 const ENTRY = "btn btn-quiet btn-small px-3 text-ink";
 
-/** A menu of links to other pages. */
-function Pages({ name, links }: { name: string; links: { to: string; label: string; Icon: LucideIcon }[] }) {
+/** A menu of links to other pages, and of windows that open over this one. */
+function Pages({ name, links }: { name: string; links: { to: string | (() => void); label: string; Icon: LucideIcon }[] }) {
   return (
     <Menu label={name} className={ENTRY} align="left" closes>
       <div className="grid min-w-52">
-        {links.map(({ to, label, Icon }) => (
-          <Link key={to} to={to} className={MENU_ITEM}>
-            <Icon size={18} className="shrink-0 text-soft" aria-hidden />
-            {label}
-          </Link>
-        ))}
+        {links.map(({ to, label, Icon }) => {
+          const line = (
+            <>
+              <Icon size={18} className="shrink-0 text-soft" aria-hidden />
+              {label}
+            </>
+          );
+          return typeof to === "string" ? (
+            <Link key={label} to={to} className={MENU_ITEM}>
+              {line}
+            </Link>
+          ) : (
+            <button key={label} className={MENU_ITEM} onClick={to}>
+              {line}
+            </button>
+          );
+        })}
       </div>
     </Menu>
   );
@@ -57,7 +70,7 @@ const newCount = (count: number, what: string) =>
 export function Header({ me, say }: { me: Me | null; say: (message: string) => void }) {
   const [open, setOpen] = useState(false);
   return (
-    <header className="sticky top-0 z-20 h-(--bar) border-b border-line bg-panel">
+    <header data-bar className="sticky top-0 z-20 h-(--bar) border-b border-line bg-panel">
       <div className="flex h-full items-center gap-0.5 px-3 lg:px-4">
         <Logo />
         {me && (
@@ -68,7 +81,7 @@ export function Header({ me, say }: { me: Me | null; say: (message: string) => v
                 { to: "/", label: "Wishlist", Icon: Heart },
                 { to: "/recommended", label: "From friends", Icon: Gift },
                 { to: "/intentions", label: "Intentions", Icon: Target },
-                { to: "/dynamic", label: "New dynamic list", Icon: ListPlus },
+                { to: () => askNewList(true), label: "New dynamic list", Icon: ListPlus },
               ]}
             />
             <Pages
@@ -111,7 +124,7 @@ export function Header({ me, say }: { me: Me | null; say: (message: string) => v
 export function BottomBar({ me, path }: { me: Me; path: string }) {
   const [{ open }, change] = useTray();
   // Lists of games hold the intentions themselves. Other pages lead to them.
-  const lists = /^\/($|groups|dynamic|recommended|budget|savings|intentions)/.test(path);
+  const lists = /^\/($|folders|dynamic|recommended|budget|savings|intentions)/.test(path);
   const covered = lists && open;
   const place = (active: boolean) => `relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-xs font-semibold ${active ? "bg-tint text-on-tint" : "text-soft"}`;
   const close = () => change({ open: false });
@@ -165,7 +178,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
         </button>
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
-            <p>The profile, friends, recommendations, groups, intentions, alerts, savings history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
+            <p>The profile, friends, recommendations, folders, intentions, alerts, savings history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
             <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => [COLLECTION, VISIT].forEach((key) => localStorage.removeItem(key))))}>
               Permanently delete stored data
             </button>
@@ -182,6 +195,7 @@ function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) =>
 }
 
 export function Footer() {
+  const [privacy, setPrivacy] = useState(false);
   return (
     <footer className="mt-10 border-t border-line py-6 text-sm text-soft">
       <div className="page flex flex-wrap justify-between gap-x-8 gap-y-2">
@@ -195,11 +209,21 @@ export function Footer() {
               Report a problem
             </a>
           )}
-          <Link to="/privacy" className="underline hover:text-ink">
+          {/* The address still works by itself, such as in a new tab. */}
+          <a href="/privacy" className="underline hover:text-ink touch:py-2" onClick={(e) => {
+            if (e.metaKey || e.ctrlKey || e.shiftKey || location.pathname === "/privacy") return;
+            e.preventDefault();
+            setPrivacy(true);
+          }}>
             Privacy
-          </Link>
+          </a>
         </p>
       </div>
+      {privacy && (
+        <Dialog title="Privacy" size="wide" onClose={() => setPrivacy(false)}>
+          <PrivacyText />
+        </Dialog>
+      )}
     </footer>
   );
 }

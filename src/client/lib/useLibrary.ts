@@ -432,7 +432,7 @@ export function useLibrary(me: Me, say: Say) {
       /** Takes back a group that was made by dropping games, unless it has been filled or opened since. */
       async deleteIfUnused(id: string) {
         const group = latestGroups.current.find((g) => g.id === id);
-        if (group?.appids.length === 0 && location.pathname !== `/groups/${id}`) await this.deleteGroup(id);
+        if (group?.appids.length === 0 && location.pathname !== `/folders/${id}`) await this.deleteGroup(id);
       },
       /** Asks Steam again. Returns null if that failed. */
       checkPurchases: () => attemptChange(checkPurchases().then(() => true)),

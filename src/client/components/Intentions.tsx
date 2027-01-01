@@ -1,9 +1,9 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { ArrowLeft, ArrowRight, Check, Trash2, Users, X } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, Inbox, Trash2, Users, X } from "lucide-react";
 import { sameName } from "../../shared/names";
 import { AREA_KINDS, LIMITS, type Area, type AreaKind } from "../../shared/types";
 import type { Entry } from "../lib/games";
-import { ANSWER_TEXT, AREA_KIND_TEXT, type Placed } from "../lib/intentions";
+import { ANSWER_TEXT, AREA_KIND_TEXT, COLLECTION_ID, type Placed } from "../lib/intentions";
 import type { Intend } from "../lib/useIntend";
 import type { Library } from "../lib/useLibrary";
 import { Picture } from "./Person";
@@ -18,20 +18,23 @@ export function AreaIcon({ kind, size = 18, className = "" }: { kind: AreaKind; 
 
 /** Shows the intention for a game, and changes it. The control of the device itself is used, which works well on phones. */
 export function IntentionPicker({ entry, areas, onIntend, className = "" }: { entry: Entry; areas: Area[]; onIntend: Intend; className?: string }) {
-  const { area } = entry;
+  const { area, collected } = entry;
+  const name = area?.title ?? (collected ? "Collection" : null);
   return (
-    <span data-still className={`relative inline-flex min-h-7 max-w-full min-w-0 items-center gap-1.5 rounded-control border px-2 text-sm font-semibold focus-within:outline-2 focus-within:outline-link hover:border-link touch:min-h-11 ${area ? "border-transparent bg-tint text-on-tint" : "border-dashed border-line text-soft"} ${className}`}>
+    <span data-still className={`relative inline-flex min-h-7 max-w-full min-w-0 items-center gap-1.5 rounded-control border px-2 text-sm font-semibold focus-within:outline-2 focus-within:outline-link hover:border-link touch:min-h-11 ${name ? "border-transparent bg-tint text-on-tint" : "border-dashed border-line text-soft"} ${className}`}>
       {area && <AreaIcon kind={area.kind} size={15} />}
+      {collected && !area && <Inbox size={15} className="shrink-0" aria-hidden />}
       <span className="truncate" aria-hidden>
-        {area ? area.title : "Decide…"}
+        {name ?? "Decide…"}
       </span>
-      <select className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label={`Intention for ${entry.name}`} title={area ? `Intention: ${area.title}` : "Decide what to do with this game"} value={area?.id ?? ""} onChange={(e) => void onIntend([entry.appid], e.target.value || null)}>
+      <select className="absolute inset-0 size-full cursor-pointer opacity-0" aria-label={`Intention for ${entry.name}`} title={name ? `Intention: ${name}` : "Decide what to do with this game"} value={area?.id ?? (collected ? COLLECTION_ID : "")} onChange={(e) => void onIntend([entry.appid], e.target.value || null)}>
         <option value="">No intention yet</option>
         {areas.map((a) => (
           <option key={a.id} value={a.id}>
             {a.title}
           </option>
         ))}
+        <option value={COLLECTION_ID}>Collection</option>
       </select>
     </span>
   );
@@ -49,13 +52,14 @@ export function PlanPanel({ entry, library, onIntend, say }: { entry: Entry; lib
         <label className="label" htmlFor={`intention-${appid}`}>
           Intention
         </label>
-        <select id={`intention-${appid}`} className="field" value={area?.id ?? ""} onChange={(e) => void onIntend([appid], e.target.value || null)}>
+        <select id={`intention-${appid}`} className="field" value={area?.id ?? (entry.collected ? COLLECTION_ID : "")} onChange={(e) => void onIntend([appid], e.target.value || null)}>
           <option value="">No intention yet</option>
           {areas.map((a) => (
             <option key={a.id} value={a.id}>
               {a.title}
             </option>
           ))}
+          <option value={COLLECTION_ID}>Collection</option>
         </select>
         {plan?.text && <p className={`mt-1.5 text-sm ${plan.ready ? "font-semibold text-good" : "text-soft"}`}>{plan.text}</p>}
       </div>
@@ -120,7 +124,7 @@ export function PlanDialog({ entry, library, onIntend, say, onClose }: { entry: 
   return (
     <Dialog title={entry.name} onClose={onClose}>
       <PlanPanel entry={entry} library={library} onIntend={onIntend} say={say} />
-      <p className="mt-4 text-sm text-soft">The game still belongs to its group and keeps its tags. Without an intention, it is shown in its list again.</p>
+      <p className="mt-4 text-sm text-soft">The game still belongs to its folder and keeps its tags. Without an intention, it is shown in its list again.</p>
     </Dialog>
   );
 }
@@ -228,7 +232,7 @@ export function AreaDialog({ library, area, appids = [], say, onDone, onClose }:
           {deleting && (
             <div className="mt-3 rounded-control border border-deal p-3">
               <p>
-                {area.games.length ? `${plural(area.games.length, "game")} will have no intention.` : "No game has this intention."} Groups, tags and the wishlist stay as they are.
+                {area.games.length ? `${plural(area.games.length, "game")} will have no intention.` : "No game has this intention."} Folders, tags and the wishlist stay as they are.
               </p>
               <button
                 className="btn mt-3 w-full border-deal"

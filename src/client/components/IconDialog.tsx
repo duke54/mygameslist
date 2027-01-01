@@ -20,7 +20,7 @@ export function IconDialog({ title, icon, onSave, onClose }: { title: string; /*
     if (done) onClose();
   };
   return (
-    <Dialog title={title} onClose={onClose} wide>
+    <Dialog title={title} onClose={onClose} size="wide">
       <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
         <div className="min-w-0 flex-1 basis-48">
           <label className="label" htmlFor="icon-search">

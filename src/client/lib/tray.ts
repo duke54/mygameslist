@@ -1,7 +1,7 @@
 import { stored } from "./stored";
 
-/** Where the intentions are shown on wide screens. Small screens reach them through the buttons at the bottom. */
-export const PLACES = { bottom: "Bar at the bottom", left: "In the left column" } as const;
+/** The left column always lists the intentions. The bar at the bottom of wide screens, which takes games in, can be left out. */
+export const PLACES = { bottom: "Left column and bottom bar", left: "Left column only" } as const;
 export type TrayPlace = keyof typeof PLACES;
 
 export interface Tray {
@@ -27,9 +27,3 @@ const tray = stored("tray", readTray, writeTray);
 export const changeTray = (part: Partial<Tray>) => tray.set({ ...tray.get(), ...part });
 /** The tray that holds the intentions and the Collection. */
 export const useTray = () => [tray.use(), changeTray] as const;
-
-/** Opens the tray, and brings one of its columns into view. */
-export function showArea(id?: string) {
-  changeTray({ open: true });
-  if (id) requestAnimationFrame(() => requestAnimationFrame(() => document.querySelector(`[data-area="${id}"]`)?.scrollIntoView({ inline: "center", block: "nearest" })));
-}

@@ -145,3 +145,18 @@ export function useView(path: string, sortFirst: SortKey, criteria = "") {
 }
 
 export type ViewState = ReturnType<typeof useView>;
+
+/** Filters that are being chosen in a window, apart from the page and its address. */
+export function useDraft(): ViewState {
+  const [view, setView] = useState(() => readView(""));
+  const clear = () => setView((v) => ({ ...v, filters: NO_FILTERS }));
+  return {
+    view,
+    criteria: writeCriteria(view),
+    edited: false,
+    change: (part) => setView((v) => ({ ...v, ...part })),
+    filter: (part) => setView((v) => ({ ...v, filters: { ...v.filters, ...part } })),
+    clear,
+    reset: clear,
+  };
+}

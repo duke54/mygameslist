@@ -2,6 +2,7 @@ import { ArrowDownWideNarrow, ArrowUpNarrowWide, SlidersHorizontal } from "lucid
 import { PERIODS, type Period } from "../../shared/types";
 import { PERIOD_NAMES } from "../lib/criteria";
 import { ARRANGEMENTS, SORTS, type Arrangement, type SortKey } from "../lib/games";
+import { usePinned } from "../lib/stack";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
 import { DisplayMenu } from "./ViewMenu";
@@ -20,9 +21,10 @@ export function SortRow({ library, state, filters, onFilters }: Props) {
   const social = library.received.length > 0;
   const option = SORTS[view.sort];
   const ascending = (option.first === "asc") !== view.reversed;
+  const row = usePinned("sort");
   const byLow = view.sort === "low" || view.sort === "aboveLow";
   return (
-    <div data-still role="group" aria-label="Sort" className="flex flex-wrap items-center gap-2 px-3 pt-2.5 lg:gap-1.5 lg:px-4 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
+    <div ref={row} data-top data-still role="group" aria-label="Sort" className="z-8 flex flex-wrap items-center gap-2 bg-page px-3 pt-2 pinned:sticky pinned:top-(--top-sort) lg:gap-1.5 lg:px-4 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
       <button className="btn btn-small px-3 lg:hidden" onClick={onFilters} aria-haspopup="dialog">
         <SlidersHorizontal size={18} aria-hidden />
         Filters{filters > 0 && ` (${filters})`}

@@ -1,19 +1,21 @@
-import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
-import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PiggyBank, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
+import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { LIMITS } from "../../shared/types";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
 import { besides, pathName } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
-import { DROP_AREA } from "../lib/intentions";
+import { COLLECTION_ID, DROP_AREA } from "../lib/intentions";
 import { savingsOf } from "../lib/purchases";
-import { showArea, useTray } from "../lib/tray";
+import { askNewList } from "../lib/newList";
+import { changeTray, useTray } from "../lib/tray";
 import type { Library } from "../lib/useLibrary";
 import { DROP_WISHLIST } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
-import { AreaIcon } from "./Intentions";
+import { AreaDialog, AreaIcon } from "./Intentions";
 import { DROP_COLLECTION } from "./IntentionTray";
-import { Link } from "./ui";
+import { Link, type Say } from "./ui";
 
 /** The drop place that makes a group. */
 export const DROP_NEW = "new";
@@ -30,16 +32,16 @@ const readOpen = (): ReadonlySet<string> => {
 };
 
 /**
- * The folders, which are the wishlist and the groups, then the dynamic lists, and more pages below them.
+ * The folders, which are the wishlist and the groups, then the dynamic lists, the intentions, and more pages below
+ * them. Each of these parts has a box and a title of its own, because each has another purpose.
  * A column on wide screens, a sideways strip on small ones. Games and groups can be dropped on the groups.
  */
-export function GroupRail({ library, current, onNew, hints }: { library: Library; /** A group, "dynamic" with or without an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
+export function GroupRail({ library, current, onNew, hints, say }: { library: Library; say: Say; /** A group, "dynamic:" or "area:" with an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item = "flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border px-2.5 py-1 max-lg:max-w-[240px] lg:min-h-9 lg:border-transparent touch:min-h-11";
   const page = (active: boolean, more = "") => ({
     className: `${item} ${active ? "border-link bg-tint text-on-tint" : "border-line bg-raised hover:border-link/60 lg:bg-transparent lg:hover:border-transparent lg:hover:bg-faint"} ${more}`,
     "aria-current": active ? ("page" as const) : undefined,
   });
-  const heading = "flex items-center justify-between px-2.5 font-body text-sm font-semibold text-soft max-lg:hidden";
   /** The number of games at the end of a line, with the total price for those who point at it. */
   const count = (games: Entry[]) => (
     <span className="ml-auto shrink-0 pl-1 text-sm opacity-75" title={library.money(total(games).final)}>
@@ -47,7 +49,8 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
       <span className="sr-only"> games</span>
     </span>
   );
-  const [{ place }] = useTray();
+  const [tray] = useTray();
+  const [adding, setAdding] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const selecting = useGroupSelection();
   const { groups, dynamicGroups, branches, actions } = library;
@@ -161,17 +164,19 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
   const recommended = new Set(library.received.map((r) => r.appid)).size;
   const savings = savingsOf(library.purchases);
   return (
-    <nav ref={nav} data-rail {...(selecting.on && { "data-selecting": "" })} aria-label="Wishlist and groups" className="min-w-0 lg:h-full lg:select-none">
+    <nav ref={nav} data-rail {...(selecting.on && { "data-selecting": "" })} aria-label="Wishlist and folders" className="min-w-0 lg:h-full lg:select-none">
       {/* On small screens this is a strip that moves sideways, where the two other lists follow the wishlist. */}
-      <div data-scroll className="flex gap-2 max-lg:overflow-x-auto max-lg:px-3 max-lg:py-2 lg:h-full lg:flex-col lg:gap-0.5 lg:overflow-y-auto lg:overscroll-contain lg:p-2.5 lg:[scrollbar-width:thin]">
-        <div className={`${heading} min-h-8 shrink-0`}>
-          <h2 className="font-body text-sm font-semibold">Groups</h2>
-          {groups.length > 0 && (
-            <button className="min-h-8 rounded-control px-1 text-link hover:underline" aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting groups" : "Select several groups with clicks or by drawing a box. A click with Ctrl or Shift does the same."}>
-              {selecting.on ? "Done" : "Select"}
-            </button>
-          )}
-        </div>
+      <div data-scroll className="relative flex gap-2 max-lg:overflow-x-auto max-lg:px-3 max-lg:py-2 lg:h-full lg:flex-col lg:gap-2.5 lg:overflow-y-auto lg:overscroll-contain lg:p-2.5 lg:[scrollbar-width:thin]">
+        <Part
+          name="Folders"
+          side={
+            groups.length > 0 && (
+              <button className={SIDE} aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)} title={selecting.on ? "Stop selecting folders" : "Select several folders with clicks or by drawing a box. A click with Ctrl or Shift does the same."}>
+                {selecting.on ? "Done" : "Select"}
+              </button>
+            )
+          }
+        >
         <Link to="/" {...page(current === null)} data-drop={DROP_WISHLIST} data-name="Wishlist">
           <Heart size={18} className="shrink-0 text-deal" aria-hidden />
           <span className="truncate font-semibold">
@@ -191,7 +196,7 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
             // Groups inside others are indented in the column. The strip of small screens names the group around them.
             <div key={g.id} data-tile={g.id} {...(marked && { "data-marked": "" })} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 16 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
               <Link
-                to={`/groups/${g.id}`}
+                to={`/folders/${g.id}`}
                 {...page(current === g.id, `lg:pl-[calc(10px+var(--in,0px))] ${inner > 0 ? "max-lg:pl-9" : ""}`)}
                 data-drop={g.id}
                 data-name={pathName(groups, g.id)}
@@ -213,8 +218,8 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
                 <button
                   className="absolute inset-y-0 left-0 flex w-8 items-center justify-center rounded-control text-soft hover:text-ink lg:left-[calc(var(--in)-12px)] lg:w-6 touch:w-9"
                   aria-expanded={isOpen}
-                  aria-label={`${isOpen ? "Hide" : "Show"} the groups inside ${g.name}`}
-                  title={isOpen ? "Hide the groups inside" : "Show the groups inside"}
+                  aria-label={`${isOpen ? "Hide" : "Show"} the folders inside ${g.name}`}
+                  title={isOpen ? "Hide the folders inside" : "Show the folders inside"}
                   onClick={() => turn(g.id, !isOpen)}
                 >
                   <ChevronRight size={16} className={isOpen ? "rotate-90" : ""} aria-hidden />
@@ -223,35 +228,18 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
             </div>
           );
         })}
-        <button className={`${item} border-dashed border-line text-soft hover:border-link hover:text-ink max-lg:order-3 lg:hover:bg-faint`} onClick={onNew} data-drop={DROP_NEW} data-name="New group">
+        <button className={`${item} ${NEW} max-lg:order-3`} onClick={onNew} data-drop={DROP_NEW} data-name="New folder">
           <FolderPlus size={18} className="shrink-0" aria-hidden />
-          <span className="font-semibold">New group</span>
+          <span className="font-semibold">New folder</span>
         </button>
         {groups.length > 0 && (
           <button className={`${item} border-line bg-raised text-soft max-lg:order-3 lg:hidden`} aria-pressed={selecting.on} onClick={() => selecting.setOn(!selecting.on)}>
             <SquareCheckBig size={18} className="shrink-0" aria-hidden />
-            <span className="font-semibold">{selecting.on ? "Stop selecting" : "Select groups"}</span>
+            <span className="font-semibold">{selecting.on ? "Stop selecting" : "Select folders"}</span>
           </button>
         )}
-        {place === "left" && (
-          <div role="group" aria-label="Intentions" className="contents max-lg:hidden">
-            <h2 className={`${heading} mt-4 min-h-8 shrink-0`}>Intentions</h2>
-            {library.areas.map((a) => (
-              <button key={a.id} className={`${item} text-left hover:bg-faint max-lg:hidden`} data-drop={`${DROP_AREA}${a.id}`} data-says={a.title} onClick={() => showArea(a.id)}>
-                <AreaIcon kind={a.kind} className="text-link" />
-                <span className="truncate font-semibold">{a.title}</span>
-                {count((library.placed.get(a.id) ?? []).map((p) => p.entry))}
-              </button>
-            ))}
-            <button className={`${item} border-dashed border-line! text-left text-soft hover:bg-faint max-lg:hidden`} data-drop={DROP_COLLECTION} data-says="Add to the Collection" onClick={() => showArea("collection")}>
-              <Inbox size={18} className="shrink-0" aria-hidden />
-              <span className="font-semibold">Collection</span>
-              {count(library.collection.flatMap((id) => library.entries.get(id) ?? []))}
-            </button>
-          </div>
-        )}
-        <div role="group" aria-label="Dynamic lists" className="contents max-lg:[&>a]:order-4">
-          <h2 className={`${heading} mt-4 min-h-8 shrink-0`}>Dynamic lists</h2>
+        </Part>
+        <Part name="Dynamic lists" order="max-lg:[&>*]:order-4">
           {dynamicGroups.map((g) => (
             <Link key={g.id} to={`/dynamic/${g.id}`} {...page(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shiftDynamic(e, g.id)}>
               <ListFilter size={18} className="shrink-0 text-dynamic" aria-hidden />
@@ -261,13 +249,40 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
               {count(library.dynamicGames.get(g.id) ?? [])}
             </Link>
           ))}
-          <Link to="/dynamic" {...page(current === "dynamic", "border-dashed text-soft hover:text-ink")} data-fills>
+          <button className={`${item} ${NEW}`} data-fills onClick={() => askNewList(true)}>
             <ListPlus size={18} className="shrink-0 text-dynamic" aria-hidden />
             <span className="font-semibold">New dynamic list</span>
+          </button>
+        </Part>
+        <Part
+          name="Intentions"
+          order="max-lg:[&>*]:order-5"
+          side={
+            <button className={SIDE} aria-pressed={tray.open} onClick={() => changeTray({ open: !tray.open })} title={tray.open ? "Close the panel" : "Shows every intention side by side, to drag games between them"}>
+              <PanelBottom size={16} className="inline-block" aria-hidden /> Panel
+            </button>
+          }
+        >
+          {library.areas.map((a) => (
+            <Link key={a.id} to={`/intentions/${a.id}`} {...page(current === `area:${a.id}`)} data-drop={`${DROP_AREA}${a.id}`} data-says={a.title}>
+              <AreaIcon kind={a.kind} className="text-link" />
+              <span className="truncate font-semibold" title={a.title}>
+                {a.title}
+              </span>
+              {count((library.placed.get(a.id) ?? []).map((p) => p.entry))}
+            </Link>
+          ))}
+          <Link to={`/intentions/${COLLECTION_ID}`} {...page(current === `area:${COLLECTION_ID}`)} data-drop={DROP_COLLECTION} data-says="Add to the Collection">
+            <Inbox size={18} className="shrink-0 text-soft" aria-hidden />
+            <span className="font-semibold">Collection</span>
+            {count(library.collection.flatMap((id) => library.entries.get(id) ?? []))}
           </Link>
-        </div>
-        <div role="group" aria-label="More" className="contents max-lg:[&>a]:order-1">
-          <h2 className={`${heading} mt-4 min-h-8 shrink-0`}>More</h2>
+          <button className={`${item} ${NEW}`} onClick={() => setAdding(true)} disabled={library.areas.length >= LIMITS.areas}>
+            <Plus size={18} className="shrink-0" aria-hidden />
+            <span className="font-semibold">New intention</span>
+          </button>
+        </Part>
+        <Part name="More" order="max-lg:[&>*]:order-1">
           <Link to="/recommended" {...page(current === "recommended")}>
             <Gift size={18} className="shrink-0 text-good" aria-hidden />
             <span className="font-semibold">From friends</span>
@@ -284,10 +299,27 @@ export function GroupRail({ library, current, onNew, hints }: { library: Library
             <span className="font-semibold">Savings</span>
             {savings.length > 0 && <span className="ml-auto truncate pl-1 text-sm font-semibold text-good">{savings.map((s) => s.money(s.saved)).join(" + ")}</span>}
           </Link>
-        </div>
-        {hints && <p className="mt-auto px-2.5 pt-6 pb-1 text-sm text-soft max-lg:hidden touch:hidden [@media(height<52rem)]:hidden">Drag games onto a group, or a group onto another one to put it inside. Dragging from an empty spot selects with a box.</p>}
+        </Part>
+        {hints && <p className="mt-auto px-2.5 pt-6 pb-1 text-sm text-soft max-lg:hidden touch:hidden [@media(height<62rem)]:hidden">Drag games onto a folder, or a folder onto another one to put it inside. Dragging from an empty spot selects with a box.</p>}
       </div>
-      {hints && groups.length === 0 && <p className="hidden px-3 pb-2 text-sm text-soft touch:block lg:hidden">Press and hold a game, then drag it onto a group or an intention.</p>}
+      {adding && <AreaDialog library={library} area={null} say={say} onClose={() => setAdding(false)} />}
+      {hints && groups.length === 0 && <p className="hidden px-3 pb-2 text-sm text-soft touch:block lg:hidden">Press and hold a game, then drag it onto a folder or an intention.</p>}
     </nav>
+  );
+}
+
+const NEW = "border-dashed! border-line! text-left text-soft hover:border-link! hover:text-ink lg:hover:bg-faint";
+const SIDE = "min-h-7 rounded-control px-1.5 text-sm font-semibold text-link hover:underline aria-pressed:bg-tint aria-pressed:text-on-tint";
+
+/** One part of the column, in a box with its title. On small screens only its lines are left, in the strip. */
+function Part({ name, side, order = "", children }: { name: string; side?: ReactNode; order?: string; children: ReactNode }) {
+  return (
+    <section aria-label={name} className="rail-part max-lg:contents">
+      <header className="rail-head flex min-h-9 items-center justify-between gap-2 pr-1 pl-2.5 max-lg:hidden">
+        <h2 className="truncate text-sm">{name}</h2>
+        {side}
+      </header>
+      <div className={`max-lg:contents lg:grid lg:grid-cols-[minmax(0,1fr)] lg:gap-0.5 lg:p-1 ${order}`}>{children}</div>
+    </section>
   );
 }
