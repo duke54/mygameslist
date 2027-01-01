@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Area, AreaGame, Ask, Friend, Price } from "../../src/shared/types";
-import { toEntries, type Entry } from "../../src/client/lib/games";
+import { ALL_AREAS, filterEntries, NO_AREA, NO_FILTERS, onScreen, toEntries, type Arrangement, type Entry } from "../../src/client/lib/games";
 import { areaOfGames, areaSum, placedGames, placeInArea } from "../../src/client/lib/intentions";
 import { readTheme, lookOf } from "../../src/client/lib/theme";
 import { readTray, writeTray } from "../../src/client/lib/tray";
@@ -65,10 +65,22 @@ describe("settings of the browser", () => {
   });
 });
 
-describe("levels of order", () => {
-  it("keeps every game in the list, with its intention and the Collection as marks only", () => {
-    const games = new Map([entry(1), entry(2)]);
-    const entries = toEntries(games, [], {}, {}, new Map(), areaOfGames([area("a", "now", [game(1)])]), new Set([1]));
-    expect([...entries.values()].map((e) => [e.appid, e.area?.id ?? null, e.collected])).toEqual([[1, "a", true], [2, null, false]]);
+describe("placed games", () => {
+  const entries = [...toEntries(new Map([entry(1), entry(2), entry(3)]), [], {}, {}, new Map(), areaOfGames([area("a", "now", [game(1)])]), new Set([2])).values()];
+  const seen = (filters: Partial<typeof NO_FILTERS>, arrange: Arrangement = "none") => onScreen(entries, { filters: { ...NO_FILTERS, ...filters }, arrange }).map((e) => e.appid);
+  it("are out of sight in lists, and back once they are taken out", () => {
+    expect(seen({})).toEqual([3]);
+    expect(onScreen([...toEntries(new Map([entry(1), entry(2), entry(3)]), [], {}, {}).values()], { filters: NO_FILTERS, arrange: "none" })).toHaveLength(3);
+  });
+  it("appear where they are asked for", () => {
+    expect(seen({ area: ALL_AREAS })).toEqual([1, 2, 3]);
+    expect(seen({ area: "a" })).toEqual([1, 2, 3]); // The filters leave only those of "a" before.
+    expect(seen({}, "area")).toEqual([1, 2, 3]);
+    expect(seen({ area: NO_AREA })).toEqual([3]);
+  });
+  it("still belong to the list, which filters and counts them", () => {
+    expect(filterEntries(entries, NO_FILTERS, new Map(), "year")).toHaveLength(3);
+    expect(filterEntries(entries, { ...NO_FILTERS, area: ALL_AREAS }, new Map(), "year")).toHaveLength(3);
+    expect(filterEntries(entries, { ...NO_FILTERS, area: "a" }, new Map(), "year").map((e) => e.appid)).toEqual([1]);
   });
 });

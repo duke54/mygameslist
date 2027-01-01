@@ -7,7 +7,7 @@ import { startGuide } from "../lib/guideWindows";
 import { openGame } from "../lib/gameWindow";
 import { areaSum, DROP_AREA, DROP_NEW_AREA, type Placed } from "../lib/intentions";
 import { showArea, useTray } from "../lib/tray";
-import { useIntend } from "../lib/useIntend";
+import { usePlacing } from "../lib/useIntend";
 import type { Library } from "../lib/useLibrary";
 import { groupChoices } from "./GroupDialogs";
 import { AreaDialog, AreaIcon, PlanDialog } from "./Intentions";
@@ -20,7 +20,7 @@ export const DROP_COLLECTION = "collection";
 /** The list of the page, where a game from the tray can be put back. */
 export const DROP_LIST = "list";
 
-const COLLECTION_TEXT = "For games that belong together in some way that has no name yet. They stay in their groups.";
+const COLLECTION_TEXT = "For games that belong together in some way that has no name yet. They return to their lists when they are taken out.";
 
 type Open = { kind: "area"; area: Area | null } | { kind: "game"; appid: number } | { kind: "ask"; appids: number[] } | { kind: "save"; appids: number[] };
 
@@ -32,7 +32,7 @@ type Open = { kind: "area"; area: Area | null } | { kind: "game"; appid: number 
 export function IntentionTray({ library, say }: { library: Library; say: Say }) {
   const { areas, placed, entries, collection, money, actions, groups, folders } = library;
   const [{ open, tall, place }, change] = useTray();
-  const intend = useIntend(library, say);
+  const { intend, takeOut } = usePlacing(library, say);
   const [dialog, setDialog] = useState<Open | null>(null);
   const close = () => setDialog(null);
   const held = collection.flatMap((id) => entries.get(id) ?? []);
@@ -44,7 +44,7 @@ export function IntentionTray({ library, say }: { library: Library; say: Say }) 
         <section aria-label="Intentions" className="flex min-h-0 flex-1 flex-col border-t border-line bg-panel lg:shadow-[0_-12px_32px_rgb(0_0_0/0.12)]">
           <header className="flex items-center gap-2 py-1 pr-1.5 pl-3 lg:pl-4">
             <h2 className="text-base">Intentions</h2>
-            <p className="min-w-0 flex-1 truncate text-sm text-soft max-sm:sr-only">What to do with each game. Its group and its tags stay as they are.</p>
+            <p className="min-w-0 flex-1 truncate text-sm text-soft max-sm:sr-only">What to do with each game. Placed games leave the list on screen, but still belong to their group.</p>
             <button className="btn btn-quiet btn-small ml-auto px-3" onClick={() => setDialog({ kind: "area", area: null })} disabled={areas.length >= LIMITS.areas}>
               <Plus size={18} aria-hidden />
               Add
@@ -65,11 +65,12 @@ export function IntentionTray({ library, say }: { library: Library; say: Say }) 
                 money={money}
                 say={say}
                 onEdit={() => setDialog({ kind: "area", area })}
+                onTake={(appids) => void intend(appids, null)}
                 onGame={(appid) => setDialog({ kind: "game", appid })}
                 onAsk={(appids) => setDialog({ kind: "ask", appids })}
               />
             ))}
-            <CollectionColumn library={library} games={held} say={say} onSave={() => setDialog({ kind: "save", appids: collection })} />
+            <CollectionColumn library={library} games={held} say={say} onTake={takeOut} onSave={() => setDialog({ kind: "save", appids: collection })} />
             <button data-drop={DROP_NEW_AREA} data-says="New intention" className="flex w-20 shrink-0 snap-center flex-col items-center justify-center gap-1 rounded-card border border-dashed border-line p-1 text-center text-xs font-semibold text-soft hover:border-link hover:text-ink" onClick={() => setDialog({ kind: "area", area: null })} disabled={areas.length >= LIMITS.areas}>
               <Plus size={20} aria-hidden />
               New intention
@@ -156,7 +157,7 @@ function GetButtons({ name, games, label, say }: { name: string; games: Entry[];
   );
 }
 
-function AreaColumn({ area, placed, money, say, onEdit, onGame, onAsk }: { area: Area; placed: Placed[]; money: (amount: number) => string; say: Say; onEdit: () => void; onGame: (appid: number) => void; onAsk: (appids: number[]) => void }) {
+function AreaColumn({ area, placed, money, say, onEdit, onTake, onGame, onAsk }: { area: Area; placed: Placed[]; money: (amount: number) => string; say: Say; onEdit: () => void; onTake: (appids: number[]) => void; onGame: (appid: number) => void; onAsk: (appids: number[]) => void }) {
   const sum = areaSum(placed);
   const ready = placed.filter((p) => p.ready).map((p) => p.entry);
   const unasked = area.kind === "friends" ? placed.filter((p) => p.asked.length === 0).map((p) => p.entry.appid) : [];
@@ -165,7 +166,7 @@ function AreaColumn({ area, placed, money, say, onEdit, onGame, onAsk }: { area:
     <section data-area={area.id} data-drop={`${DROP_AREA}${area.id}`} data-says={area.title} aria-label={area.title} className={COLUMN}>
       <header className="flex min-h-12 items-center gap-2 pt-1 pr-1 pl-3">
         <AreaIcon kind={area.kind} size={17} className="text-link" />
-        <ColumnTitle title={area.title} about={sum.games ? `${plural(sum.games, "game")}, ${money(sum.final)}` : "No games yet"} />
+        <ColumnTitle title={area.title} about={sum.games ? `${sum.games} for ${money(sum.final)}` : "No games yet"} onClear={ids.length ? () => onTake(ids) : undefined} />
         <button className="btn btn-quiet btn-icon btn-small" onClick={onEdit} aria-label={`Change "${area.title}"`} title="Change the title, how it is carried out, and the order">
           <Settings2 size={16} aria-hidden />
         </button>
@@ -185,13 +186,20 @@ function AreaColumn({ area, placed, money, say, onEdit, onGame, onAsk }: { area:
   );
 }
 
-function ColumnTitle({ title, about }: { title: string; about: string }) {
+function ColumnTitle({ title, about, onClear }: { title: string; about: string; /** Takes every game out, which brings them back into their lists. */ onClear?: () => void }) {
   return (
     <div className="min-w-0 flex-1 leading-tight">
       <h3 className="truncate text-sm" title={title}>
         {title}
       </h3>
-      <p className="truncate text-xs text-soft">{about}</p>
+      <p className="flex items-center gap-2 text-xs text-soft">
+        <span className="truncate">{about}</span>
+        {onClear && (
+          <button className="shrink-0 font-semibold text-link underline touch:-my-2 touch:px-2 touch:py-3" title="Take every game out. They return to their lists." aria-label={`Clear "${title}"`} onClick={onClear}>
+            Clear
+          </button>
+        )}
+      </p>
     </div>
   );
 }
@@ -247,30 +255,17 @@ function GameRows({ games, ids, money, empty, from, onMore, onTake }: { games: (
   );
 }
 
-/** A place without a meaning of its own, like a desk beside a filing cabinet. Its games stay in their groups and lists. */
-function CollectionColumn({ library, games, onSave, say }: { library: Library; games: Entry[]; onSave: () => void; say: Say }) {
-  const { collection, money, actions } = library;
+/** A place without a meaning of its own, like a desk beside a filing cabinet. Its games are out of sight in the lists, but still belong to their group. */
+function CollectionColumn({ library, games, onSave, onTake, say }: { library: Library; games: Entry[]; onSave: () => void; onTake: (appids: number[]) => void; say: Say }) {
+  const { collection, money } = library;
   const sum = total(games);
   return (
     <section data-area="collection" data-drop={DROP_COLLECTION} data-says="Add to the Collection" aria-label="Collection" className={`${COLUMN} border-dashed bg-transparent!`}>
       <header className="flex min-h-12 items-center gap-2 pt-1 pr-1 pl-3">
         <Inbox size={17} className="shrink-0 text-soft" aria-hidden />
-        <ColumnTitle title="Collection" about={sum.games ? `${plural(sum.games, "game")}, ${money(sum.final)}` : "Without an intention"} />
-        {games.length > 0 && (
-            <button
-              className="btn btn-quiet btn-icon btn-small"
-              aria-label="Clear the Collection"
-              title="Clear the Collection"
-              onClick={() => {
-                actions.setCollection([]);
-                say("Collection cleared. The games are still in their groups.", { label: "Undo", run: () => actions.setCollection(collection) });
-              }}
-            >
-              <X size={16} aria-hidden />
-            </button>
-        )}
+        <ColumnTitle title="Collection" about={sum.games ? `${sum.games} for ${money(sum.final)}` : "Without an intention"} onClear={games.length ? () => onTake(collection) : undefined} />
       </header>
-      <GameRows games={games.map((entry) => ({ entry }))} ids={collection} money={money} empty={COLLECTION_TEXT} from="collection" onTake={(appid) => actions.setCollection(collection.filter((id) => id !== appid))} />
+      <GameRows games={games.map((entry) => ({ entry }))} ids={collection} money={money} empty={COLLECTION_TEXT} from="collection" onTake={(appid) => onTake([appid])} />
       {games.length > 0 && (
         <footer className="flex gap-1.5 p-2 pt-1.5">
           <button className="btn btn-small min-w-0 flex-1 px-2" onClick={onSave} title="Save as a group" aria-label="Save as a group">

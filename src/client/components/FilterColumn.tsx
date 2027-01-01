@@ -4,7 +4,7 @@ import { GAME_KINDS, PERIODS, SYSTEMS, type DynamicGroup, type Period } from "..
 import { LANGUAGE_NAMES } from "../../shared/languages";
 import { PERIOD_NAMES, REPLY_TEXT, type Criterion } from "../lib/criteria";
 import { DECK_NAMES, KIND_NAMES, priceStops, SYSTEM_NAMES, TRAIT_SECTIONS, VR_ONLY, type Deck } from "../lib/facets";
-import { discountStep, NO_AREA, asksFriends, countFacets, ON_WISHLIST, type Entry, type Filters } from "../lib/games";
+import { ALL_AREAS, discountStep, NO_AREA, asksFriends, countFacets, ON_WISHLIST, type Entry, type Filters } from "../lib/games";
 import { pathName } from "../lib/folders";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
@@ -150,9 +150,9 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         <Pick
           label="Intention"
           hidden
-          any="Any intention, or none"
+          any="Games not placed yet"
           value={f.area}
-          options={[[NO_AREA, "No intention yet"], ...library.areas.map((a) => [a.id, a.title]), ...(f.area !== null && f.area !== NO_AREA && !library.areas.some((a) => a.id === f.area) ? [[f.area, "A removed intention"]] : [])]}
+          options={[[ALL_AREAS, "All games, placed or not"], ...library.areas.map((a) => [a.id, a.title]), ...(f.area === NO_AREA ? [[NO_AREA, "No intention yet"]] : []), ...(f.area !== null && f.area !== NO_AREA && f.area !== ALL_AREAS && !library.areas.some((a) => a.id === f.area) ? [[f.area, "A removed intention"]] : [])]}
           onChange={(v) => filter({ area: v || null })}
         />
       </Fold>

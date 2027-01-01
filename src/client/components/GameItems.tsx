@@ -19,9 +19,9 @@ function DetailsName({ entry, onDetails, className = "" }: Pick<ItemProps, "entr
         {entry.name}
       </button>
       {entry.collected && (
-        <span className="shrink-0 text-link" title="Also in the Collection">
+        <span className="shrink-0 text-link" title="In the Collection">
           <Inbox size={15} aria-hidden />
-          <span className="sr-only">Also in the Collection</span>
+          <span className="sr-only">In the Collection</span>
         </span>
       )}
     </h3>

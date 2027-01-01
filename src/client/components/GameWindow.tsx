@@ -8,7 +8,7 @@ import { isAvailable, type Entry } from "../lib/games";
 import { closeGame, GAME_TABS, goBack, neighbours, turnGame, useGameShown, type GameTab, type Shown } from "../lib/gameWindow";
 import { canFloat, startGuide, visitSteam } from "../lib/guideWindows";
 import { clientUrl } from "../lib/links";
-import { useIntend } from "../lib/useIntend";
+import { usePlacing } from "../lib/useIntend";
 import { useLoaded } from "../lib/useLoaded";
 import type { Library } from "../lib/useLibrary";
 import { CommunityTab } from "./CommunityTab";
@@ -272,23 +272,20 @@ function Description({ details, appid }: { details: GameDetails; appid: number }
 /** What stays in view beside every tab: price, purchase, and the place of the game on this site. */
 function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProps, "tab" | "at"> & { details?: GameDetails; onReviews: () => void }) {
   const { appid, name, price } = entry;
-  const { actions, collection, folders, groups, held } = library;
+  const { actions, folders, groups, held } = library;
   const [dialog, setDialog] = useState<"move" | "recommend" | null>(null);
   const place = folders.get(appid) ?? null;
   const group = groups.find((g) => g.id === place);
   const inCollection = held.has(appid);
 
-  const intend = useIntend(library, say);
+  const { intend, collect: putInCollection, takeOut } = usePlacing(library, say);
 
   const buy = () => {
     // Where the guide's panel cannot float, it stands on the page below this window.
     if (!canFloat()) closeGame();
     void startGuide(name, [entry]);
   };
-  const collect = () => {
-    actions.setCollection(inCollection ? collection.filter((id) => id !== appid) : [...collection, appid]);
-    say(inCollection ? `${name} taken out of the Collection.` : `${name} is in the Collection.`);
-  };
+  const collect = () => (inCollection ? takeOut([appid]) : void putInCollection([appid]));
   const report = (message: string, from: Map<FolderId, number[]>, made?: string) =>
     say(message, {
       label: "Undo",
@@ -359,7 +356,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         {known && (
           <p className="mt-2 text-sm text-soft">
             {group ? `In the group "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
-            {inCollection && ", also in the Collection"}
+            {inCollection && ", now in the Collection"}
           </p>
         )}
       </div>

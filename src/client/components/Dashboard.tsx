@@ -7,7 +7,7 @@ import { alertWords, joinWords } from "../lib/alerts";
 import { formatDate } from "../lib/dates";
 import { pathName } from "../lib/folders";
 import { openGame } from "../lib/gameWindow";
-import { rating, total, type Entry } from "../lib/games";
+import { isPlaced, rating, total, type Entry } from "../lib/games";
 import { useGroupSelection } from "../lib/groupSelection";
 import { readTabs, type TabKey } from "../lib/headerTabs";
 import { savingsOf } from "../lib/purchases";
@@ -182,12 +182,12 @@ export function bestDeal(entries: Entry[]): Entry | null {
 }
 
 function Overview({ library, games, group, children }: DashboardProps) {
-  const { money, held, groups, branches } = library;
+  const { money, groups, branches } = library;
   const deal = bestDeal(games);
   const sum = total(games);
   const saved = sum.regular - sum.final;
   const onSale = games.filter((e) => (e.price?.discount ?? 0) > 0).length;
-  const waiting = games.filter((e) => held.has(e.appid)).length;
+  const waiting = games.filter(isPlaced).length;
   const inner = group ? inside(groups, group.id) : [];
   const innerGames = inner.reduce((n, g) => n + (branches.get(g.id)?.length ?? 0), 0);
   const ends = deal?.price?.discountEnds;
@@ -216,7 +216,7 @@ function Overview({ library, games, group, children }: DashboardProps) {
                 {plural(inner.length, "group")} inside, with {plural(innerGames, "game")}
               </li>
             )}
-            {waiting > 0 && <li>{waiting.toLocaleString("en")} also in the Collection</li>}
+            {waiting > 0 && <li>{waiting.toLocaleString("en")} placed in intentions or the Collection</li>}
             {sum.unpriced > 0 && <li>{sum.unpriced.toLocaleString("en")} without a price, not counted</li>}
           </ul>
         </div>

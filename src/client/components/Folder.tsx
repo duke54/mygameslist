@@ -7,13 +7,13 @@ import { describe } from "../lib/criteria";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
 import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
-import { arrange, dynamicPool, filterEntries, filterReplies, isAvailable, isFiltered, isSetAside, sortEntries, total, type Entry, type SortKey } from "../lib/games";
+import { ALL_AREAS, arrange, dynamicPool, filterEntries, filterReplies, isAvailable, isFiltered, isSetAside, onScreen, sortEntries, total, type Entry, type SortKey } from "../lib/games";
 import { openGame, type GameTab } from "../lib/gameWindow";
 import { useGroupSelection } from "../lib/groupSelection";
 import type { Library } from "../lib/useLibrary";
 import { DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
 import { startGuide } from "../lib/guideWindows";
-import { useIntend } from "../lib/useIntend";
+import { usePlacing } from "../lib/useIntend";
 import { useView, type ViewState } from "../lib/view";
 import { useWide } from "../lib/wide";
 import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
@@ -58,7 +58,7 @@ interface Pick {
 
 /** The contents of the wishlist, a group, a dynamic list or the recommended games: filters, sections, selection and dragging. */
 export function Folder({ library, path, current, listed: own, sortFirst = "discount", say, empty, dynamic, header }: Props) {
-  const { folders, places, branches, tagNames, money, actions, friends, groups, collection, held, labels } = library;
+  const { folders, places, branches, tagNames, money, actions, friends, groups, held, labels } = library;
   const recommended = current === "recommended";
   const group = groups.find((g) => g.id === current);
   const isDynamic = dynamic !== undefined;
@@ -78,7 +78,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const wide = useWide();
   const [drawer, setDrawer] = useState(false);
   const [column, showColumn] = useFilterColumn();
-  const intend = useIntend(library, say);
+  const { intend, collect: putInCollection, takeOut } = usePlacing(library, say);
 
   const inner = useMemo(() => (group ? inside(groups, group.id) : []), [groups, group]);
   const { deep } = view.filters;
@@ -89,7 +89,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   /** What the filters choose from. */
   const pool = useMemo(() => (isDynamic ? dynamicPool(listed, filters, places) : recommended ? filterReplies(listed, filters.reply) : listed), [listed, filters, places, isDynamic, recommended]);
   const matching = useMemo(() => filterEntries(pool, filters, places, period), [pool, filters, places, period]);
-  const shown = useMemo(() => sortEntries(matching, sort, reversed, period), [matching, sort, reversed, period]);
+  const shown = useMemo(() => sortEntries(onScreen(matching, view), sort, reversed, period), [matching, view, sort, reversed, period]);
+  const away = matching.length - shown.length;
   const criteria = describe(filters, period, library);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
@@ -181,21 +182,14 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   };
   const remove = useCallback((appid: number) => void move([appid], null), [move]);
 
-  const letGo = (appids: number[]) => actions.setCollection(collection.filter((id) => !appids.includes(id)));
-
-  /** Adds games to the Collection. They stay in this list as well. */
-  const collect = (appids: number[]) => {
-    const added = appids.filter((id) => !held.has(id));
-    setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
-    if (added.length === 0) return say(appids.length === 1 ? "This game is in the Collection already." : "These games are in the Collection already.");
-    actions.setCollection([...collection, ...added]);
-    const name = added.length === 1 ? (entries.get(added[0]!)?.name ?? "1 game") : plural(added.length, "game");
-    say(`${name} added to the Collection.`, { label: "Undo", run: () => actions.setCollection(collection) });
-  };
-
-  /** Games that were given an intention are done with, so they are no longer selected. */
+  /** Placed games leave the screen, so they are no longer selected. */
+  const unmark = (appids: number[]) => setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
   const place = async (appids: number[], to: string | null) => {
-    if (await intend(appids, to)) setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
+    if (await intend(appids, to)) unmark(appids);
+  };
+  const collect = (appids: number[]) => {
+    unmark(appids);
+    void putInCollection(appids);
   };
 
   const { drag, ghost, box } = useDrag(area, {
@@ -215,22 +209,19 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       return appids.some((id) => (folders.get(id) ?? null) !== to);
     },
     onDrop: (appids, key, from) => {
-      const fromCollection = from === "collection";
       if (key === DROP_COLLECTION) {
         collect(appids);
       } else if (key === DROP_LIST) {
-        if (fromCollection) letGo(appids);
+        if (from === "collection") takeOut(appids);
         else void intend(appids, null);
       } else if (key === DROP_NEW_TAG) setDialog({ kind: "tag", appids });
       // Tagged games stay where they are, and stay selected for the next tag.
       else if (key.startsWith(DROP_TAG)) void tag(key.slice(DROP_TAG.length), appids);
       else if (key === DROP_NEW_AREA) setDialog({ kind: "area", appids });
-      else if (key.startsWith(DROP_AREA)) {
-        void place(appids, key.slice(DROP_AREA.length));
-        if (fromCollection) letGo(appids);
-      } else if (key === DROP_NEW) void dropIntoNew(appids, null);
+      else if (key.startsWith(DROP_AREA)) void place(appids, key.slice(DROP_AREA.length));
+      else if (key === DROP_NEW) void dropIntoNew(appids, null);
       else if (key.startsWith(DROP_NEW_IN)) void dropIntoNew(appids, key.slice(DROP_NEW_IN.length));
-      // Groups stand apart from the Collection and the intentions: a game changes its group and stays in both.
+      // Groups stand apart from the Collection and the intentions: a game changes its group and keeps its place there.
       else void move(appids, key === DROP_WISHLIST ? null : key);
     },
   });
@@ -289,7 +280,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       <div className="min-w-0 pb-6">
         {header(matching, state)}
         <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} />
-        <div data-drop={DROP_LIST} data-says="Take out" className="min-h-[50dvh]">
+        <div data-drop={DROP_LIST} data-says="Back to its list" className="min-h-[50dvh]">
           <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:px-4">
             <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm">
               <input
@@ -317,8 +308,13 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
               {library.loading
                 ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
-                : `${plural(matching.length, "game")}, ${money(total(matching).final)}`}
+                : `${plural(shown.length, "game")}, ${money(total(shown).final)}`}
             </p>
+            {(away > 0 || filters.area === ALL_AREAS) && !library.loading && (
+              <button className="min-h-8 shrink-0 text-sm font-semibold text-link underline touch:min-h-11" title="Games in an intention or in the Collection. They still belong to this list." onClick={() => state.filter({ area: away > 0 ? ALL_AREAS : null })}>
+                {away > 0 ? `${away.toLocaleString("en")} placed, show` : "Hide placed games"}
+              </button>
+            )}
           </div>
           {dynamic?.group && saved.edited && !wide && (
             <div data-still className="mx-3 flex flex-wrap items-center gap-2 rounded-control border border-dynamic/60 bg-dynamic/10 px-3 py-1.5 lg:mx-4">
@@ -331,7 +327,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
               </button>
             </div>
           )}
-          {inner.length > 0 && !isFiltered(filters) && (
+          {inner.length > 0 && !isFiltered(filters.area === ALL_AREAS ? { ...filters, area: null } : filters) && (
             <ul data-still aria-label="Groups inside this one" className={`mt-1 mb-3 grid gap-2 px-3 lg:px-4 ${tiled ? "grid-cols-[repeat(auto-fill,minmax(min(100%,220px),1fr))]" : "grid-cols-[minmax(0,1fr)]"}`}>
               {inner.map((g) => (
                 <li key={g.id} className="min-w-0">
@@ -352,8 +348,15 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
           {listed.length > 0 && shown.length === 0 && !library.loading && (
             <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
-              <p className="text-lg font-semibold">{dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
-              {dynamic?.group && !saved.edited ? (
+              <p className="text-lg font-semibold">{away ? "Every game here has been placed" : dynamic?.group && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
+              {away ? (
+                <>
+                  <p className="mt-2 text-soft">The games are in an intention or in the Collection. They return here when they are taken out.</p>
+                  <button className="btn mt-4" onClick={() => state.filter({ area: ALL_AREAS })}>
+                    Show placed games
+                  </button>
+                </>
+              ) : dynamic?.group && !saved.edited ? (
                 <p className="mt-2 text-soft">Games appear here by themselves as soon as they meet the filters.</p>
               ) : (
                 <button className="btn mt-4" onClick={state.clear}>

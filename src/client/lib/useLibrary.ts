@@ -525,7 +525,7 @@ export function useLibrary(me: Me, say: Say) {
     branches,
     /** How many games lie in the wishlist folder. */
     onWishlist,
-    /** Games gathered without a stated reason. Like an intention, this stands apart from the groups, and the games stay in theirs. */
+    /** Games gathered without a stated reason. Like those with an intention, they are out of sight in the lists but still belong to their group. */
     collection,
     held,
     loading: status === "ready" && !settled,

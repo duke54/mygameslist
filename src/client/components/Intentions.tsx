@@ -120,7 +120,7 @@ export function PlanDialog({ entry, library, onIntend, say, onClose }: { entry: 
   return (
     <Dialog title={entry.name} onClose={onClose}>
       <PlanPanel entry={entry} library={library} onIntend={onIntend} say={say} />
-      <p className="mt-4 text-sm text-soft">An intention does not move the game. It stays in its group and keeps its tags.</p>
+      <p className="mt-4 text-sm text-soft">The game still belongs to its group and keeps its tags. Without an intention, it is shown in its list again.</p>
     </Dialog>
   );
 }

@@ -126,7 +126,7 @@ A game takes part once more than one price is on record for it. Without imported
 
 ## Intentions
 
-Groups say what games are, and intentions say what happens to them. The two are kept apart: an intention stands outside all groups, and a game that gets one stays in its group and keeps its tags.
+Groups say what games are, and intentions say what happens to them. The two are kept apart: an intention stands outside all groups, and a game that gets one still belongs to its group and keeps its tags.
 
 Everyone starts with four areas. Their titles, order and number can be changed, and an area of one's own can be added. Each follows one of these rules:
 
@@ -138,6 +138,8 @@ Everyone starts with four areas. Their titles, order and number can be changed, 
 | Decide later | Not sure yet | Nothing. The games only stay together |
 
 A game is given an intention by dragging it onto the bar, with "Decide…" in its row, with "Intention" in the toolbar for several games, or in the game's window. Games that were acquired leave their intention. Lists can be filtered and split by intention.
+
+A game that was placed in an intention or in the Collection is no longer shown in its list, so that the list holds what is still to be decided. It still belongs there: it counts in the number, total, alerts and shared link of its group. A game lies in one of these places at a time. It is back in its list as soon as it is taken out, by dragging it onto the list, with "Clear" for a whole area, or by choosing "No intention yet". The line above a list says how many games are placed and can show them. They also appear when an intention is chosen in the filters, and when a list is split by intention. The rule is `onScreen` in `src/client/lib/games.ts`.
 
 The bar is at the bottom of the page, because it can then be reached from every list and slides open without covering the groups. "View" can move the intentions into the left column instead. On phones they have a button at the bottom of the screen, and appear as places to drop a game while it is dragged.
 
@@ -165,7 +167,7 @@ In the column of groups, a box starts beside the text of a group or on the empty
 
 The games of selected groups can be opened on Steam in one go. The groups can also be moved into another group, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
-Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Adding games to the Collection, like giving them an intention, never changes their group: they stay in its list, where a small tray beside the name marks them. They are taken out by dragging them onto the list, with their X or with "Clear". Moving a game to another group leaves it in the Collection. The Collection is kept in the browser, so each device has its own.
+Games dropped on "New group" start a group called "New group 1", "New group 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. The wishlist itself cannot be deleted. Games in the Collection are out of sight in the lists, like those with an intention, and return in the same ways. The Collection is kept in the browser, so each device has its own.
 
 ## The tabs of the header
 
