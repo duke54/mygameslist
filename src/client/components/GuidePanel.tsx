@@ -50,7 +50,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
   return (
     <div className="flex h-dvh flex-col">
       <header className="border-b border-line bg-panel px-4 pt-3 pb-3">
-        <div className="flex items-start justify-between gap-2">
+        <div data-title className="flex items-start justify-between gap-2">
           <p className="line-clamp-2 min-w-0 pt-2 font-display text-lg leading-tight break-words">{guide.name}</p>
           {controls && <div className="flex shrink-0 gap-1">{controls}</div>}
         </div>
@@ -64,7 +64,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
         </p>
         {/* Always one line, so that the buttons below stay in place from game to game. */}
         {whole.regular > whole.cost && <p className="text-sm">{sum.regular > sum.cost ? <Saved sum={sum} money={money} /> : <span className="text-soft">The whole folder saves {money(whole.regular - whole.cost)} ({percentOff(whole.regular, whole.cost)}%)</span>}</p>}
-        <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
+        <div aria-hidden data-progress className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
           <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${(answered / guide.games.length) * 100}%` }} />
         </div>
       </header>

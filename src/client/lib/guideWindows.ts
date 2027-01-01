@@ -135,7 +135,7 @@ export async function floatPanel(title = "Getting games"): Promise<boolean> {
       return done;
     });
     panel.document.documentElement.lang = "en";
-    panel.document.documentElement.dataset.theme = document.documentElement.dataset.theme;
+    Object.assign(panel.document.documentElement.dataset, document.documentElement.dataset, { panel: "" });
     panel.document.title = title;
     panel.addEventListener("pagehide", () => {
       if (state.panel !== panel) return;

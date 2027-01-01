@@ -426,7 +426,7 @@ export function FilterDrawer({ shown, onClose, ...props }: FilterProps & { shown
   return (
     <dialog ref={ref} aria-label="Filters" onClose={onClose} onClick={(e) => e.target === e.currentTarget && ref.current?.close()} className="mr-0 h-dvh max-h-none w-[min(380px,100vw)] max-w-none border-l border-line bg-panel text-ink">
       <div className="flex h-full flex-col">
-        <header className="flex items-center justify-between border-b border-line px-4 py-2">
+        <header data-title className="flex items-center justify-between border-b border-line px-4 py-2">
           <h2 className="text-xl">Filters</h2>
           <button className="btn btn-quiet btn-icon" onClick={() => ref.current?.close()} aria-label="Close the filters">
             <X size={20} aria-hidden />

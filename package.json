@@ -12,6 +12,8 @@
     "dev": "vite",
     "prephone": "npm run setup && vite build",
     "phone": "vite preview --host --port 5173 --strictPort",
+    "prephone:exploration2": "npm run setup && vite build --mode classic",
+    "phone:exploration2": "vite preview --host --port 5173 --strictPort",
     "extension": "vite build --config vite.extension.config.ts && vite build --config vite.extension.config.ts --mode site",
     "presample-friends": "npm run setup",
     "sample-friends": "node scripts/sample-friends.mjs",

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { ChevronDown, GalleryHorizontal, LayoutGrid, Maximize2, SunMoon, Moon, PanelBottom, PanelLeft, Rows3, Shrink, Sun, Swords, Table2, Tags } from "lucide-react";
 import { LAYOUTS, useDisplay, type Layout } from "../lib/display";
-import { changeTheme, THEMES, useTheme, type Theme } from "../lib/theme";
+import { changeTheme, CHOICES, THEMES, useTheme, type Theme } from "../lib/theme";
 import { PLACES, useTray, type TrayPlace } from "../lib/tray";
 import { Menu, MENU_ITEM } from "./Menu";
 
@@ -66,14 +66,14 @@ export function DisplayMenu() {
 }
 
 /** Everything about the look of the site. `lists` adds what only the lists of a member have. */
-export function ViewMenu({ lists, className }: { lists: boolean; className: string }) {
+export function ViewMenu({ lists, className, ...rest }: { lists: boolean; className: string; label?: ReactNode; align?: "left" | "right"; accessKey?: string }) {
   const theme = useTheme();
   const [tray, changeTray] = useTray();
   return (
-    <Menu name="View" className={className} label="View" align="right">
+    <Menu name="View" className={className} label="View" align="right" {...rest}>
       <div role="menu" className="max-h-[calc(100dvh-80px)] w-60 overflow-y-auto pb-1">
         <Part title="Appearance">
-          {(Object.keys(THEMES) as Theme[]).map((t) => {
+          {CHOICES.map((t) => {
             const Icon = THEME_ICONS[t];
             return <Choice key={t} on={theme === t} icon={<Icon size={18} aria-hidden />} name={THEMES[t]} onPick={() => changeTheme(t)} />;
           })}

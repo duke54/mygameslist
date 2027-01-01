@@ -5,6 +5,8 @@ import { percentOff } from "../../shared/money";
 import { inside } from "../../shared/tree";
 import { alertWords, joinWords } from "../lib/alerts";
 import { formatDate } from "../lib/dates";
+import { CLASSIC } from "../lib/design";
+import { useStatus } from "../lib/status";
 import { pathName } from "../lib/folders";
 import { openGame } from "../lib/gameWindow";
 import { isPlaced, rating, total, type Entry } from "../lib/games";
@@ -89,6 +91,7 @@ export function Dashboard(props: DashboardProps) {
   const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
   const head = usePinned("head");
+  useStatus(name, games, money);
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
@@ -102,7 +105,7 @@ export function Dashboard(props: DashboardProps) {
   return (
     <>
       <div ref={head} data-top data-still data-blank role="region" aria-label={name} className="@container z-9 border-b border-line bg-page pinned:sticky pinned:top-(--top-head)">
-        <div data-blank className="flex min-h-17 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1 lg:px-4">
+        <div data-blank data-address className="flex min-h-17 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1 lg:px-4">
           <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
             {icon}
             <div className="min-w-0">
@@ -129,7 +132,8 @@ export function Dashboard(props: DashboardProps) {
             </div>
           </div>
           <div className="flex items-center justify-between gap-5 @max-xl:order-1 @max-xl:w-full">
-            <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />
+            {/* The classic design has the prices in its status bar. */}
+            {!CLASSIC && <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />}
             {buy && (
               <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
                 <Gamepad2 size={18} aria-hidden />

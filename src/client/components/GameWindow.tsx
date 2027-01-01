@@ -92,7 +92,7 @@ function OpenWindow({ shown, library, say }: { shown: Shown; library: Library; s
     >
       <div className="flex h-full flex-col">
         <header className="border-b border-line bg-panel px-3 pt-2 sm:px-5">
-          <div className="flex items-start gap-1">
+          <div data-title className="flex items-start gap-1">
             {shown.depth > 1 && (
               <button className="btn btn-quiet btn-icon -ml-2 shrink-0" onClick={goBack} aria-label="Back to the game before" title="Back to the game before">
                 <ArrowLeft size={20} aria-hidden />

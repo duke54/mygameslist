@@ -1,5 +1,6 @@
 @import "tailwindcss";
 @import "./theme.css";
+@import "./classic.css";
 
 /* Phones and tablets: a finger is the only pointer. */
 @custom-variant touch (@media (hover: none) and (pointer: coarse));

@@ -57,7 +57,7 @@ export function Dialog({ title, onClose, size = "small", children }: { title: st
       className={`panel ${SIZES[size]} overscroll-contain text-ink`}
     >
       <div className="p-5">
-        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-raised px-5 pt-5 pb-2">
+        <div data-title className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-raised px-5 pt-5 pb-2">
           <h2 id="dialog-title" className="pt-2 text-xl">
             {title}
           </h2>

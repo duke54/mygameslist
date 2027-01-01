@@ -2,6 +2,7 @@ import { BellRing, FolderHeart, Gift, LogIn, PiggyBank, Tags, Wallet } from "luc
 import { Footer, Logo } from "../components/Header";
 import { AdSpace } from "../components/ui";
 import { Covers } from "../components/Covers";
+import { CLASSIC } from "../lib/design";
 import { Picture } from "../components/Person";
 import { useInviter } from "./InvitePage";
 
@@ -45,12 +46,14 @@ export function SignIn({ invite }: { /** The code of the invitation link that wa
   return (
     <>
       <main>
-        <section className="relative isolate overflow-hidden border-b border-line">
-          <Covers />
+        <section {...(CLASSIC && { "data-welcome": "" })} className="relative isolate overflow-hidden border-b border-line">
+          {CLASSIC ? <p data-title>Welcome to My Games List</p> : <Covers />}
           <div className="page flex min-h-[min(720px,86dvh)] flex-col">
-            <div className="pt-4">
-              <Logo />
-            </div>
+            {!CLASSIC && (
+              <div className="pt-4">
+                <Logo />
+              </div>
+            )}
             <div className="my-auto max-w-[560px] py-14">
               <h1 className="text-[clamp(2.1rem,5vw,3.4rem)]">Turn a Steam wishlist into a plan</h1>
               <p className="mt-5 max-w-[46ch] text-lg text-ink/85">

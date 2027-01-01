@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
-import { FolderInput, FolderPlus, Inbox, Gamepad2, Send, SlidersHorizontal, Tag, Target, X, type LucideIcon } from "lucide-react";
+import { Bell, FolderInput, FolderPlus, Inbox, Gamepad2, Send, SlidersHorizontal, Tag, Target, Wallet, X, type LucideIcon } from "lucide-react";
 import type { Area } from "../../shared/types";
+import { CLASSIC } from "../lib/design";
+import { navigate } from "../lib/router";
 import { usePinned } from "../lib/stack";
 import { isAvailable, total, type Entry } from "../lib/games";
 import { DROP_NEW } from "./GroupRail";
@@ -100,6 +102,14 @@ export function Toolbar({ filters, filtering, onFilters, onNewGroup, children, .
       <SelectionTools {...selected} />
       <Line />
       <Tool Icon={SlidersHorizontal} name={filters ? `Filters (${filters})` : "Filters"} title="Show or hide the filters" pressed={filtering} onClick={onFilters} />
+      {/* A desktop program of that time had everything important in its toolbar. */}
+      {CLASSIC && (
+        <span className="contents max-[1180px]:hidden">
+          <Line />
+          <Tool Icon={Bell} name="Alerts" title="Shows the alerts that arrived" onClick={() => navigate("/alerts")} />
+          <Tool Icon={Wallet} name="Budget" title="Finds the best set of games for an amount" onClick={() => navigate("/budget")} />
+        </span>
+      )}
       {children}
       {selected.chosen.length > 0 && (
         <div className="ml-auto flex min-w-0 items-center gap-1 overflow-hidden pl-2">

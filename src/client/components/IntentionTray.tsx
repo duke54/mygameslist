@@ -41,7 +41,7 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
     <div data-still className={open ? "max-lg:fixed max-lg:inset-x-0 max-lg:top-(--bar) max-lg:bottom-(--nav) max-lg:flex max-lg:flex-col max-lg:bg-panel" : "max-lg:hidden"}>
       {open ? (
         <section aria-label="Intentions" className="flex min-h-0 flex-1 flex-col border-t border-line bg-panel lg:shadow-[0_-12px_32px_rgb(0_0_0/0.12)]">
-          <header className="flex items-center gap-2 py-1 pr-1.5 pl-3 lg:pl-4">
+          <header data-title className="flex items-center gap-2 py-1 pr-1.5 pl-3 lg:pl-4">
             <h2 className="text-base">Intentions</h2>
             <p className="min-w-0 flex-1 truncate text-sm text-soft max-sm:sr-only">A second set of folders, for what to do with each game. Drag games here, and open one with its title.</p>
             <button className="btn btn-quiet btn-small ml-auto px-3" onClick={() => setDialog({ kind: "area", area: null })} disabled={areas.length >= LIMITS.areas}>

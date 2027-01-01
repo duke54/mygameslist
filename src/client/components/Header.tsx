@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { Bell, Gift, Heart, LayoutList, ListPlus, LogOut, Pencil, PiggyBank, Target, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
@@ -32,9 +32,9 @@ export function Logo() {
 const ENTRY = "btn btn-quiet btn-small px-3 text-ink";
 
 /** A menu of links to other pages, and of windows that open over this one. */
-function Pages({ name, links }: { name: string; links: { to: string | (() => void); label: string; Icon: LucideIcon }[] }) {
+export function Pages({ name, links, ...rest }: { name: string; label?: ReactNode; className?: string; up?: boolean; accessKey?: string; links: { to: string | (() => void); label: string; Icon: LucideIcon }[] }) {
   return (
-    <Menu label={name} className={ENTRY} align="left" closes>
+    <Menu label={name} className={ENTRY} align="left" closes {...rest}>
       <div className="grid min-w-52">
         {links.map(({ to, label, Icon }) => {
           const line = (
@@ -58,7 +58,7 @@ function Pages({ name, links }: { name: string; links: { to: string | (() => voi
   );
 }
 
-const newCount = (count: number, what: string) =>
+export const newCount = (count: number, what: string) =>
   count > 0 && (
     <span className={COUNT}>
       {count}
@@ -66,8 +66,14 @@ const newCount = (count: number, what: string) =>
     </span>
   );
 
+export interface BarProps {
+  me: Me | null;
+  say: (message: string) => void;
+  path: string;
+}
+
 /** The menu bar. Small screens have its links at the bottom, see BottomBar. */
-export function Header({ me, say }: { me: Me | null; say: (message: string) => void }) {
+export function Header({ me, say }: BarProps) {
   const [open, setOpen] = useState(false);
   return (
     <header data-bar className="sticky top-0 z-20 h-(--bar) border-b border-line bg-panel">
@@ -152,7 +158,7 @@ export function BottomBar({ me, path }: { me: Me; path: string }) {
   );
 }
 
-function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) => void; onClose: () => void }) {
+export function AccountDialog({ me, say, onClose }: { me: Me; say: (message: string) => void; onClose: () => void }) {
   const [confirming, setConfirming] = useState(false);
   const leave = (request: Promise<void>) => request.then(() => location.assign("/"), (e) => say(explain(e)));
   return (

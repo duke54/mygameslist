@@ -273,6 +273,19 @@ After an update, run `npm run extension` again, press the reload button on the e
 | Profile pictures and colours to choose from | `src/client/components/Person.tsx`, `src/shared/types.ts` |
 | Advertisement spaces: sizes, or turning them off | `src/client/ads.ts` |
 
+### Two designs
+
+The same code holds two designs. Each published site has one of them, which is settled when the site is built.
+
+| Design | Sites | On a computer |
+| --- | --- | --- |
+| Workspace: menu bar, columns, panels | `exploration1` | `npm run phone` |
+| Classic: a desktop program of the nineties | `exploration2` | `npm run phone:exploration2` |
+
+The classic design has a window with a title bar and a menu bar on a teal desktop, a toolbar with large pictures, one tree for folders, dynamic lists and intentions, the totals of a list in a status bar, and a taskbar with a Start menu. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and F in Chrome on Windows. Phones show the title bar, the status bar and a taskbar with four buttons. It has a light and a dark look, and no "Inventory".
+
+Features, data and wording are the same in both, and both use the same database on a computer. `designOf` in `src/client/site.ts` decides which site has which design. The classic one is in `src/client/classic.css` and `src/client/components/classic`.
+
 ### Wording
 
 Nothing is sold on this site. Games are acquired on Steam. The site therefore speaks of "getting" games, never of buying, and shows no cart, except among the icons that a folder can have. `test/client/wording.test.ts` checks this in all visible texts.
@@ -295,9 +308,10 @@ A free Cloudflare account is enough to start. Several copies of the site can be 
 | Name | Address begins with | Holds |
 | --- | --- | --- |
 | `live` | `mygameslist` | The first design. It stays as it is. |
-| `exploration1` | `mygameslist-exploration1` | This version |
+| `exploration1` | `mygameslist-exploration1` | This version, in the workspace design |
+| `exploration2` | `mygameslist-exploration2` | This version, in the classic design |
 
-Each site names the edition that it takes, and `scripts/sites.mjs` names the edition of this folder. A site of another edition refuses the publication, so a new version cannot replace the first site by mistake.
+Each site names the edition that it takes, and `scripts/sites.mjs` names the editions that this folder holds. A site of another edition refuses the publication, so a new version cannot replace the first site by mistake.
 
 For a new site:
 
@@ -307,7 +321,7 @@ For a new site:
 
 The last command runs all checks, prepares the site's database, and publishes. Run it again for every update. A new site starts empty: accounts, folders and tags are not shared between sites, and neither is the database on the computer. If the site is running on the computer at that moment, restart it afterwards with `npm run phone`.
 
-To keep updating the first site as well, keep its version in a folder of its own and publish from there. To add a third site, add a line to `sites.json`.
+To keep updating the first site as well, keep its version in a folder of its own and publish from there. To add another site, add a line to `sites.json`. Its name also goes into `designOf` if it has the classic design.
 
 The first run creates a file with the private keys of the published site: `.live.vars` for `live`, and `.exploration1.vars` for `exploration1`. Git ignores these files. Keep a copy in a safe place: without it, the next publication makes new keys, which signs everyone out and ends all notifications. An IsThereAnyDeal key and a Steam Web API key can be entered there, and are used after the next publication.
 

@@ -1,3 +1,4 @@
+import { CLASSIC } from "./design";
 import { stored } from "./stored";
 
 /** The left column always lists the intentions. The bar at the bottom of wide screens, which takes games in, can be left out. */
@@ -15,7 +16,7 @@ export function readTray(saved: string | null): Tray {
   const words = (saved ?? "").split(" ");
   // On phones it covers the list, so a visit does not begin with it.
   const wide = globalThis.matchMedia?.("(width >= 64rem)").matches ?? true;
-  return { open: wide && words.includes("open"), tall: words.includes("tall"), place: words.includes("left") ? "left" : "bottom" };
+  return { open: wide && words.includes("open"), tall: words.includes("tall"), place: words.includes("left") || (CLASSIC && !words.includes("bottom")) ? "left" : "bottom" };
 }
 
 export const writeTray = ({ open, tall, place }: Tray) => [open && "open", tall && "tall", place].filter(Boolean).join(" ");

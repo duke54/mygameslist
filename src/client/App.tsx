@@ -2,15 +2,22 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Me } from "../shared/types";
 import { BuyingGuide } from "./components/BuyingGuide";
+import { ClassicHeader } from "./components/classic/ClassicHeader";
+import { Taskbar } from "./components/classic/Taskbar";
 import { BottomBar, Footer, Header } from "./components/Header";
 import { Notice, type Say } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
+import { CLASSIC } from "./lib/design";
 import { useGameShown } from "./lib/gameWindow";
 import { INVITE, usePath, useScrollMemory } from "./lib/router";
 import { Library } from "./pages/Library";
 import { Privacy } from "./pages/Privacy";
 import { SharedGroup } from "./pages/SharedGroup";
 import { SignIn } from "./pages/SignIn";
+
+/** The parts around every page, which differ between the two designs. */
+const Top = CLASSIC ? ClassicHeader : Header;
+const Bottom = CLASSIC ? Taskbar : BottomBar;
 
 export function App() {
   const path = usePath();
@@ -81,12 +88,21 @@ function Message({ message, onDone }: { message: Shown; onDone: () => void }) {
 function Frame({ children }: { children: ReactNode }) {
   return (
     <>
-      <Header me={null} say={() => {}} />
+      <Top me={null} say={() => {}} path="" />
       <main>{children}</main>
       <Footer />
+      {CLASSIC && <GuestBar />}
     </>
   );
 }
+
+/** The bottom of the classic window for visitors who are not signed in. */
+const GuestBar = () => (
+  <>
+    <div className="h-(--nav)" />
+    <Taskbar me={null} path="" />
+  </>
+);
 
 function Member({ path, say }: { path: string; say: Say }) {
   const [me, setMe] = useState<Me | null | "loading" | Error>("loading");
@@ -111,7 +127,17 @@ function Member({ path, say }: { path: string; say: Say }) {
   }, []);
 
   if (me === "loading") return <div className="min-h-dvh" aria-busy="true" />;
-  if (me === null) return <SignIn invite={INVITE.exec(path)?.[1]} />;
+  if (me === null) {
+    const page = <SignIn invite={INVITE.exec(path)?.[1]} />;
+    if (!CLASSIC) return page;
+    return (
+      <>
+        <ClassicHeader me={null} say={say} path="" />
+        {page}
+        <GuestBar />
+      </>
+    );
+  }
   if (me instanceof Error) {
     return (
       <Notice
@@ -128,11 +154,11 @@ function Member({ path, say }: { path: string; say: Say }) {
   }
   return (
     <>
-      <Header me={me} say={say} />
+      <Top me={me} say={say} path={path} />
       <Library me={me} path={path} say={say} onMe={(part) => setMe({ ...me, ...part })} />
       {/* The end of a page is not covered by the buttons. */}
       <div className="h-(--nav)" />
-      <BottomBar me={me} path={path} />
+      <Bottom me={me} path={path} />
     </>
   );
 }

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { BellRing, ChevronRight, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { BellRing, ChevronRight, Folder, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
+import { CLASSIC } from "../lib/design";
 import { besides, pathName } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
@@ -16,6 +17,10 @@ import { GroupIcon } from "./GroupIcon";
 import { AreaDialog, AreaIcon } from "./Intentions";
 import { DROP_COLLECTION } from "./IntentionTray";
 import { Link, type Say } from "./ui";
+
+/** The classic design shows all of them as folders, in different colours. */
+const WishlistIcon = CLASSIC ? Folder : Heart;
+const DynamicIcon = CLASSIC ? Folder : ListFilter;
 
 /** The drop place that makes a group. */
 export const DROP_NEW = "new";
@@ -44,7 +49,7 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
   });
   /** The number of games at the end of a line, with the total price for those who point at it. */
   const count = (games: Entry[]) => (
-    <span className="ml-auto shrink-0 pl-1 text-sm opacity-75" title={library.money(total(games).final)}>
+    <span data-count className="ml-auto shrink-0 pl-1 text-sm opacity-75" title={library.money(total(games).final)}>
       {games.length.toLocaleString("en")}
       <span className="sr-only"> games</span>
     </span>
@@ -178,11 +183,11 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
           }
         >
         <Link to="/" {...page(current === null)} data-drop={DROP_WISHLIST} data-name="Wishlist">
-          <Heart size={18} className="shrink-0 text-deal" aria-hidden />
+          <WishlistIcon size={18} data-folder="wishlist" className="shrink-0 text-deal" aria-hidden />
           <span className="truncate font-semibold">
             Wishlist <span className="font-medium opacity-75 max-lg:hidden">(unsorted)</span>
           </span>
-          <span className="ml-auto shrink-0 pl-1 text-sm opacity-75">
+          <span data-count className="ml-auto shrink-0 pl-1 text-sm opacity-75">
             {library.onWishlist.toLocaleString("en")}
             <span className="sr-only"> games</span>
           </span>
@@ -242,7 +247,7 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
         <Part name="Dynamic lists" order="max-lg:[&>*]:order-4">
           {dynamicGroups.map((g) => (
             <Link key={g.id} to={`/dynamic/${g.id}`} {...page(current === `dynamic:${g.id}`)} data-fills data-sort={g.id} data-list="dynamic" onKeyDown={(e) => shiftDynamic(e, g.id)}>
-              <ListFilter size={18} className="shrink-0 text-dynamic" aria-hidden />
+              <DynamicIcon size={18} data-folder="dynamic" className="shrink-0 text-dynamic" aria-hidden />
               <span className="truncate font-semibold" title={g.name}>
                 {g.name}
               </span>
@@ -286,7 +291,7 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
           <Link to="/recommended" {...page(current === "recommended")}>
             <Gift size={18} className="shrink-0 text-good" aria-hidden />
             <span className="font-semibold">From friends</span>
-            <span className="ml-auto pl-1 text-sm opacity-75">{recommended.toLocaleString("en")}</span>
+            <span data-count className="ml-auto pl-1 text-sm opacity-75">{recommended.toLocaleString("en")}</span>
           </Link>
           <Link to="/budget" {...page(current === "budget")}>
             <Wallet size={18} className="shrink-0 text-link" aria-hidden />
@@ -314,7 +319,7 @@ const SIDE = "min-h-7 rounded-control px-1.5 text-sm font-semibold text-link hov
 /** One part of the column, in a box with its title. On small screens only its lines are left, in the strip. */
 function Part({ name, side, order = "", children }: { name: string; side?: ReactNode; order?: string; children: ReactNode }) {
   return (
-    <section aria-label={name} className="rail-part max-lg:contents">
+    <section aria-label={name} data-part={name} className="rail-part max-lg:contents">
       <header className="rail-head flex min-h-9 items-center justify-between gap-2 pr-1 pl-2.5 max-lg:hidden">
         <h2 className="truncate text-sm">{name}</h2>
         {side}

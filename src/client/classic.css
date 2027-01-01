@@ -1,0 +1,914 @@
+/*
+ * The classic design: the site as a desktop program of the nineties. It is built from the same parts as the other
+ * design and applies only where the page says data-design="classic" (see designOf in site.ts).
+ * These rules stand outside of the layers, so that they win over the classes of the components.
+ */
+[data-design="classic"] {
+  /* The desktop behind the window, and the three shades that make a part stand out or lie deeper. */
+  --desktop: #007c7c;
+  --light: #ffffff;
+  --shadow: #808080;
+  --edge: #000000;
+  --title: #000082;
+  --title-off: #808080;
+
+  --color-page: #ffffff;
+  --color-panel: #c3c3c3;
+  --color-raised: #c3c3c3;
+  --color-line: #808080;
+  --color-faint: #e4e4e4;
+  --color-head: #c3c3c3;
+  --color-ink: #000000;
+  --color-soft: #3a3a3a;
+  --color-primary: #000082;
+  --color-primary-hover: #000082;
+  --color-on-primary: #ffffff;
+  --color-link: #000082;
+  --color-tint: #000082;
+  --color-on-tint: #ffffff;
+  --color-chosen: #000082;
+  --color-deal: #a00010;
+  --color-on-deal: #ffffff;
+  --color-good: #004d12;
+  --color-negative: #a00010;
+  --color-dynamic: #00445c;
+  --field: #ffffff;
+  --box: #c3c3c3;
+  /* Discounts are plain text, and their filters plain buttons. */
+  --color-step-0: #c3c3c3;
+  --color-on-step-0: #000000;
+  --color-step-1: #c3c3c3;
+  --color-on-step-1: #000000;
+  --color-step-2: #c3c3c3;
+  --color-on-step-2: #000000;
+  --color-step-3: #c3c3c3;
+  --color-on-step-3: #000000;
+  --color-step-4: #c3c3c3;
+  --color-on-step-4: #000000;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='22'%3E%3Cpath fill='%23c3c3c3' d='M0 0h18v22H0z'/%3E%3Cpath d='M.5 21V.5H17' fill='none' stroke='%23fff'/%3E%3Cpath d='M0 21.500h17.500V0' fill='none' stroke='%23000'/%3E%3Cpath d='M1 20.500h15.500V1' fill='none' stroke='%23808080'/%3E%3Cpath d='M5 9h8l-4 4z'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M4 8l3 3 6-6v3l-6 6-3-3z'/%3E%3C/svg%3E");
+
+  --font-display: Arial, "Liberation Sans", Helvetica, sans-serif;
+  --font-body: Arial, "Liberation Sans", Helvetica, sans-serif;
+  --font-weight-semibold: 400;
+  --radius-control: 0px;
+  --radius-card: 0px;
+  --shade: rgb(0 0 0 / 0.3);
+
+  --out: inset -1px -1px var(--edge), inset 1px 1px var(--light), inset -2px -2px var(--shadow);
+  --in: inset 1px 1px var(--shadow), inset 2px 2px var(--edge), inset -1px -1px var(--light);
+  --thin: inset 1px 1px var(--shadow), inset -1px -1px var(--light);
+
+  /* The desktop that is seen around the window, and the bars of the window and the screen. */
+  --desk: 12px;
+  --side: 18px;
+  --status: 34px;
+  --task: 40px;
+  --bar: calc(var(--desk) + 64px);
+  --nav: calc(var(--status) + 3px + var(--desk) + var(--task));
+}
+[data-design="classic"][data-full] {
+  --desk: 0px;
+  --side: 0px;
+}
+
+[data-design="classic"][data-theme="dark"] {
+  --desktop: #023536;
+  --light: #6b6b70;
+  --shadow: #1d1d20;
+  --edge: #000000;
+  --title: #16237a;
+  --title-off: #55555a;
+  --color-page: #19191c;
+  --color-panel: #3a3a3f;
+  --color-raised: #3a3a3f;
+  --color-line: #66666c;
+  --color-faint: #2b2b30;
+  --color-head: #3a3a3f;
+  --color-ink: #f2f2f2;
+  --color-soft: #c9c9cf;
+  --color-primary: #2b3fae;
+  --color-primary-hover: #2b3fae;
+  --color-link: #b9c6ff;
+  --color-tint: #2b3fae;
+  --color-chosen: #2b3fae;
+  --color-deal: #ffa3ae;
+  --color-on-deal: #2b0710;
+  --color-good: #98e6ab;
+  --color-negative: #ffa3ae;
+  --color-dynamic: #8fdcf0;
+  --field: #19191c;
+  --box: #77777e;
+  --color-step-0: #3a3a3f;
+  --color-on-step-0: #f2f2f2;
+  --color-step-1: #3a3a3f;
+  --color-on-step-1: #f2f2f2;
+  --color-step-2: #3a3a3f;
+  --color-on-step-2: #f2f2f2;
+  --color-step-3: #3a3a3f;
+  --color-on-step-3: #f2f2f2;
+  --color-step-4: #3a3a3f;
+  --color-on-step-4: #f2f2f2;
+  --arrow: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='18' height='22'%3E%3Cpath fill='%233a3a3f' d='M0 0h18v22H0z'/%3E%3Cpath d='M.5 21V.5H17' fill='none' stroke='%236b6b70'/%3E%3Cpath d='M0 21.500h17.500V0' fill='none' stroke='%23000'/%3E%3Cpath d='M5 9h8l-4 4z' fill='%23fff'/%3E%3C/svg%3E");
+  --check: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 17 17'%3E%3Cpath d='M4 8l3 3 6-6v3l-6 6-3-3z' fill='%23fff'/%3E%3C/svg%3E");
+}
+
+/* Phones have no room for the desktop around the window. */
+@media (width < 64rem) {
+  [data-design="classic"],
+  [data-design="classic"][data-full] {
+    --desk: 0px;
+    --side: 0px;
+    --status: 28px;
+    --bar: 48px;
+    --nav: calc(var(--status) + 58px + env(safe-area-inset-bottom));
+  }
+}
+
+[data-design="classic"] {
+  &,
+  body {
+    background: var(--desktop);
+  }
+  body {
+    font-weight: 400;
+  }
+  /* A program of that time knows no round corners. */
+  *,
+  ::before,
+  ::after {
+    border-radius: 0 !important;
+  }
+  h1 {
+    font-size: 24px;
+  }
+  /* White text on everything that is chosen. */
+  :is(tr, li, label).bg-chosen,
+  .bg-tint:not(.btn, [data-game] *, [aria-label="Main pages"] *),
+  aside ol [aria-current],
+  [class*="hover:bg-tint"]:is(a, button, span):hover:not(:disabled, .btn, .tool),
+  [data-over] {
+    --color-ink: #ffffff;
+    --color-soft: #e0e0f4;
+    --color-link: #ffffff;
+    --color-good: #c4f5cd;
+    --color-deal: #ffd0d5;
+    --color-dynamic: #d0f2fb;
+    --color-negative: #ffd0d5;
+    --color-line: #9a9ad8;
+    --color-faint: transparent;
+    color: #ffffff;
+  }
+  aside ol [aria-current] {
+    background: var(--color-tint);
+  }
+  /* The intention of a game is plain text, as in every other column. */
+  [data-game] .bg-tint {
+    background: transparent;
+    color: inherit;
+  }
+  tr:hover:not(.bg-chosen) {
+    background: var(--color-faint);
+  }
+
+  /* The window. Its frame lies above everything and stays in place, while the page moves below it. */
+  #root {
+    position: relative;
+    min-height: 100dvh;
+    margin-inline: var(--side);
+    padding-inline: 3px;
+    background: var(--color-page);
+  }
+  #root::after {
+    content: "";
+    position: fixed;
+    inset: var(--desk) var(--side) calc(var(--task) + var(--desk));
+    z-index: 25;
+    box-shadow: var(--out);
+    pointer-events: none;
+  }
+  [data-bar] {
+    margin-inline: -3px;
+    padding: calc(var(--desk) + 3px) 3px 0;
+    background: linear-gradient(var(--desktop) var(--desk), var(--color-panel) 0);
+  }
+  [data-title-bar] {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: 30px;
+    padding: 0 4px 0 8px;
+    background: var(--title);
+    color: #ffffff;
+    .title-button {
+      min-height: 22px;
+      min-width: 24px;
+      padding: 0;
+    }
+  }
+  .menu-entry {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    min-height: 26px;
+    padding-inline: 10px;
+    &:is(:hover, [aria-expanded="true"]) {
+      background: var(--title);
+      color: #ffffff;
+    }
+    u {
+      text-underline-offset: 2px;
+    }
+  }
+  [data-menu] {
+    border: 0;
+    padding: 4px;
+    background: var(--color-panel);
+    box-shadow: var(--out), 3px 3px 0 rgb(0 0 0 / 0.35);
+  }
+  [data-status-place] {
+    position: fixed;
+    inset-inline: 0;
+    bottom: calc(var(--nav) - var(--status) - 3px);
+    z-index: 21;
+    padding-inline: var(--side);
+    background: var(--desktop);
+  }
+  [data-status] {
+    display: flex;
+    gap: 4px;
+    height: calc(var(--status) + 3px);
+    padding: 3px 5px 5px;
+    background: var(--color-panel);
+    white-space: nowrap;
+    p {
+      overflow: hidden;
+      padding: 3px 10px;
+      text-overflow: ellipsis;
+      line-height: 20px;
+      box-shadow: var(--thin);
+    }
+  }
+  [data-taskbar] {
+    position: fixed;
+    inset-inline: 0;
+    bottom: 0;
+    z-index: 26;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    height: calc(var(--task) + var(--desk));
+    padding: calc(var(--desk) + 5px) 5px 4px;
+    background: linear-gradient(var(--desktop) var(--desk), var(--light) 0 calc(var(--desk) + 1px), var(--color-panel) 0);
+    .btn {
+      min-height: 31px;
+    }
+  }
+  [data-corner] {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    height: 31px;
+    margin-left: auto;
+    padding-inline: 12px;
+    box-shadow: var(--thin);
+    a {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+    }
+  }
+
+  /* Buttons, fields and boxes. */
+  .btn {
+    border: 0;
+    background: var(--color-raised);
+    color: var(--color-ink);
+    font-weight: 400;
+    box-shadow: var(--out);
+    &:active:not(:disabled),
+    &:is([data-pressed], [aria-pressed="true"], .bg-tint) {
+      box-shadow: inset 1px 1px var(--edge), inset -1px -1px var(--light);
+      background: color-mix(in srgb, var(--color-raised) 65%, var(--light));
+    }
+    &:focus-visible,
+    .menu-entry:focus-visible {
+      outline: 1px dotted currentColor;
+      outline-offset: -5px;
+    }
+  }
+  .btn-primary {
+    font-weight: 700;
+    outline: 1px solid var(--edge);
+  }
+  .btn-quiet:not(:hover, :active, [aria-pressed="true"], [data-pressed]) {
+    background: transparent;
+    box-shadow: none;
+  }
+  .field,
+  select.field {
+    border: 0;
+    background-color: var(--field);
+    color: var(--color-ink);
+    box-shadow: var(--in);
+  }
+  select.field {
+    appearance: none;
+    padding-right: 24px;
+    background-image: var(--arrow);
+    background-position: right 2px center;
+    background-repeat: no-repeat;
+  }
+  input[type="checkbox"] {
+    appearance: none;
+    width: 17px;
+    height: 17px;
+    flex-shrink: 0;
+    background: var(--field);
+    box-shadow: inset 1px 1px var(--shadow), inset 2px 2px var(--edge), inset -1px -1px var(--color-panel), 0 0 0 1px var(--box);
+    &:checked {
+      background: var(--check) center / 100%, var(--field);
+    }
+    &:disabled {
+      opacity: 0.5;
+    }
+  }
+  input[type="range"] {
+    &::-webkit-slider-runnable-track {
+      height: 4px;
+      background: var(--field);
+      box-shadow: var(--in);
+    }
+    &::-webkit-slider-thumb {
+      appearance: none;
+      width: 12px;
+      height: 22px;
+      margin-top: -9px;
+      border: 0;
+      background: var(--color-raised);
+      box-shadow: var(--out);
+    }
+    &::-moz-range-thumb {
+      width: 12px;
+      height: 22px;
+      border: 0;
+      background: var(--color-raised);
+      box-shadow: var(--out);
+    }
+    &:not(.range-end) {
+      appearance: none;
+      background: transparent;
+    }
+  }
+  .range-end::-webkit-slider-runnable-track {
+    background: none;
+    box-shadow: none;
+  }
+  .panel {
+    border: 0;
+    background: var(--color-panel);
+    box-shadow: var(--out);
+  }
+  .chip {
+    border-color: var(--color-line);
+    background: transparent;
+  }
+  .discount {
+    padding: 0;
+    background: none;
+    color: inherit;
+    &.absolute {
+      padding-inline: 5px;
+      background: var(--title);
+      color: #ffffff;
+    }
+  }
+  /* The smallest discount, in the filters. */
+  legend + div > [aria-pressed] {
+    border: 0;
+    box-shadow: var(--out);
+    &[aria-pressed="true"] {
+      font-weight: 700;
+      box-shadow: inset 1px 1px var(--edge), inset -1px -1px var(--light);
+    }
+  }
+  [data-progress] {
+    height: 20px;
+    padding: 4px;
+    background: var(--field);
+    box-shadow: var(--in);
+    > div {
+      background: repeating-linear-gradient(90deg, var(--color-primary) 0 12px, transparent 12px 14px);
+    }
+  }
+  /* Scroll bars with a handle that stands out. */
+  ::-webkit-scrollbar {
+    width: 17px;
+    height: 17px;
+  }
+  ::-webkit-scrollbar-track {
+    background: repeating-conic-gradient(var(--color-panel) 0 25%, color-mix(in srgb, var(--color-panel), #ffffff 45%) 0 50%) 0 0 / 2px 2px;
+  }
+  ::-webkit-scrollbar-thumb {
+    background: var(--color-raised);
+    box-shadow: var(--out);
+  }
+  ::-webkit-scrollbar-corner {
+    background: var(--color-panel);
+  }
+  &,
+  [class*="scrollbar-width:thin"] {
+    scrollbar-width: auto;
+  }
+  /* These move sideways by themselves, so they show no bar. */
+  [class*="scrollbar-width:none"]::-webkit-scrollbar {
+    display: none;
+  }
+
+  /* The toolbar: large buttons with coloured pictures. */
+  [role="toolbar"] {
+    height: 74px;
+    gap: 4px;
+    padding: 4px 6px;
+    border-top: 1px solid var(--shadow);
+    border-bottom: 0;
+    box-shadow: inset 0 1px var(--light);
+    > [aria-hidden] {
+      width: 2px;
+      height: 60px;
+      border-left: 1px solid var(--shadow);
+      background: var(--light);
+    }
+  }
+  .tool {
+    gap: 3px;
+    color: var(--color-ink);
+    background: var(--color-raised);
+    box-shadow: var(--out);
+    &:is(button):not(:disabled):active,
+    &[aria-pressed="true"] {
+      background: color-mix(in srgb, var(--color-raised) 65%, var(--light));
+      box-shadow: inset 1px 1px var(--edge), inset -1px -1px var(--light);
+    }
+    &:disabled,
+    &.opacity-45 {
+      opacity: 1;
+      color: var(--color-soft);
+      svg {
+        opacity: 0.55;
+      }
+    }
+    @media (width >= 64rem) {
+      width: 88px;
+      height: 62px;
+      padding-inline: 2px;
+      font-size: 13px;
+      svg {
+        width: 30px;
+        height: 30px;
+        stroke-width: 1.4;
+      }
+    }
+    @media (64rem <= width < 80rem) {
+      width: 70px;
+      font-size: 12px;
+    }
+  }
+  .tool-primary {
+    font-weight: 700;
+  }
+
+  /* The address line of the list, and the two lines below it. */
+  [data-top]:not(thead) {
+    border-bottom: 0;
+    background: var(--color-panel);
+  }
+  @media (width >= 64rem) {
+    [data-address] {
+      min-height: 40px;
+      padding: 2px 8px;
+      .btn {
+        min-height: 32px;
+        min-width: 32px;
+      }
+      h1 {
+        font-size: 16px;
+        font-weight: 400;
+        + p {
+          display: none;
+        }
+      }
+      > :first-child {
+        min-height: 32px;
+        padding-inline: 8px;
+        background: var(--field);
+        box-shadow: var(--in);
+        > :last-child {
+          display: flex;
+          align-items: center;
+        }
+        nav {
+          font-size: 16px;
+          color: var(--color-ink);
+        }
+      }
+    }
+    [role="group"][aria-label="Sort"] {
+      padding: 2px 8px;
+    }
+  }
+  [role="group"].bg-chosen {
+    background: var(--color-panel);
+    border-bottom: 0;
+  }
+
+  /* The list: titles that are buttons, and plain lines on white. */
+  .grid-head {
+    color: var(--color-ink);
+    background: var(--color-raised);
+    box-shadow: none;
+    th {
+      box-shadow: var(--out);
+    }
+    button,
+    span {
+      min-height: 28px;
+    }
+  }
+  [data-game] {
+    border-bottom-color: transparent;
+  }
+  tr[data-section] th {
+    background: var(--color-faint);
+  }
+
+  /* The left column: one tree on white. */
+  @media (width >= 64rem) {
+    [data-rail] {
+      padding: 4px 4px 5px;
+      > [data-scroll] {
+        gap: 0;
+        padding: 10px 6px;
+        background: var(--color-page);
+        box-shadow: var(--in);
+      }
+      :is(a, button) {
+        border-color: transparent !important;
+        min-height: 32px;
+      }
+      [data-count] {
+        margin-left: 0;
+        padding-left: 0;
+        opacity: 1;
+        font-size: inherit;
+        &::before {
+          content: "(";
+        }
+        &::after {
+          content: ")";
+        }
+      }
+      a {
+        gap: 7px;
+      }
+    }
+    .rail-part {
+      position: relative;
+      border: 0;
+      background: transparent;
+      > div {
+        gap: 0;
+        padding: 0;
+      }
+      &:not([data-part="More"]) > div > :not([href="/"]) {
+        margin-left: 20px;
+      }
+    }
+    .rail-head {
+      min-height: 32px;
+      padding: 0 0 0 10px;
+      border: 0;
+      background: transparent;
+      h2 {
+        display: flex;
+        flex: 1;
+        align-items: center;
+        gap: 7px;
+        font-size: 16px;
+        font-weight: 400;
+        &::before {
+          content: "";
+          width: 20px;
+          height: 17px;
+          background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='17'%3E%3Cpath d='M1 3h7l2 2h9v11H1z' fill='%2399ddff' stroke='%23000'/%3E%3C/svg%3E");
+        }
+      }
+      button {
+        font-size: 13px;
+      }
+    }
+    [data-part="Intentions"] .rail-head h2::before {
+      background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='20' height='17'%3E%3Cpath d='M1 3h7l2 2h9v11H1z' fill='%23b9f5b0' stroke='%23000'/%3E%3C/svg%3E");
+    }
+    /* The wishlist itself is the title of the folders. */
+    [data-part="Folders"] .rail-head {
+      position: absolute;
+      top: 0;
+      right: 0;
+      z-index: 1;
+      h2 {
+        display: none;
+      }
+    }
+    [data-part="Folders"] [href="/"] {
+      padding-right: 52px;
+      span span:not(.sr-only) {
+        display: none;
+      }
+    }
+    [data-part="Folders"]:has([href="/"][aria-current]) .rail-head button {
+      color: #ffffff;
+    }
+    [data-part="More"] .rail-head {
+      display: none;
+    }
+  }
+
+  /* Windows that open over this one have a title bar of their own. */
+  dialog {
+    border: 0;
+    padding: 3px;
+    background: var(--color-panel);
+    box-shadow: var(--out), 4px 4px 0 rgb(0 0 0 / 0.35);
+    &.panel > div.p-5 {
+      padding-top: 0;
+    }
+  }
+  [data-title] {
+    align-items: center;
+    background: var(--title);
+    color: #ffffff;
+    border: 0;
+    .text-soft {
+      color: #ffffff;
+    }
+    :is(h2, p) {
+      padding-block: 0;
+      font-size: 16px;
+      color: #ffffff;
+    }
+    .btn {
+      min-height: 24px;
+      min-width: 26px;
+      height: 24px;
+      padding-inline: 4px;
+      margin-right: 0;
+      background: var(--color-raised);
+      box-shadow: var(--out);
+      svg {
+        width: 16px;
+        height: 16px;
+      }
+    }
+    @media (hover: none) and (pointer: coarse) {
+      .btn {
+        min-height: 40px;
+        min-width: 40px;
+      }
+    }
+  }
+  dialog [data-title] {
+    padding: 3px 4px 3px 8px;
+    min-height: 30px;
+  }
+  dialog .p-5 > [data-title] {
+    margin-top: 0;
+    margin-bottom: 14px;
+  }
+  dialog[data-window] header {
+    padding: 0;
+    border-bottom: 0;
+  }
+
+  /* The first thing that a visitor sees is a small window as well. */
+  [data-welcome] {
+    width: min(620px, calc(100% - 24px));
+    margin: 40px auto 8px;
+    padding: 3px;
+    border: 0;
+    background: var(--color-panel);
+    box-shadow: var(--out), 4px 4px 0 rgb(0 0 0 / 0.35);
+    > [data-title] {
+      padding: 4px 8px;
+      font-weight: 700;
+    }
+    .page {
+      min-height: 0;
+      > div {
+        margin-block: 0;
+        padding-block: 28px;
+      }
+    }
+  }
+  /* Tabs look like those of a card index. */
+  [role="tablist"] {
+    gap: 2px;
+    padding: 6px 6px 0;
+    margin: 0;
+    border-bottom: 1px solid var(--light);
+  }
+  [role="tab"] {
+    min-height: 32px;
+    border: 0;
+    background: var(--color-raised);
+    color: var(--color-ink);
+    box-shadow: inset 1px 1px var(--light), inset -1px 0 var(--edge), inset -2px 0 var(--shadow);
+    &[aria-selected="true"] {
+      font-weight: 700;
+      background: color-mix(in srgb, var(--color-raised) 65%, var(--light));
+    }
+  }
+
+  /* The panel of the intentions, and the guide, are windows too. */
+  [data-bottom] section[aria-label="Intentions"] {
+    border-top: 0;
+    padding: 3px;
+    box-shadow: var(--out);
+    > header {
+      padding: 3px 4px 3px 8px;
+    }
+    > [data-scroll] {
+      padding-top: 6px;
+    }
+  }
+  [data-area] {
+    border: 0;
+    box-shadow: var(--in);
+    padding: 2px;
+  }
+  @media (width >= 64rem) {
+    aside[aria-label="Getting games"] {
+      inset: auto calc(var(--side) + 40px) calc(var(--nav) + 20px) auto;
+      width: 440px;
+      height: min(640px, calc(100dvh - var(--bar) - var(--nav) - 40px));
+      padding: 3px;
+      border: 0;
+      background: var(--color-panel);
+      box-shadow: var(--out), 4px 4px 0 rgb(0 0 0 / 0.35);
+      > div {
+        height: 100%;
+      }
+    }
+  }
+  aside[aria-label="Getting games"],
+  &[data-panel] {
+    header {
+      padding: 0 0 10px;
+      border-bottom: 0;
+      > :not([data-title]) {
+        margin-inline: 16px;
+      }
+      [data-title] {
+        padding: 3px 4px 3px 8px;
+      }
+    }
+    ol {
+      margin: 0 12px 12px;
+      background: var(--color-page);
+      box-shadow: var(--in);
+    }
+  }
+  /* The guide in a window of its own has no desktop behind it. */
+  &[data-panel],
+  &[data-panel] body {
+    background: var(--color-panel);
+  }
+
+  /* Filled pictures with black lines. */
+  .lucide:is(.lucide-folder, .lucide-folder-open, .lucide-folder-plus, .lucide-folder-input) {
+    fill: #ffd75e;
+    color: #000000;
+    stroke-width: 1.5;
+  }
+  /* A green plus, which the folder would cover in the picture of the other design. */
+  .lucide-folder-plus {
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='2 4 28 24'%3E%3Cpath d='M3 7h10l3 3h13v17H3z' fill='%23ffd75e' stroke='%23000'/%3E%3Cpath d='M22 14v10M17 19h10' stroke='%23070' stroke-width='3'/%3E%3C/svg%3E") center / contain no-repeat;
+    > * {
+      display: none;
+    }
+  }
+  [data-folder="wishlist"] {
+    fill: #ccddee !important;
+  }
+  [data-folder="dynamic"] {
+    fill: #99ddff !important;
+  }
+  .lucide-tag {
+    fill: #7dcf7d;
+  }
+  .lucide-bell,
+  .lucide-bell-ring {
+    fill: #ffd75e;
+  }
+  .lucide-inbox {
+    fill: #99ddff;
+  }
+  .lucide-send {
+    fill: #8ec5ff;
+  }
+  .lucide-gift {
+    fill: #ffb3dc;
+  }
+  .lucide-piggy-bank {
+    fill: #b9f5b0;
+  }
+  .lucide-wallet {
+    fill: #e8b878;
+  }
+  .lucide-heart {
+    fill: #ff6b6b;
+  }
+  .lucide-clock {
+    fill: #fff3b0;
+  }
+  .lucide-users {
+    fill: #ffb3dc;
+  }
+  .lucide-circle-help,
+  .lucide-circle-question-mark {
+    fill: #ccddee;
+  }
+  .lucide-gamepad-2 {
+    fill: #c9b6ff;
+  }
+  .lucide-target circle {
+    fill: #ffffff;
+    &:nth-of-type(odd) {
+      fill: #ff6b6b;
+    }
+  }
+  :is(.lucide-tag, .lucide-bell, .lucide-bell-ring, .lucide-inbox, .lucide-send, .lucide-gift, .lucide-piggy-bank, .lucide-wallet, .lucide-heart, .lucide-clock, .lucide-users, .lucide-circle-help, .lucide-circle-question-mark, .lucide-gamepad-2, .lucide-target) {
+    color: #000000;
+    stroke-width: 1.5;
+  }
+  /* The pictures of people stay as they are. */
+  .text-white > .lucide-gamepad-2 {
+    fill: none;
+    color: #ffffff;
+    stroke-width: 2;
+  }
+  :is([role="toolbar"], .tool) :is(.lucide-sliders-horizontal) {
+    color: var(--color-link);
+    stroke-width: 2.2;
+  }
+}
+
+/* The buttons at the bottom of phones, like a taskbar. */
+@media (width < 64rem) {
+  [data-design="classic"] {
+    [data-taskbar],
+    .title-button {
+      display: none;
+    }
+    #root {
+      padding-inline: 0;
+    }
+    #root::after {
+      display: none;
+    }
+    [data-bar] {
+      margin: 0;
+      padding: 0;
+      background: var(--title);
+    }
+    [data-title-bar] {
+      height: 100%;
+    }
+    [data-status-place] {
+      bottom: calc(var(--nav) - var(--status));
+    }
+    [data-status] {
+      height: var(--status);
+      padding: 2px 3px;
+      font-size: 14px;
+      p {
+        padding: 2px 8px;
+      }
+    }
+    nav[aria-label="Main pages"] {
+      height: calc(var(--nav) - var(--status));
+      z-index: 22;
+      border-top-color: var(--light);
+      > :is(a, button) {
+        background: var(--color-raised);
+        box-shadow: var(--out);
+        color: var(--color-ink);
+        &.bg-tint {
+          background: color-mix(in srgb, var(--color-raised) 65%, var(--light));
+          box-shadow: inset 1px 1px var(--edge), inset -1px -1px var(--light);
+          font-weight: 700;
+        }
+      }
+    }
+  }
+}
