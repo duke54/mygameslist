@@ -1,10 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Bell, Gift, Heart, ListPlus, Maximize, Minimize, PiggyBank, Target, Users, Wallet } from "lucide-react";
-import { askNewList } from "../../lib/newList";
+import { Bell, FolderPlus, ListPlus, LogOut, Maximize, Minimize, Pencil, Plus, Users } from "lucide-react";
+import { askNew } from "../../lib/newItem";
 import { useTitle } from "../../lib/status";
 import { turnWindow, useFull } from "../../lib/windowSize";
 import { isTestSite, testName } from "../../site";
-import { AccountDialog, Help, newCount, Pages, type BarProps } from "../Header";
+import { AccountDialog, Help, LISTS_MENU, newCount, Pages, PRICES_MENU, type BarProps } from "../Header";
 import { Picture } from "../Person";
 import { Link } from "../ui";
 import { ViewMenu } from "../ViewMenu";
@@ -53,29 +53,22 @@ export function ClassicHeader({ me, say, path }: BarProps) {
       <nav aria-label="Menu bar" className="flex h-[30px] items-center px-1 max-lg:hidden">
         {me && (
           <>
+            {/* Every program of that time had this menu first, so only this design has it. */}
             <Pages
-              name="Lists"
-              label={keyed("", "L", "ists")}
-              accessKey="l"
+              name="File"
+              label={keyed("", "F", "ile")}
+              accessKey="f"
               className={ENTRY}
               links={[
-                { to: "/", label: "Wishlist", Icon: Heart },
-                { to: "/recommended", label: "From friends", Icon: Gift },
-                { to: "/intentions", label: "Intentions", Icon: Target },
-                { to: () => askNewList(true), label: "New dynamic list", Icon: ListPlus },
+                { to: () => askNew("folder"), label: "New folder", Icon: FolderPlus },
+                { to: () => askNew("list"), label: "New dynamic list", Icon: ListPlus },
+                { to: () => askNew("intention"), label: "New intention", Icon: Plus },
+                { to: "/profile", label: "Edit profile", Icon: Pencil },
+                { to: () => setOpen(true), label: "Account and sign-out", Icon: LogOut },
               ]}
             />
-            <Pages
-              name="Prices"
-              label={keyed("", "P", "rices")}
-              accessKey="p"
-              className={ENTRY}
-              links={[
-                { to: "/budget", label: "Budget planner", Icon: Wallet },
-                { to: "/savings", label: "Savings", Icon: PiggyBank },
-                { to: "/alerts", label: "Alerts", Icon: Bell },
-              ]}
-            />
+            <Pages name="Lists" label={keyed("", "L", "ists")} accessKey="l" className={ENTRY} links={LISTS_MENU} />
+            <Pages name="Prices" label={keyed("", "P", "rices")} accessKey="p" className={ENTRY} links={PRICES_MENU} />
           </>
         )}
         <ViewMenu lists={me !== null} label={keyed("", "V", "iew")} accessKey="v" align="left" className={ENTRY} />

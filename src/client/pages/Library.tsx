@@ -2,11 +2,13 @@ import { useEffect, type ReactNode } from "react";
 import type { Me } from "../../shared/types";
 import { INVITE, redirect } from "../lib/router";
 import { COLLECTION_ID } from "../lib/intentions";
-import { askNewList, useNewList } from "../lib/newList";
+import { askNew, useNewItem } from "../lib/newItem";
 import { changeTray } from "../lib/tray";
 import { Footer } from "../components/Header";
 import { Link, Notice, type Say } from "../components/ui";
 import { GameWindow } from "../components/GameWindow";
+import { NewGroupDialog } from "../components/GroupDialogs";
+import { AreaDialog } from "../components/Intentions";
 import { NewListDialog } from "../components/NewListDialog";
 import { Workspace } from "../components/Workspace";
 import { PRIVACY_SETTINGS_URL } from "../lib/links";
@@ -33,12 +35,16 @@ interface Props {
 /** Holds the loaded wishlist and groups, so moving between pages does not load them again. */
 export function Library(props: Props) {
   const library = useLibrary(props.me, props.say);
-  const newList = useNewList();
+  const asked = useNewItem();
+  const making = library.status === "ready" ? asked : null;
+  const close = () => askNew(null);
   return (
     <>
       <Pages {...props} library={library} />
       {library.status === "ready" && <GameWindow library={library} say={props.say} />}
-      {library.status === "ready" && newList && <NewListDialog library={library} say={props.say} onClose={() => askNewList(false)} />}
+      {making === "folder" && <NewGroupDialog library={library} parent={null} say={props.say} onClose={close} />}
+      {making === "list" && <NewListDialog library={library} say={props.say} onClose={close} />}
+      {making === "intention" && <AreaDialog library={library} area={null} say={props.say} onClose={close} />}
     </>
   );
 }
@@ -112,7 +118,7 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   const dynamicId = /^\/dynamic\/([\w-]+)$/.exec(path)?.[1];
   const dynamic = library.dynamicGroups.find((g) => g.id === dynamicId);
   if (dynamic) return framed(`dynamic:${dynamic.id}`, <DynamicPage key={dynamic.id} library={library} group={dynamic} say={say} />);
-  if (path === "/dynamic") return framed(null, <ToWishlist and={() => askNewList(true)} />);
+  if (path === "/dynamic") return framed(null, <ToWishlist and={() => askNew("list")} />);
   const invite = INVITE.exec(path)?.[1];
   if (invite) return whole(<InvitePage key={invite} library={library} code={invite} say={say} />);
   if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);

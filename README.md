@@ -282,11 +282,11 @@ The same code holds two designs. Each published site has one of them, which is s
 | Workspace: menu bar, columns, panels | `exploration1` | `npm run phone` |
 | Classic: a desktop program of the nineties | `exploration2` | `npm run phone:exploration2` |
 
-The classic design has a window with a title bar and a menu bar on a teal desktop, a toolbar with large pictures, and a frame around each part of the left column. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and L in Chrome on Windows. Phones show the title bar, and four large keys at the bottom. It has a light and a dark look, and no "Inventory".
+The classic design has a window with a title bar and a menu bar on a teal desktop, a toolbar with large pictures, and a frame around each part of the left column. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and F in Chrome on Windows. Phones show the title bar, and four large keys at the bottom. It has a light and a dark look, and no "Inventory".
 
 The header of a list is short in both: the description of an intention stands beside its title, or below it where the prices leave too little room, and on large windows one line holds "Select all", the sorting, the totals and the list style.
 
-Both have the same elements in the same places, and differ in style only. A change to one applies to the other as well. Each button stands in the column that it acts on, such as "Filters" above the filters.
+Both have the same elements in the same places, and differ in style only. The one exception is "File", the first menu of every desktop program, which holds everything new and the account. Menus list their entries in the order of the left column. A change to one applies to the other as well. Each button stands in the column that it acts on, such as "Filters" above the filters.
 
 Features, data and wording are the same in both, and both use the same database on a computer. `designOf` in `src/client/site.ts` decides which site has which design. The classic one is in `src/client/classic.css` and `src/client/components/classic`.
 

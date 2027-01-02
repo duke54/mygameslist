@@ -9,14 +9,14 @@ import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
 import { COLLECTION_ID, DROP_AREA } from "../lib/intentions";
 import { savingsOf } from "../lib/purchases";
-import { askNewList } from "../lib/newList";
+import { askNew } from "../lib/newItem";
 import { changeTray, useTray } from "../lib/tray";
 import type { Library } from "../lib/useLibrary";
 import { DROP_WISHLIST } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
-import { AreaDialog, AreaIcon } from "./Intentions";
+import { AreaIcon } from "./Intentions";
 import { DROP_COLLECTION } from "./IntentionTray";
-import { Link, type Say } from "./ui";
+import { Link } from "./ui";
 
 /** The classic design shows all of them as folders, in different colours. */
 const WishlistIcon = CLASSIC ? Folder : Heart;
@@ -41,7 +41,7 @@ const readOpen = (): ReadonlySet<string> => {
  * them. Each of these parts has a box and a title of its own, because each has another purpose.
  * A column on wide screens, a sideways strip on small ones. Games and groups can be dropped on the groups.
  */
-export function GroupRail({ library, current, onNew, hints, say }: { library: Library; say: Say; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
+export function GroupRail({ library, current, hints }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", or null for the wishlist. */ current: string | null; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item = "flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border px-2.5 py-1 max-lg:max-w-[240px] lg:min-h-9 lg:border-transparent touch:min-h-11";
   const page = (active: boolean, more = "") => ({
     className: `${item} ${active ? "border-link bg-tint text-on-tint" : "border-line bg-raised hover:border-link/60 lg:bg-transparent lg:hover:border-transparent lg:hover:bg-faint"} ${more}`,
@@ -55,7 +55,6 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
     </span>
   );
   const [tray] = useTray();
-  const [adding, setAdding] = useState(false);
   const nav = useRef<HTMLElement>(null);
   const selecting = useGroupSelection();
   const { groups, dynamicGroups, branches, actions } = library;
@@ -233,7 +232,7 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
             </div>
           );
         })}
-        <button className={`${item} ${NEW} max-lg:order-3`} onClick={onNew} data-drop={DROP_NEW} data-name="New folder">
+        <button className={`${item} ${NEW} max-lg:order-3`} onClick={() => askNew("folder")} data-drop={DROP_NEW} data-name="New folder">
           <FolderPlus size={18} className="shrink-0" aria-hidden />
           <span className="font-semibold">New folder</span>
         </button>
@@ -254,7 +253,7 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
               {count(library.dynamicGames.get(g.id) ?? [])}
             </Link>
           ))}
-          <button className={`${item} ${NEW}`} data-fills onClick={() => askNewList(true)}>
+          <button className={`${item} ${NEW}`} data-fills onClick={() => askNew("list")}>
             <ListPlus size={18} className="shrink-0 text-dynamic" aria-hidden />
             <span className="font-semibold">New dynamic list</span>
           </button>
@@ -282,7 +281,7 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
             <span className="font-semibold">Collection</span>
             {count(library.collection.flatMap((id) => library.entries.get(id) ?? []))}
           </Link>
-          <button className={`${item} ${NEW}`} onClick={() => setAdding(true)} disabled={library.areas.length >= LIMITS.areas}>
+          <button className={`${item} ${NEW}`} onClick={() => askNew("intention")} disabled={library.areas.length >= LIMITS.areas}>
             <Plus size={18} className="shrink-0" aria-hidden />
             <span className="font-semibold">New intention</span>
           </button>
@@ -312,7 +311,6 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
         </Part>
         {hints && <p className="mt-auto px-2.5 pt-6 pb-1 text-sm text-soft max-lg:hidden touch:hidden [@media(height<62rem)]:hidden">Drag games onto a folder, or a folder onto another one to put it inside. Dragging from an empty spot selects with a box.</p>}
       </div>
-      {adding && <AreaDialog library={library} area={null} say={say} onClose={() => setAdding(false)} />}
       {hints && groups.length === 0 && <p className="hidden px-3 pb-2 text-sm text-soft touch:block lg:hidden">Press and hold a game, then drag it onto a folder or an intention.</p>}
     </nav>
   );

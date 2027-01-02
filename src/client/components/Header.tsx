@@ -4,7 +4,7 @@ import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
 import { COLLECTION } from "../lib/useLibrary";
-import { askNewList } from "../lib/newList";
+import { askNew } from "../lib/newItem";
 import { navigate } from "../lib/router";
 import { useTray } from "../lib/tray";
 import { VISIT } from "../lib/visits";
@@ -31,8 +31,27 @@ export function Logo() {
 
 const ENTRY = "btn btn-quiet btn-small px-3 text-ink";
 
+interface PageLink {
+  to: string | (() => void);
+  label: string;
+  Icon: LucideIcon;
+}
+
+/** The entries of both menus stand in the order of the left column, in both designs. */
+export const LISTS_MENU: PageLink[] = [
+  { to: "/", label: "Wishlist", Icon: Heart },
+  { to: () => askNew("list"), label: "New dynamic list", Icon: ListPlus },
+  { to: "/intentions", label: "Intentions", Icon: Target },
+  { to: "/recommended", label: "From friends", Icon: Gift },
+];
+export const PRICES_MENU: PageLink[] = [
+  { to: "/alerts", label: "Alerts", Icon: Bell },
+  { to: "/budget", label: "Budget planner", Icon: Wallet },
+  { to: "/savings", label: "Savings", Icon: PiggyBank },
+];
+
 /** A menu of links to other pages, and of windows that open over this one. */
-export function Pages({ name, links, ...rest }: { name: string; label?: ReactNode; className?: string; up?: boolean; accessKey?: string; links: { to: string | (() => void); label: string; Icon: LucideIcon }[] }) {
+export function Pages({ name, links, ...rest }: { name: string; label?: ReactNode; className?: string; accessKey?: string; links: PageLink[] }) {
   return (
     <Menu label={name} className={ENTRY} align="left" closes {...rest}>
       <div className="grid min-w-52">
@@ -120,23 +139,8 @@ export function Header({ me, say }: BarProps) {
         <Logo />
         {me && (
           <div className="flex items-center gap-0.5 max-lg:hidden">
-            <Pages
-              name="Lists"
-              links={[
-                { to: "/", label: "Wishlist", Icon: Heart },
-                { to: "/recommended", label: "From friends", Icon: Gift },
-                { to: "/intentions", label: "Intentions", Icon: Target },
-                { to: () => askNewList(true), label: "New dynamic list", Icon: ListPlus },
-              ]}
-            />
-            <Pages
-              name="Prices"
-              links={[
-                { to: "/budget", label: "Budget planner", Icon: Wallet },
-                { to: "/savings", label: "Savings", Icon: PiggyBank },
-                { to: "/alerts", label: "Alerts", Icon: Bell },
-              ]}
-            />
+            <Pages name="Lists" links={LISTS_MENU} />
+            <Pages name="Prices" links={PRICES_MENU} />
           </div>
         )}
         <span className={me ? "grow lg:hidden" : "grow"} />
