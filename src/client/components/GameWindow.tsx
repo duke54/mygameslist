@@ -3,7 +3,7 @@ import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, 
 import { LIMITS, type Game, type GameDetails } from "../../shared/types";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/dates";
-import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
+import { newGroupName, pathName, whereAre, WISHLIST_UNSORTED, type FolderId } from "../lib/folders";
 import { isAvailable, type Entry } from "../lib/games";
 import { closeGame, GAME_TABS, goBack, neighbours, turnGame, useGameShown, type GameTab, type Shown } from "../lib/gameWindow";
 import { canFloat, startGuide, visitSteam } from "../lib/guideWindows";
@@ -298,7 +298,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
   const move = async (to: FolderId) => {
     const from = whereAre(groups, [appid]);
     if (!(await actions.moveGames([appid], to))) return false;
-    report(`${name} moved to ${to === null ? "the wishlist" : `"${groups.find((g) => g.id === to)?.name}"`}.`, from);
+    report(`${name} moved to "${to === null ? WISHLIST_UNSORTED : groups.find((g) => g.id === to)?.name}".`, from);
     return true;
   };
   const fact = (title: string, value: ReactNode) =>

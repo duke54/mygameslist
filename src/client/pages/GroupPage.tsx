@@ -11,6 +11,7 @@ import { IconDialog } from "../components/IconDialog";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { RenameDialog } from "../components/RenameDialog";
 import { CopyField, Dialog, Link, plural, type Say } from "../components/ui";
+import { WISHLIST_UNSORTED } from "../lib/folders";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
@@ -86,7 +87,7 @@ export function GroupPage({ library, group, say }: Props) {
       {dialog === "share" && <Share group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
-          <p className="text-soft">The folder and its shared link will be removed. Its games{inner.length > 0 && " and the folders inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? "to the wishlist and the top level" : "to the wishlist"}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
+          <p className="text-soft">The folder and its shared link will be removed. Its games{inner.length > 0 && " and the folders inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? `to "${WISHLIST_UNSORTED}" and the top level` : `to "${WISHLIST_UNSORTED}"`}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
           <button
             className="btn mt-5 w-full border-deal"
             onClick={async () => {

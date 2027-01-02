@@ -1,6 +1,11 @@
 import type { Group } from "../../shared/types";
 import { inside, pathTo } from "../../shared/tree";
 
+/** The top of the tree, which lists every game of the Steam wishlist. All groups lie below it. */
+export const WISHLIST_ALL = "Wishlist (all)";
+/** The first entry below it: the games in no group. Both are fixed: they cannot be moved, renamed or deleted. */
+export const WISHLIST_UNSORTED = "Wishlist (unsorted)";
+
 /** Where games are kept: the ID of a group, or null for the wishlist. A game is in one folder at a time. */
 export type FolderId = string | null;
 

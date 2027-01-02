@@ -1,12 +1,12 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { FolderPlus, Heart, Inbox, Tag, X } from "lucide-react";
+import { FolderHeart, FolderPlus, Inbox, Tag, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { inside, tree } from "../../shared/tree";
 import { useFilterColumn } from "../lib/columns";
 import { describe } from "../lib/criteria";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
-import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
+import { newGroupName, pathName, whereAre, WISHLIST_UNSORTED, type FolderId } from "../lib/folders";
 import { ALL_AREAS, arrange, dynamicPool, filterEntries, filterReplies, isAvailable, isFiltered, isSetAside, onScreen, sortEntries, total, type Entry, type SortKey } from "../lib/games";
 import { openGame, type GameTab } from "../lib/gameWindow";
 import { useGroupSelection } from "../lib/groupSelection";
@@ -38,7 +38,7 @@ interface Props {
   library: Library;
   /** The address of the page, which also keeps the filters. */
   path: string;
-  /** A group, "recommended", "dynamic:" or "area:" with an ID, or null for the wishlist. */
+  /** A group, "recommended", "dynamic:" or "area:" with an ID, "all" for the whole wishlist, or null for its games in no group. */
   current: string | null;
   /** The games in the folder. For a dynamic list, the games that it can choose from. */
   listed: Entry[];
@@ -164,7 +164,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       const gone = to === null ? moving.filter((id) => !entries.get(id)?.wishlist).length : 0;
       const name = moving.length === 1 ? (entries.get(moving[0]!)?.name ?? "1 game") : plural(moving.length, "game");
       report(
-        `${name} moved to ${target ? `"${target.name}"` : "the wishlist"}.` +
+        `${name} moved to "${target?.name ?? WISHLIST_UNSORTED}".` +
           (gone ? ` ${plural(gone, "game")} no longer on the Steam wishlist ${gone === 1 ? "is" : "are"} not shown there.` : ""),
         before,
       );
@@ -517,9 +517,9 @@ function DropTray({ library, current }: { library: Library; current: string | nu
       <p className="mb-2 text-sm text-soft">Or in a folder</p>
       <div className="flex flex-wrap gap-2">
         {current !== null && (
-          <div data-drop={DROP_WISHLIST} data-name="Wishlist" className={place}>
-            <Heart size={18} className="shrink-0 text-deal" aria-hidden />
-            Wishlist (unsorted)
+          <div data-drop={DROP_WISHLIST} data-name={WISHLIST_UNSORTED} className={place}>
+            <FolderHeart size={18} className="shrink-0 text-deal" aria-hidden />
+            {WISHLIST_UNSORTED}
           </div>
         )}
         {tree(library.groups)

@@ -7,7 +7,7 @@ import { alertWords, joinWords } from "../lib/alerts";
 import { formatDate } from "../lib/dates";
 import { CLASSIC } from "../lib/design";
 import { useStatus } from "../lib/status";
-import { pathName } from "../lib/folders";
+import { pathName, WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { openGame } from "../lib/gameWindow";
 import { isPlaced, rating, total, type Entry } from "../lib/games";
 import { useGroupSelection } from "../lib/groupSelection";
@@ -101,7 +101,7 @@ export function Dashboard(props: DashboardProps) {
   const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
   const head = usePinned("head");
-  useStatus(name);
+  useStatus(note ? `${name} ${note}` : name);
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
@@ -285,9 +285,9 @@ function Groups({ library, group, say }: DashboardProps) {
     <>
       <div className={TILES}>
         {group && (
-          <Link to={group.parent ? `/folders/${group.parent}` : "/"} className={`${TILE} text-soft`} data-drop={group.parent ?? "wishlist"} data-name={group.parent ? pathName(groups, group.parent) : "Wishlist"}>
+          <Link to={group.parent ? `/folders/${group.parent}` : "/"} className={`${TILE} text-soft`} data-drop={group.parent ?? "wishlist"} data-name={group.parent ? pathName(groups, group.parent) : WISHLIST_UNSORTED}>
             <ChevronUp size={18} className="shrink-0" aria-hidden />
-            <span className="min-w-0 truncate font-semibold">{group.parent ? `Up to "${groups.find((g) => g.id === group.parent)?.name}"` : "Up to the wishlist"}</span>
+            <span className="min-w-0 truncate font-semibold">{group.parent ? `Up to "${groups.find((g) => g.id === group.parent)?.name}"` : `Up to "${WISHLIST_ALL}"`}</span>
           </Link>
         )}
         {list.map((g) => (

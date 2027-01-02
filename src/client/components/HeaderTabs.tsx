@@ -251,8 +251,8 @@ export function Unsorted({ library, say }: DashboardProps) {
           ))}
         </ul>
         {games.length > 30 && (
-          <button className="min-h-9 text-sm font-semibold text-link hover:underline" onClick={() => navigate("/")}>
-            Show all in the wishlist
+          <button className="min-h-9 text-sm font-semibold text-link hover:underline" onClick={() => navigate("/unsorted")}>
+            Show all of them
           </button>
         )}
       </section>

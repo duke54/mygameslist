@@ -2,7 +2,7 @@ import { useMemo, useState } from "react";
 import { FolderInput, Merge, Send, Shapes, Gamepad2, Trash2, X } from "lucide-react";
 import { LIMITS, type Group } from "../../shared/types";
 import { branch, canLieIn, pathTo, tree } from "../../shared/tree";
-import { pathName } from "../lib/folders";
+import { pathName, WISHLIST_ALL } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
 import { navigate } from "../lib/router";
@@ -101,7 +101,7 @@ export function GroupBar({ library, current, say }: { library: Library; /** The 
           title={`Move ${plural(roots.length, "folder")} into`}
           note={roots.length < chosen.length ? "Folders inside another selected one stay in it." : undefined}
           choices={[
-            ...(roots.some((g) => g.parent !== null) ? [{ key: TOP, name: "Top level", note: "In no other folder" }] : []),
+            ...(roots.some((g) => g.parent !== null) ? [{ key: TOP, name: WISHLIST_ALL, note: "In no other folder" }] : []),
             ...tree(groups)
               .filter(({ group: g }) => roots.every((r) => canLieIn(groups, r.id, g.id)) && roots.some((r) => r.parent !== g.id))
               .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), note: plural(branches.get(g.id)?.length ?? 0, "game") })),
@@ -109,7 +109,7 @@ export function GroupBar({ library, current, say }: { library: Library; /** The 
           onPick={async (key) => {
             const to = key === TOP ? null : key;
             for (const g of roots) if (g.parent !== to && !(await actions.placeGroup(g.id, to, null))) return null;
-            say(to === null ? `${plural(roots.length, "folder")} moved to the top level.` : `${plural(roots.length, "folder")} moved into "${groups.find((g) => g.id === to)?.name}".`);
+            say(to === null ? `${plural(roots.length, "folder")} moved directly under "${WISHLIST_ALL}".` : `${plural(roots.length, "folder")} moved into "${groups.find((g) => g.id === to)?.name}".`);
             clear();
             return true;
           }}

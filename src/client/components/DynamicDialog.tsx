@@ -3,6 +3,7 @@ import { ListFilter } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { describe, suggestName } from "../lib/criteria";
 import { asksFriends, dynamicPool, filterEntries, ON_WISHLIST, type Filters } from "../lib/games";
+import { WISHLIST_UNSORTED } from "../lib/folders";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 import { writeCriteria, type View } from "../lib/view";
@@ -11,7 +12,7 @@ import { Dialog, plural, type Say } from "./ui";
 interface Props {
   library: Library;
   view: View;
-  /** The list that the view belongs to: a group, "recommended", a dynamic list, or null for the wishlist. */
+  /** The list that the view belongs to: a group, "recommended", a dynamic list, "all" for the whole wishlist, or null for its games in no group. */
   current: string | null;
   say: Say;
   onClose: () => void;
@@ -29,7 +30,7 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
     // In the folder of an intention, that intention is part of what the list shows.
     if (current?.startsWith("area:")) return [use("The games of this intention", { area: current.slice(5) })];
     if (f.folder !== null || (current !== null && !group)) return [use("The wishlist and every folder")];
-    return [use("The wishlist and every folder"), group ? use(`Only "${group.name}"${groups.some((g) => g.parent === group.id) ? " and the folders inside it" : ""}`, { folder: group.id }) : use("Only the wishlist, without the folders", { folder: ON_WISHLIST })];
+    return [use("The wishlist and every folder"), group ? use(`Only "${group.name}"${groups.some((g) => g.parent === group.id) ? " and the folders inside it" : ""}`, { folder: group.id }) : use(`Only "${WISHLIST_UNSORTED}"`, { folder: ON_WISHLIST })];
   }, [view, current, group]);
   const counts = useMemo(() => {
     const all = [...entries.values()];

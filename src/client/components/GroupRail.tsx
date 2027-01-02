@@ -1,10 +1,10 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Bell, BellRing, ChevronRight, Folder, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { Bell, BellRing, ChevronRight, Folder, FolderHeart, FolderOpen, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
 import { CLASSIC } from "../lib/design";
-import { besides, pathName } from "../lib/folders";
+import { besides, pathName, WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
 import { COLLECTION_ID, DROP_AREA } from "../lib/intentions";
@@ -19,8 +19,12 @@ import { DROP_COLLECTION } from "./IntentionTray";
 import { Link } from "./ui";
 
 /** The classic design shows all of them as folders, in different colours. */
-const WishlistIcon = CLASSIC ? Folder : Heart;
+const WishlistIcon = CLASSIC ? FolderOpen : Heart;
+const UnsortedIcon = CLASSIC ? Folder : FolderHeart;
 const DynamicIcon = CLASSIC ? Folder : ListFilter;
+
+/** How far each level of the tree is indented, in pixels. The fixed entry below the wishlist has the same. */
+const STEP = 16;
 
 /** The drop place that makes a group. */
 export const DROP_NEW = "new";
@@ -37,11 +41,11 @@ const readOpen = (): ReadonlySet<string> => {
 };
 
 /**
- * The folders, which are the wishlist and the groups, then the dynamic lists, the intentions, and more pages below
+ * The folders, which are the wishlist and the groups below it, then the dynamic lists, the intentions, and more pages below
  * them. Each of these parts has a box and a title of its own, because each has another purpose.
  * A column on wide screens, a sideways strip on small ones. Games and groups can be dropped on the groups.
  */
-export function GroupRail({ library, current, hints }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", or null for the wishlist. */ current: string | null; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
+export function GroupRail({ library, current, hints }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", "all" for the whole wishlist, or null for its games in no group. */ current: string | null; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item = "flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border px-2.5 py-1 max-lg:max-w-[240px] lg:min-h-9 lg:border-transparent touch:min-h-11";
   const page = (active: boolean, more = "") => ({
     className: `${item} ${active ? "border-link bg-tint text-on-tint" : "border-line bg-raised hover:border-link/60 lg:bg-transparent lg:hover:border-transparent lg:hover:bg-faint"} ${more}`,
@@ -51,6 +55,12 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
   const count = (games: Entry[]) => (
     <span data-count className="ml-auto shrink-0 pl-1 text-sm opacity-75" title={library.money(total(games).final)}>
       {games.length.toLocaleString("en")}
+      <span className="sr-only"> games</span>
+    </span>
+  );
+  const wishes = (games: number) => (
+    <span data-count className="ml-auto shrink-0 pl-1 text-sm opacity-75">
+      {games.toLocaleString("en")}
       <span className="sr-only"> games</span>
     </span>
   );
@@ -75,7 +85,6 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
     for (const id of around.split(",")) if (id) turn(id, true);
   }, [around]);
   const shown = tree(groups).filter(({ group }) => pathTo(groups, group.parent).every((g) => opened.has(g.id)));
-  const nested = groups.some((g) => g.parent !== null);
 
   /** The group around the new place, and the one that would follow there. */
   const spot = (id: string, { target, side }: Place): { parent: string | null; before: string | null } | null => {
@@ -181,15 +190,16 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
             )
           }
         >
-        <Link to="/" {...page(current === null)} data-drop={DROP_WISHLIST} data-name="Wishlist">
+        {/* The top of the tree. Everything below it is indented, and the strip of small screens shows the lines side by side. */}
+        <Link to="/" {...page(current === "all")} title="Every game of the wishlist, in whatever folder">
           <WishlistIcon size={18} data-folder="wishlist" className="shrink-0 text-deal" aria-hidden />
-          <span className="truncate font-semibold">
-            Wishlist <span className="font-medium opacity-75 max-lg:hidden">(unsorted)</span>
-          </span>
-          <span data-count className="ml-auto shrink-0 pl-1 text-sm opacity-75">
-            {library.onWishlist.toLocaleString("en")}
-            <span className="sr-only"> games</span>
-          </span>
+          <FixedName>{WISHLIST_ALL}</FixedName>
+          {wishes(library.wishlist.length)}
+        </Link>
+        <Link to="/unsorted" {...page(current === null, "lg:pr-1.5 lg:pl-[26px]")} data-drop={DROP_WISHLIST} data-name={WISHLIST_UNSORTED} title="The games of the wishlist that are in no folder yet">
+          <UnsortedIcon size={18} data-folder="wishlist" className="shrink-0 text-deal" aria-hidden />
+          <FixedName>{WISHLIST_UNSORTED}</FixedName>
+          {wishes(library.onWishlist)}
         </Link>
         {shown.map(({ group: g, level }) => {
           const inner = inside(groups, g.id).length;
@@ -198,10 +208,10 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
           const Box = marked ? SquareCheckBig : Square;
           return (
             // Groups inside others are indented in the column. The strip of small screens names the group around them.
-            <div key={g.id} data-tile={g.id} {...(marked && { "data-marked": "" })} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${level * 16 + (nested ? 14 : 0)}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
+            <div key={g.id} data-tile={g.id} {...(marked && { "data-marked": "" })} className={`relative shrink-0 rounded-control max-lg:order-2 ${marked ? "outline-2 -outline-offset-2 outline-link" : ""}`} style={{ "--in": `${(level + 1) * STEP}px` } as CSSProperties} onClickCapture={(e) => !(e.target as Element).closest("button") && selecting.click(e, g.id)}>
               <Link
                 to={`/folders/${g.id}`}
-                {...page(current === g.id, `lg:pl-[calc(10px+var(--in,0px))] ${inner > 0 ? "max-lg:pl-9" : ""}`)}
+                {...page(current === g.id, `lg:pl-[calc(10px+var(--in))] ${inner > 0 ? "max-lg:pl-9" : ""}`)}
                 data-drop={g.id}
                 data-name={pathName(groups, g.id)}
                 data-sort={g.id}
@@ -318,6 +328,17 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
 
 const NEW = "border-dashed! border-line! text-left text-soft hover:border-link! hover:text-ink lg:hover:bg-faint";
 const SIDE = "min-h-7 rounded-control px-1.5 text-sm font-semibold text-link hover:underline aria-pressed:bg-tint aria-pressed:text-on-tint";
+
+/** The name of a fixed entry. The part in brackets tells the two apart, so it is smaller, to fit beside a large number. */
+function FixedName({ children }: { children: string }) {
+  const at = children.indexOf("(");
+  return (
+    <span className="truncate font-semibold">
+      {children.slice(0, at)}
+      <span className="text-[13px] font-medium tracking-tight">{children.slice(at)}</span>
+    </span>
+  );
+}
 
 /** One part of the column, in a box with its title. On small screens only its lines are left, in the strip. */
 function Part({ name, side, order = "", children }: { name: string; side?: ReactNode; order?: string; children: ReactNode }) {

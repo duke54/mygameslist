@@ -7,7 +7,7 @@ import { PickDialog } from "../components/PickDialog";
 import { PriceTag } from "../components/PriceTag";
 import { Art, Link, plural } from "../components/ui";
 import { GOALS, isBuyable, planBudget, readBudget, saveBudget, type BudgetSettings, type Goal } from "../lib/budget";
-import { pathName } from "../lib/folders";
+import { pathName, WISHLIST_UNSORTED } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { openGame } from "../lib/gameWindow";
 import { navigate } from "../lib/router";
@@ -93,7 +93,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
             </label>
             <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
               <option value="">Wishlist and all folders</option>
-              <option value={DROP_WISHLIST}>Wishlist (unsorted)</option>
+              <option value={DROP_WISHLIST}>{WISHLIST_UNSORTED}</option>
               {tree(groups).map(({ group: g }) => (
                 <option key={g.id} value={g.id}>
                   {pathName(groups, g.id)}

@@ -18,7 +18,7 @@ export const useArea = () => useContext(Area);
  * The frame around every list. The folders on the left stay in place, and only the middle column changes
  * when another folder is opened, as in a desktop program.
  */
-export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
+export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", "all" for the whole wishlist, or null for its games in no group. */ current: string | null; say: Say; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
   const [tray] = useTray();
   const selecting = useSelectingGroups(library.groups);
@@ -28,7 +28,7 @@ export function Workspace({ library, current, say, children }: { library: Librar
   return (
     <Area value={area}>
       <Groups value={selecting}>
-      <main ref={area} style={{ "--tray": trayHeight(tray) } as CSSProperties} className="grid grid-cols-[minmax(0,1fr)] items-start lg:grid-cols-[256px_minmax(0,1fr)]">
+      <main ref={area} style={{ "--tray": trayHeight(tray) } as CSSProperties} className="grid grid-cols-[minmax(0,1fr)] items-start lg:grid-cols-[272px_minmax(0,1fr)]">
         <div className="min-w-0 border-line bg-panel max-lg:border-b lg:sticky lg:top-(--bar) lg:h-[calc(100dvh-var(--bar)-var(--nav))] lg:border-r">
           <GroupRail library={library} current={current} hints={lists} />
         </div>

@@ -523,7 +523,7 @@ export function useLibrary(me: Me, say: Say) {
     folders,
     places,
     branches,
-    /** How many games lie in the wishlist folder. */
+    /** How many games of the wishlist lie in no group. */
     onWishlist,
     /** Games gathered without a stated reason. Like those with an intention, they are out of sight in the lists but still belong to their group. */
     collection,

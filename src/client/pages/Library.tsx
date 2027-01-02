@@ -104,13 +104,13 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
     </Workspace>
   );
   // Messages about intentions lead here: to the wishlist, with the intentions open.
-  if (path === "/intentions") return framed(null, <ToWishlist and={() => changeTray({ open: true })} />);
+  if (path === "/intentions") return framed("all", <ToWishlist and={() => changeTray({ open: true })} />);
   const areaId = /^\/intentions\/([\w-]+)$/.exec(path)?.[1];
   if (areaId) {
     const area = library.areas.find((a) => a.id === areaId);
     if (area || areaId === COLLECTION_ID) return framed(`area:${areaId}`, <IntentionPage key={areaId} library={library} area={area ?? null} say={say} />);
     // The intention was deleted.
-    return framed(null, <ToWishlist />);
+    return framed("all", <ToWishlist />);
   }
   const groupId = /^\/folders\/([\w-]+)$/.exec(path)?.[1];
   const group = library.groups.find((g) => g.id === groupId);
@@ -118,7 +118,7 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   const dynamicId = /^\/dynamic\/([\w-]+)$/.exec(path)?.[1];
   const dynamic = library.dynamicGroups.find((g) => g.id === dynamicId);
   if (dynamic) return framed(`dynamic:${dynamic.id}`, <DynamicPage key={dynamic.id} library={library} group={dynamic} say={say} />);
-  if (path === "/dynamic") return framed(null, <ToWishlist and={() => askNew("list")} />);
+  if (path === "/dynamic") return framed("all", <ToWishlist and={() => askNew("list")} />);
   const invite = INVITE.exec(path)?.[1];
   if (invite) return whole(<InvitePage key={invite} library={library} code={invite} say={say} />);
   if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);
@@ -132,7 +132,7 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   if (path === "/recommended") {
     return framed("recommended", <RecommendedPage key={path} library={library} say={say} onSeen={() => onMe({ newRecommendations: 0 })} />);
   }
-  if (path !== "/") {
+  if (path !== "/" && path !== "/unsorted") {
     return whole(
       <main>
         <Notice
@@ -172,5 +172,6 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
       </main>,
     );
   }
-  return framed(null, <WishlistPage key={path} library={library} say={say} />);
+  const unsorted = path === "/unsorted";
+  return framed(unsorted ? null : "all", <WishlistPage key={path} library={library} unsorted={unsorted} say={say} />);
 }

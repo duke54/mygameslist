@@ -1,9 +1,10 @@
 import { useState, type ReactNode } from "react";
-import { Bell, CircleHelp, Gift, Heart, LayoutList, ListPlus, LogOut, Pencil, PiggyBank, ShieldCheck, Target, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, CircleHelp, FolderHeart, Gift, Heart, LayoutList, ListPlus, LogOut, Pencil, PiggyBank, ShieldCheck, Target, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
 import { COLLECTION } from "../lib/useLibrary";
+import { WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { askNew } from "../lib/newItem";
 import { navigate } from "../lib/router";
 import { useTray } from "../lib/tray";
@@ -39,7 +40,8 @@ interface PageLink {
 
 /** The entries of both menus stand in the order of the left column, in both designs. */
 export const LISTS_MENU: PageLink[] = [
-  { to: "/", label: "Wishlist", Icon: Heart },
+  { to: "/", label: WISHLIST_ALL, Icon: Heart },
+  { to: "/unsorted", label: WISHLIST_UNSORTED, Icon: FolderHeart },
   { to: () => askNew("list"), label: "New dynamic list", Icon: ListPlus },
   { to: "/intentions", label: "Intentions", Icon: Target },
   { to: "/recommended", label: "From friends", Icon: Gift },
@@ -178,7 +180,7 @@ export function Header({ me, say }: BarProps) {
 export function BottomBar({ me, path }: { me: Me; path: string }) {
   const [{ open }, change] = useTray();
   // Lists of games hold the intentions themselves. Other pages lead to them.
-  const lists = /^\/($|folders|dynamic|recommended|budget|savings|intentions|alerts)/.test(path);
+  const lists = /^\/($|unsorted|folders|dynamic|recommended|budget|savings|intentions|alerts)/.test(path);
   const covered = lists && open;
   const place = (active: boolean) => `relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-xs font-semibold ${active ? "bg-tint text-on-tint" : "text-soft"}`;
   const close = () => change({ open: false });

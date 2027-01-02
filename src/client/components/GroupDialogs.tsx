@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { FolderPlus } from "lucide-react";
 import { LIMITS, type Group } from "../../shared/types";
 import { canLieIn, hasRoom, tree } from "../../shared/tree";
-import { pathName } from "../lib/folders";
+import { pathName, WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import type { Library } from "../lib/useLibrary";
 import { PickDialog } from "./PickDialog";
 import { sameName } from "../../shared/names";
@@ -54,7 +54,7 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
               Inside
             </label>
             <select id="new-group-place" className="field" value={place} onChange={(e) => setPlace(e.target.value)}>
-              <option value="">No other folder (top level)</option>
+              <option value="">{WISHLIST_ALL}</option>
               {places.map(({ group }) => (
                 <option key={group.id} value={group.id}>
                   {pathName(groups, group.id)}
@@ -75,7 +75,7 @@ export function NewGroupDialog({ library, parent, say, onClose }: { library: Lib
 /** Every group as a choice for games, and the wishlist where some of them could go back to it. */
 export function groupChoices({ groups, onWishlist }: Library, { wishlist, except = [] }: { wishlist: boolean; /** Groups that already hold the games. */ except?: string[] }) {
   return [
-    ...(wishlist ? [{ key: DROP_WISHLIST, name: "Wishlist (unsorted)", label: "Wishlist", note: plural(onWishlist, "game") }] : []),
+    ...(wishlist ? [{ key: DROP_WISHLIST, name: WISHLIST_UNSORTED, label: WISHLIST_UNSORTED, note: plural(onWishlist, "game") }] : []),
     ...tree(groups)
       .filter(({ group: g }) => !except.includes(g.id))
       .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), label: g.name, note: plural(g.appids.length, "game") })),
@@ -86,7 +86,7 @@ export function groupChoices({ groups, onWishlist }: Library, { wishlist, except
 export function MoveGroupDialog({ library, group, say, onClose }: { library: Library; group: Group; say: Say; onClose: () => void }) {
   const { groups, branches, actions } = library;
   const choices = [
-    ...(group.parent !== null ? [{ key: TOP, name: "Top level", note: "In no other folder" }] : []),
+    ...(group.parent !== null ? [{ key: TOP, name: WISHLIST_ALL, note: "In no other folder" }] : []),
     ...tree(groups)
       .filter(({ group: g }) => g.id !== group.parent && canLieIn(groups, group.id, g.id))
       .map(({ group: g }) => ({ key: g.id, name: pathName(groups, g.id), note: plural(branches.get(g.id)?.length ?? 0, "game") })),
@@ -99,7 +99,7 @@ export function MoveGroupDialog({ library, group, say, onClose }: { library: Lib
       onPick={async (key) => {
         const to = key === TOP ? null : key;
         const done = await actions.placeGroup(group.id, to, null);
-        if (done) say(to === null ? `"${group.name}" is at the top level now.` : `"${group.name}" is inside "${groups.find((g) => g.id === to)?.name}" now.`);
+        if (done) say(to === null ? `"${group.name}" is directly under "${WISHLIST_ALL}" now.` : `"${group.name}" is inside "${groups.find((g) => g.id === to)?.name}" now.`);
         return done;
       }}
       onClose={onClose}
