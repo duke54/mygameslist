@@ -20,8 +20,8 @@ const keyed = (before: string, key: string, after: string): ReactNode => (
   </span>
 );
 
-/** "Winter picks - My Games List", in the title bar and on the taskbar. */
-export function windowTitle(title: string | null) {
+/** "Winter picks - My Games List", in the title bar. */
+function windowTitle(title: string | null) {
   const { MODE } = import.meta.env;
   return `${title ? `${title} - ` : ""}My Games List${isTestSite(MODE) ? ` (${testName(MODE)})` : ""}`;
 }

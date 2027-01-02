@@ -409,7 +409,7 @@ function PriceLimit({ highest, value, money, onChange }: { highest: number; valu
 export function FilterAside(props: FilterProps) {
   return (
     <aside data-still aria-label="Filters" className="self-stretch border-l border-line bg-panel">
-      <div className="sticky top-(--top-head) max-h-[calc(100dvh-var(--top-head)-var(--tray))] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
+      <div className="sticky top-(--top-head) max-h-[calc(100dvh-var(--top-head)-var(--tray)-var(--nav))] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
         <FilterColumn {...props} />
         <AdSpace place="filters" />
       </div>

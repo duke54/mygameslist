@@ -72,11 +72,11 @@ export interface DashboardProps {
 
 /**
  * The words about a list stand beside its name. Where the prices leave too little room for that, they stand below it,
- * which takes no height either, because the prices are three lines high. The classic design has no prices here.
+ * which takes no height either, because the prices are three lines high. The letters of the classic design are narrower.
  */
 const BESIDE = CLASSIC
-  ? { box: "lg:flex lg:flex-1 lg:items-center", dash: "max-lg:hidden", about: "lg:ml-2 lg:min-w-28 lg:flex-1", ask: "", askText: "lg:@max-[820px]:sr-only" }
-  : { box: "lg:@min-[1000px]:flex lg:@min-[1000px]:flex-1 lg:@min-[1000px]:items-center", dash: "hidden lg:@min-[1000px]:inline", about: "lg:@min-[1000px]:ml-2 lg:@min-[1000px]:min-w-28 lg:@min-[1000px]:flex-1", ask: "lg:@max-[820px]:hidden", askText: "@min-xl:@max-[1100px]:sr-only" };
+  ? { box: "lg:@min-[820px]:flex lg:@min-[820px]:flex-1 lg:@min-[820px]:items-center", dash: "hidden lg:@min-[820px]:inline", about: "lg:@min-[820px]:ml-2 lg:@min-[820px]:min-w-28 lg:@min-[820px]:flex-1" }
+  : { box: "lg:@min-[1000px]:flex lg:@min-[1000px]:flex-1 lg:@min-[1000px]:items-center", dash: "hidden lg:@min-[1000px]:inline", about: "lg:@min-[1000px]:ml-2 lg:@min-[1000px]:min-w-28 lg:@min-[1000px]:flex-1" };
 
 /** Where the browser keeps whether the header is open, and its tab. */
 const KEY = "header";
@@ -101,7 +101,7 @@ export function Dashboard(props: DashboardProps) {
   const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
   const head = usePinned("head");
-  useStatus(name, games, money);
+  useStatus(name);
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
@@ -138,7 +138,7 @@ export function Dashboard(props: DashboardProps) {
                 {about && <span aria-hidden className={BESIDE.dash}> -</span>}
               </h1>
               {about && (
-                <p title={about} className={`line-clamp-3 text-[13px]/4 text-soft lg:line-clamp-2 ${BESIDE.about}`}>
+                <p data-about title={about} className={`line-clamp-3 text-[13px]/4 text-soft lg:line-clamp-2 ${BESIDE.about}`}>
                   {about}
                 </p>
               )}
@@ -149,14 +149,13 @@ export function Dashboard(props: DashboardProps) {
             </div>
           </div>
           <div className="flex items-center justify-between gap-x-5 gap-y-2 @max-[820px]:gap-x-2.5 @max-xl:flex-wrap @max-xl:order-1 @max-xl:w-full">
-            {/* The classic design has the prices in its status bar. */}
-            {!CLASSIC && <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />}
+            <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />
             {(buy || named.length > 0) && (
               <div className={`flex items-center justify-between gap-5 ${named.length > 0 ? "@max-xl:grow" : ""}`}>
                 {named.map(({ label, Icon, run, disabled }) => (
-                  <button key={label} className={`btn ${BESIDE.ask}`} onClick={run} disabled={disabled} title={label}>
+                  <button key={label} className="btn lg:@max-[820px]:hidden" onClick={run} disabled={disabled} title={label}>
                     <Icon size={18} aria-hidden />
-                    <span className={BESIDE.askText}>{label}</span>
+                    <span className="@min-xl:@max-[1100px]:sr-only">{label}</span>
                   </button>
                 ))}
                 {buy && (

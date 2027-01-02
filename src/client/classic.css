@@ -62,10 +62,8 @@
   /* The desktop that is seen around the window, and the bars of the window and the screen. */
   --desk: 12px;
   --side: 18px;
-  --status: 34px;
-  --task: 40px;
   --bar: calc(var(--desk) + 64px);
-  --nav: calc(var(--status) + 3px + var(--desk) + var(--task));
+  --nav: calc(var(--desk) + 3px);
 }
 [data-design="classic"][data-full] {
   --desk: 0px;
@@ -119,9 +117,8 @@
   [data-design="classic"][data-full] {
     --desk: 0px;
     --side: 0px;
-    --status: 28px;
     --bar: 48px;
-    --nav: calc(var(--status) + 58px + env(safe-area-inset-bottom));
+    --nav: calc(58px + env(safe-area-inset-bottom));
   }
 }
 
@@ -182,7 +179,7 @@
   #root::after {
     content: "";
     position: fixed;
-    inset: var(--desk) var(--side) calc(var(--task) + var(--desk));
+    inset: var(--desk) var(--side) var(--desk);
     z-index: 25;
     box-shadow: var(--out);
     pointer-events: none;
@@ -226,57 +223,15 @@
     background: var(--color-panel);
     box-shadow: var(--out), 3px 3px 0 rgb(0 0 0 / 0.35);
   }
-  [data-status-place] {
+  /* The lower edge of the window, and the desktop below it. */
+  #root::before {
+    content: "";
     position: fixed;
-    inset-inline: 0;
-    bottom: calc(var(--nav) - var(--status) - 3px);
+    inset: auto var(--side) 0;
     z-index: 21;
-    padding-inline: var(--side);
-    background: var(--desktop);
-  }
-  [data-status] {
-    display: flex;
-    gap: 4px;
-    height: calc(var(--status) + 3px);
-    padding: 3px 5px 5px;
-    background: var(--color-panel);
-    white-space: nowrap;
-    p {
-      overflow: hidden;
-      padding: 3px 10px;
-      text-overflow: ellipsis;
-      line-height: 20px;
-      box-shadow: var(--thin);
-    }
-  }
-  [data-taskbar] {
-    position: fixed;
-    inset-inline: 0;
-    bottom: 0;
-    z-index: 26;
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    height: calc(var(--task) + var(--desk));
-    padding: calc(var(--desk) + 5px) 5px 4px;
-    background: linear-gradient(var(--desktop) var(--desk), var(--light) 0 calc(var(--desk) + 1px), var(--color-panel) 0);
-    .btn {
-      min-height: 31px;
-    }
-  }
-  [data-corner] {
-    display: flex;
-    align-items: center;
-    gap: 12px;
-    height: 31px;
-    margin-left: auto;
-    padding-inline: 12px;
-    box-shadow: var(--thin);
-    a {
-      display: flex;
-      align-items: center;
-      gap: 4px;
-    }
+    height: var(--nav);
+    background: linear-gradient(var(--color-panel) 3px, var(--desktop) 0);
+    pointer-events: none;
   }
 
   /* Buttons, fields and boxes. */
@@ -500,21 +455,24 @@
       .btn-icon {
         padding-inline: 0;
       }
-      [data-sum] {
-        display: none;
+      h1 {
+        line-height: 21px;
+      }
+      nav,
+      [data-sum],
+      dl {
+        font-size: 13px;
+        line-height: 14px;
+      }
+      /* Three of these lines are as high as the prices. */
+      [data-about] {
+        -webkit-line-clamp: 3;
+        font-size: 12px;
+        line-height: 14px;
       }
       > :first-child {
         min-height: 32px;
         padding-left: 8px;
-        > :last-child {
-          display: flex;
-          flex: 1;
-          align-items: center;
-        }
-        nav {
-          font-size: 16px;
-          color: var(--color-ink);
-        }
       }
     }
     [role="group"][aria-label="Sort"] {
@@ -614,6 +572,9 @@
       }
       button {
         font-size: 13px;
+        &[aria-pressed="true"] {
+          background: var(--color-tint);
+        }
       }
     }
   }
@@ -723,6 +684,14 @@
     }
     > [data-scroll] {
       padding-top: 6px;
+    }
+  }
+  /* The row of intentions, with a key for each. */
+  [data-bottom] section[aria-label="Intentions"] > [data-scroll] > a {
+    border: 0;
+    box-shadow: var(--out);
+    &[aria-current] {
+      box-shadow: inset 1px 1px var(--edge), inset -1px -1px var(--light);
     }
   }
   [data-area] {
@@ -847,11 +816,11 @@
   }
 }
 
-/* The buttons at the bottom of phones, like a taskbar. */
+/* The buttons at the bottom of phones, as large keys. */
 @media (width < 64rem) {
   [data-design="classic"] {
-    [data-taskbar],
-    .title-button {
+    .title-button,
+    #root::before {
       display: none;
     }
     #root {
@@ -868,20 +837,7 @@
     [data-title-bar] {
       height: 100%;
     }
-    [data-status-place] {
-      bottom: calc(var(--nav) - var(--status));
-    }
-    [data-status] {
-      height: var(--status);
-      padding: 2px 3px;
-      font-size: 14px;
-      p {
-        padding: 2px 8px;
-      }
-    }
     nav[aria-label="Main pages"] {
-      height: calc(var(--nav) - var(--status));
-      z-index: 22;
       border-top-color: var(--light);
       > :is(a, button) {
         background: var(--color-raised);

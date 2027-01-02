@@ -3,7 +3,6 @@ import { createPortal } from "react-dom";
 import type { Me } from "../shared/types";
 import { BuyingGuide } from "./components/BuyingGuide";
 import { ClassicHeader } from "./components/classic/ClassicHeader";
-import { Taskbar } from "./components/classic/Taskbar";
 import { BottomBar, Footer, Header } from "./components/Header";
 import { Notice, type Say } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
@@ -17,7 +16,6 @@ import { SignIn } from "./pages/SignIn";
 
 /** The parts around every page, which differ between the two designs. */
 const Top = CLASSIC ? ClassicHeader : Header;
-const Bottom = CLASSIC ? Taskbar : BottomBar;
 
 export function App() {
   const path = usePath();
@@ -91,18 +89,13 @@ function Frame({ children }: { children: ReactNode }) {
       <Top me={null} say={() => {}} path="" />
       <main>{children}</main>
       <Footer />
-      {CLASSIC && <GuestBar />}
+      <WindowEnd />
     </>
   );
 }
 
-/** The bottom of the classic window for visitors who are not signed in. */
-const GuestBar = () => (
-  <>
-    <div className="h-(--nav)" />
-    <Taskbar me={null} path="" />
-  </>
-);
+/** Keeps the end of a page clear of the lower edge of the classic window, for visitors who have no buttons there. */
+const WindowEnd = () => CLASSIC && <div className="h-(--nav) max-lg:hidden" />;
 
 function Member({ path, say }: { path: string; say: Say }) {
   const [me, setMe] = useState<Me | null | "loading" | Error>("loading");
@@ -134,7 +127,7 @@ function Member({ path, say }: { path: string; say: Say }) {
       <>
         <ClassicHeader me={null} say={say} path="" />
         {page}
-        <GuestBar />
+        <WindowEnd />
       </>
     );
   }
@@ -158,7 +151,7 @@ function Member({ path, say }: { path: string; say: Say }) {
       <Library me={me} path={path} say={say} onMe={(part) => setMe({ ...me, ...part })} />
       {/* The end of a page is not covered by the buttons. */}
       <div className="h-(--nav)" />
-      <Bottom me={me} path={path} />
+      <BottomBar me={me} path={path} />
     </>
   );
 }
