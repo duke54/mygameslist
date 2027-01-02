@@ -67,16 +67,25 @@ describe("settings of the browser", () => {
 
 describe("placed games", () => {
   const entries = [...toEntries(new Map([entry(1), entry(2), entry(3)]), [], {}, {}, new Map(), areaOfGames([area("a", "now", [game(1)])]), new Set([2])).values()];
-  const seen = (filters: Partial<typeof NO_FILTERS>, arrange: Arrangement = "none") => onScreen(entries, { filters: { ...NO_FILTERS, ...filters }, arrange }).map((e) => e.appid);
+  const seen = (filters: Partial<typeof NO_FILTERS>, arrange: Arrangement = "none", collected = false, ofIntention = false) => onScreen(entries, { filters: { ...NO_FILTERS, ...filters }, arrange, collected }, ofIntention).map((e) => e.appid);
   it("are out of sight in lists, and back once they are taken out", () => {
     expect(seen({})).toEqual([3]);
-    expect(onScreen([...toEntries(new Map([entry(1), entry(2), entry(3)]), [], {}, {}).values()], { filters: NO_FILTERS, arrange: "none" })).toHaveLength(3);
+    expect(onScreen([...toEntries(new Map([entry(1), entry(2), entry(3)]), [], {}, {}).values()], { filters: NO_FILTERS, arrange: "none", collected: false })).toHaveLength(3);
   });
   it("appear where they are asked for", () => {
-    expect(seen({ area: ALL_AREAS })).toEqual([1, 2, 3]);
-    expect(seen({ area: "a" })).toEqual([1, 2, 3]); // The filters leave only those of "a" before.
-    expect(seen({}, "area")).toEqual([1, 2, 3]);
+    expect(seen({ area: ALL_AREAS })).toEqual([1, 3]);
+    expect(seen({ area: "a" })).toEqual([1, 3]); // The filters leave only those of "a" before.
+    expect(seen({}, "area")).toEqual([1, 3]);
+    expect(seen({}, "none", false, true)).toEqual([1, 3]);
     expect(seen({ area: NO_AREA })).toEqual([3]);
+  });
+  it("in the Collection have a switch of their own", () => {
+    expect(seen({}, "none", true)).toEqual([2, 3]);
+    expect(seen({ area: ALL_AREAS }, "none", true)).toEqual([1, 2, 3]);
+    // Gathering keeps the intention. Such a game is shown with the others of the Collection.
+    const both = [...toEntries(new Map([entry(1)]), [], {}, {}, new Map(), areaOfGames([area("a", "now", [game(1)])]), new Set([1])).values()];
+    const count = (collected: boolean, filters = NO_FILTERS) => onScreen(both, { filters, arrange: "none", collected }, true).length;
+    expect([count(false), count(true), count(false, { ...NO_FILTERS, area: ALL_AREAS })]).toEqual([0, 1, 0]);
   });
   it("still belong to the list, which filters and counts them", () => {
     expect(filterEntries(entries, NO_FILTERS, new Map(), "year")).toHaveLength(3);

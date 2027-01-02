@@ -17,7 +17,8 @@ interface Props {
   /** Profile IDs of friends who are ticked at the start. */
   to?: string[];
   say: (message: string) => void;
-  onDone?: () => void;
+  /** Hears which games were sent. */
+  onDone?: (appids: number[]) => void;
   onClose: () => void;
 }
 
@@ -70,7 +71,7 @@ export function RecommendDialog({ library, appids = [], names = {}, asking = fal
       setBusy(false);
       if (!done) return;
       say(`${plural(chosen.size, "friend")} asked about ${plural(games.length, "game")}. Answers arrive as messages.`);
-      onDone?.();
+      onDone?.(games.map((g) => g.appid));
       onClose();
       return;
     }
@@ -82,7 +83,7 @@ export function RecommendDialog({ library, appids = [], names = {}, asking = fal
         ? `Recommended ${plural(games.length, "game")} to ${plural(chosen.size, "friend")}.`
         : `Some games were not sent. A friend can hold up to ${LIMITS.recommendationsPerFriend} recommendations from one person.`,
     );
-    onDone?.();
+    onDone?.(games.map((g) => g.appid));
     onClose();
   };
 

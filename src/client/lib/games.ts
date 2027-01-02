@@ -231,19 +231,17 @@ export const discountStep = (percent: number) => (percent >= 90 ? 4 : percent >=
 
 /** Games without an intention, in the choice of intentions. */
 export const NO_AREA = "none";
-/** As an intention in the filters: every game, also those that were placed somewhere. */
+/** As an intention in the filters: every game, also those that have one. */
 export const ALL_AREAS = "all";
 
-/** True for a game that lies in an intention or in the Collection. It still belongs to its group. */
-export const isPlaced = (e: Entry) => e.area !== null || e.collected;
-
 /**
- * The games of a list that are on the screen. Placed games are out of sight until they are taken out again,
- * except where a person asks for them: with an intention in the filters, or a list split by intention.
+ * The games of a list that are on the screen. Those in the Collection, and those with an intention, are out of sight
+ * until they are taken out again, except where a person asks for them: with the links that show them, with an
+ * intention in the filters, or with a list split by intention. The list of an intention shows its own games.
  */
-export function onScreen(entries: Entry[], { filters, arrange }: { filters: Filters; arrange: Arrangement }): Entry[] {
-  const asked = (filters.area !== null && filters.area !== NO_AREA) || arrange === "area";
-  return asked ? entries : entries.filter((e) => !isPlaced(e));
+export function onScreen(entries: Entry[], { filters, arrange, collected }: { filters: Filters; arrange: Arrangement; collected: boolean }, ofIntention = false): Entry[] {
+  const asked = ofIntention || (filters.area !== null && filters.area !== NO_AREA) || arrange === "area";
+  return entries.filter((e) => (e.collected ? collected : asked || e.area === null));
 }
 
 /** The wishlist in the choice of folders. */

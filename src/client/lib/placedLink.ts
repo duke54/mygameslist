@@ -1,6 +1,6 @@
 import { useEffect, useSyncExternalStore } from "react";
 
-/** Games of the list on the page that are out of sight because they have been placed. The header of the intentions panel can show them. */
+/** Games of the list on the page that are out of sight because they have an intention. The header of the intentions panel can show them. */
 export interface PlacedLink {
   /** How many are hidden now, or 0 while they are shown. */
   hidden: number;

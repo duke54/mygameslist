@@ -15,8 +15,6 @@ export const ANSWER_TEXT: Record<AskAnswer, string> = { yes: "Confirmed", later:
 
 /** Begins the names of drop places that give games an intention. */
 export const DROP_AREA = "area:";
-/** The Collection, where games lie that belong together without an intention. It stands among the areas. */
-export const COLLECTION_ID = "collection";
 /** The drop place that makes a new area. */
 export const DROP_NEW_AREA = "new-area";
 

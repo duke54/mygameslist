@@ -27,11 +27,11 @@ export function PrivacyText() {
         <li>The Steam ID, the date of the first sign-in, and the country used to show local prices.</li>
         <li>The profile: name, text, picture, colour and favourite games.</li>
         <li>Friends on this site, and the recommendations sent between them with their notes and answers.</li>
-        <li>Folders, their names, icons and games, the filters saved as dynamic lists, and custom tags.</li>
+        <li>Folders, their names, icons and games, the games in the Collection, the filters saved as dynamic lists, and custom tags.</li>
         <li>Intentions: their titles and rules, the games in them, the day and the price when each game was placed there, and a price that is waited for.</li>
         <li>Questions to friends about getting a game together, with their notes and answers.</li>
         <li>Rounds of getting games that were started on this site: the folder's name, the games, their prices that day, whether they were on the wishlist, whether each was acquired, and the chosen time until a game counts as not acquired. The site never learns the final amount on Steam.</li>
-        <li>Alerts on folders, the reports they and the intentions produced in the last 90 days, quiet hours and the time zone they follow.</li>
+        <li>Alerts on folders and the Collection, the reports they and the intentions produced in the last 90 days, quiet hours and the time zone they follow.</li>
         <li>For each device with notifications turned on, the delivery address and keys that its browser provides.</li>
         <li>
           A list of games with their prices over time. It is kept by country and has no link to any person.
@@ -42,13 +42,13 @@ export function PrivacyText() {
       <p>
         One cookie keeps a visitor signed in for up to 30 days. A second protects the sign-in step and expires within 10
         minutes. There are no advertising or tracking cookies. The browser also keeps the chosen
-        look, layout and tabs, the place of the intentions, the parts of the page that are open, review languages, how often to ask Steam, the wishlist's prices at the last visit and games in the Collection on the device, and an unfinished round of the guide until the tab is closed.
+        look, layout and tabs, the place of the intentions, the parts of the page that are open, review languages, how often to ask Steam, and the wishlist's prices at the last visit on the device, and an unfinished round of the guide until the tab is closed.
       </p>
 
       <h2>Sharing</h2>
       <p>
-        A folder is private until its owner turns on a shared link. Anyone with that link can see the folder's name and
-        games, with those of the folders inside it, but not the owner's Steam ID. Turning sharing off stops the link from working.
+        A folder or the Collection is private until its owner turns on a shared link. Anyone with that link can see the name and
+        games, with those of the folders inside, but not the owner's Steam ID. Turning sharing off stops the link from working.
       </p>
       <p className="mt-3">
         Friends see each other's profile, the recommendations they exchange, and the games that one of them asks the other about. The name and picture are also visible to

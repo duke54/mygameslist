@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from "react";
+import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
 import { BellRing, ChevronDown, ChevronRight, ChevronUp, Ellipsis, ExternalLink, FolderPlus, PanelRight, PiggyBank, Settings2, Gamepad2, Square, SquareCheckBig, Tag, type LucideIcon } from "lucide-react";
 import type { Group } from "../../shared/types";
 import { percentOff } from "../../shared/money";
@@ -9,7 +9,7 @@ import { CLASSIC } from "../lib/design";
 import { useStatus } from "../lib/status";
 import { pathName, WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { openGame } from "../lib/gameWindow";
-import { isPlaced, rating, total, type Entry } from "../lib/games";
+import { rating, total, type Entry } from "../lib/games";
 import { useGroupSelection } from "../lib/groupSelection";
 import { readTabs, type TabKey } from "../lib/headerTabs";
 import { savingsOf } from "../lib/purchases";
@@ -87,6 +87,9 @@ function readHeader(): { open: boolean; tab: TabKey } {
   return { open: state === "open", tab: Object.hasOwn(TABS, tab) ? (tab as TabKey) : "overview" };
 }
 
+/** Stands directly below the line with the name, such as the Collection. */
+export const BelowTitle = createContext<ReactNode>(null);
+
 /**
  * The top of every list. One line with the name, the prices and the actions is always there, also while the list
  * scrolls. The part with the tabs can be folded away, and all tabs have the same height, so that the list never jumps.
@@ -101,6 +104,7 @@ export function Dashboard(props: DashboardProps) {
   const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
   const head = usePinned("head");
+  const below = useContext(BelowTitle);
   useStatus(name);
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
@@ -191,6 +195,7 @@ export function Dashboard(props: DashboardProps) {
           </div>
         </div>
       </div>
+      {below}
       {/* The tabs scroll away under the line above, so that they do not take the room of the list. */}
       {open && (
         <div data-still data-blank className="@container border-b border-line">
@@ -218,7 +223,8 @@ function Overview({ library, games, group, children }: DashboardProps) {
   const sum = total(games);
   const saved = sum.regular - sum.final;
   const onSale = games.filter((e) => (e.price?.discount ?? 0) > 0).length;
-  const waiting = games.filter(isPlaced).length;
+  const waiting = games.filter((e) => e.area !== null).length;
+  const gathered = games.filter((e) => e.collected).length;
   const inner = group ? inside(groups, group.id) : [];
   const innerGames = inner.reduce((n, g) => n + (branches.get(g.id)?.length ?? 0), 0);
   const ends = deal?.price?.discountEnds;
@@ -247,7 +253,8 @@ function Overview({ library, games, group, children }: DashboardProps) {
                 {plural(inner.length, "folder")} inside, with {plural(innerGames, "game")}
               </li>
             )}
-            {waiting > 0 && <li>{waiting.toLocaleString("en")} placed in intentions or the Collection</li>}
+            {waiting > 0 && <li>{waiting.toLocaleString("en")} with an intention</li>}
+            {gathered > 0 && <li>{gathered.toLocaleString("en")} in the Collection</li>}
             {sum.unpriced > 0 && <li>{sum.unpriced.toLocaleString("en")} without a price, not counted</li>}
           </ul>
         </div>

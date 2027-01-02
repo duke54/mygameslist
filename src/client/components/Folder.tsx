@@ -11,14 +11,15 @@ import { ALL_AREAS, arrange, dynamicPool, filterEntries, filterReplies, isAvaila
 import { openGame, type GameTab } from "../lib/gameWindow";
 import { useGroupSelection } from "../lib/groupSelection";
 import type { Library } from "../lib/useLibrary";
-import { COLLECTION_ID, DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
+import { AREA_KIND_TEXT, DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
 import { startGuide } from "../lib/guideWindows";
 import { usePlacing } from "../lib/useIntend";
 import { useReportPlaced } from "../lib/placedLink";
 import { usePinned } from "../lib/stack";
 import { useView, type ViewState } from "../lib/view";
 import { useLarge, useWide } from "../lib/wide";
-import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
+import { CollectionBox, DROP_COLLECTION } from "./CollectionBox";
+import { BelowTitle, DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
 import { DynamicDialog } from "./DynamicDialog";
 import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
 import { GameList } from "./GameList";
@@ -26,7 +27,7 @@ import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
 import { DROP_NEW } from "./GroupRail";
 import { AreaDialog, AreaIcon, PlanDialog } from "./Intentions";
-import { DROP_COLLECTION, DROP_LIST } from "./IntentionTray";
+import { DROP_LIST } from "./IntentionTray";
 import { PickDialog } from "./PickDialog";
 import { RecommendDialog } from "./RecommendDialog";
 import { SectionMenu } from "./SectionMenu";
@@ -49,15 +50,17 @@ interface Props {
   empty: ReactNode;
   /** Makes this a dynamic list, whose filters are saved. */
   dynamic?: { group: DynamicGroup };
-  /** Makes this the folder of an intention, or of the Collection. Its games are then those on the screen. */
+  /** Makes this the folder of an intention. */
   intention?: { id: string; title: string };
   /** Draws the top of the page, from the games that meet the filters and the state of the list. */
   header: (games: Entry[], state: ViewState) => ReactNode;
 }
 
 interface Pick {
-  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "plan";
+  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "plan" | "ask" | "intend";
   appids: number[];
+  /** The games are those of the Collection, so the selection in the list stays. */
+  gathered?: boolean;
   name?: string;
 }
 
@@ -95,8 +98,10 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const pool = useMemo(() => (isDynamic ? dynamicPool(listed, filters, places) : recommended ? filterReplies(listed, filters.reply) : listed), [listed, filters, places, isDynamic, recommended]);
   const matching = useMemo(() => filterEntries(pool, filters, places, period), [pool, filters, places, period]);
   const isIntention = intention !== undefined;
-  const shown = useMemo(() => sortEntries(isIntention ? matching : onScreen(matching, view), sort, reversed, period), [matching, view, sort, reversed, period, isIntention]);
-  const away = matching.length - shown.length;
+  const shown = useMemo(() => sortEntries(onScreen(matching, view, isIntention), sort, reversed, period), [matching, view, sort, reversed, period, isIntention]);
+  /** Games of this list that lie in the Collection, and those out of sight because they have an intention. */
+  const gathered = matching.filter((e) => e.collected).length;
+  const away = matching.length - shown.length - (view.collected ? 0 : gathered);
   // The link to them stands in the header of the intentions panel.
   useReportPlaced(!library.loading && (away > 0 || filters.area === ALL_AREAS) ? away : null, () => state.filter({ area: away > 0 ? ALL_AREAS : null }));
   const criteria = describe(filters, period, library);
@@ -143,13 +148,14 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   );
 
   const { entries } = library;
-  /** Reports a move, with a button that puts every game back where it was. `made` is a group that the move created. */
+  /** Reports a move, with a button that puts every game back where it was. `collected` were in the Collection, and `made` is a group that the move created. */
   const report = useCallback(
-    (message: string, before: Map<FolderId, number[]>, made?: string) =>
+    (message: string, before: Map<FolderId, number[]>, collected: number[], made?: string) =>
       say(message, {
         label: "Undo",
         run: async () => {
           for (const [folder, appids] of before) if (!(await actions.moveGames(appids, folder))) return;
+          if (collected.length && !(await actions.collect(collected))) return;
           if (made) await actions.deleteIfUnused(made);
           say("The move was undone.");
         },
@@ -158,11 +164,17 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   );
   const move = useCallback(
     async (appids: number[], to: FolderId) => {
+      const collected = appids.filter((id) => held.has(id));
       const before = whereAre(groups, appids);
       before.delete(to);
       const moving = [...before.values()].flat();
       const target = groups.find((g) => g.id === to);
-      if (moving.length === 0 || !(await actions.moveGames(moving, to))) return false;
+      // Gathered games that are in this folder anyway only leave the Collection.
+      if (moving.length === 0) {
+        if (collected.length) await takeOut(collected);
+        return collected.length > 0;
+      }
+      if (!(await actions.moveGames(appids, to))) return false;
       setMarked((set) => new Set([...set].filter((id) => !moving.includes(id))));
       const gone = to === null ? moving.filter((id) => !entries.get(id)?.wishlist).length : 0;
       const name = moving.length === 1 ? (entries.get(moving[0]!)?.name ?? "1 game") : plural(moving.length, "game");
@@ -170,18 +182,20 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
         `${name} moved to "${target?.name ?? WISHLIST_UNSORTED}".` +
           (gone ? ` ${plural(gone, "game")} no longer on the Steam wishlist ${gone === 1 ? "is" : "are"} not shown there.` : ""),
         before,
+        collected,
       );
       return true;
     },
-    [actions, entries, groups, report],
+    [actions, entries, groups, held, report, takeOut],
   );
   /** Puts dropped games into a new group at once. It can be renamed on its own page. */
   const dropIntoNew = async (appids: number[], parent: string | null) => {
     const before = whereAre(groups, appids);
+    const collected = appids.filter((id) => held.has(id));
     const made = await actions.createGroup(newGroupName(groups), appids, parent);
     if (!made) return;
     setMarked((set) => new Set([...set].filter((id) => !appids.includes(id))));
-    report(`"${made.name}" created with ${plural(appids.length, "game")}.`, before, made.id);
+    report(`"${made.name}" created with ${plural(appids.length, "game")}.`, before, collected, made.id);
   };
   const tag = async (label: string, appids: number[]) => {
     const has = new Set(labels[label]);
@@ -199,13 +213,20 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   };
   /** In the folder of an intention, the button beside a game takes it out of there. */
   const { id: here } = intention ?? { id: null };
-  const withdraw = useCallback((appid: number) => (here === COLLECTION_ID ? takeOut([appid]) : void intend([appid], null)), [here, intend, takeOut]);
+  const withdraw = useCallback((appid: number) => void intend([appid], null), [intend]);
   const openPlan = useCallback((appid: number) => setDialog({ kind: "plan", appids: [appid] }), []);
   const plans = useMemo(() => new Map([...library.placed.values()].flat().map((p) => [p.entry.appid, p])), [library.placed]);
   const planned = dialog?.kind === "plan" ? library.entries.get(dialog.appids[0]!) : undefined;
   const collect = (appids: number[]) => {
     unmark(appids);
     void putInCollection(appids);
+  };
+  /** Once friends were asked about gathered games, these wait for the answers in the intention that is made for that. */
+  const awaitFriends = async (appids: number[]) => {
+    const there = library.areas.find((a) => a.kind === "friends");
+    if (there) return void intend(appids, there.id, "Friends asked. ");
+    const made = await actions.createArea(AREA_KIND_TEXT.friends.name, "friends", null);
+    if (made && (await actions.placeInArea(appids, made.id))) say(`Friends asked. ${plural(appids.length, "game")}: "${made.title}".`);
   };
 
   const { drag, ghost, box } = useDrag(area, {
@@ -218,19 +239,18 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       if (key === DROP_COLLECTION) return appids.some((id) => !held.has(id));
       if (key === DROP_NEW_TAG || key === DROP_NEW_AREA) return true;
       if (key.startsWith(DROP_TAG)) return appids.some((id) => !labels[key.slice(DROP_TAG.length)]?.includes(id));
-      if (key.startsWith(DROP_AREA)) return appids.some((id) => entries.get(id)?.area?.id !== key.slice(DROP_AREA.length));
+      if (key.startsWith(DROP_AREA)) return appids.some((id) => held.has(id) || entries.get(id)?.area?.id !== key.slice(DROP_AREA.length));
       if (key === DROP_LIST) return from !== null && from !== here;
       if (key === DROP_NEW || key.startsWith(DROP_NEW_IN)) return true;
       const to = key === DROP_WISHLIST ? null : key;
-      return appids.some((id) => (folders.get(id) ?? null) !== to);
+      return appids.some((id) => held.has(id) || (folders.get(id) ?? null) !== to);
     },
     onDrop: (appids, key, from) => {
       if (key === DROP_COLLECTION) {
         collect(appids);
       } else if (key === DROP_LIST) {
-        if (here === COLLECTION_ID) collect(appids);
+        if (from === DROP_COLLECTION) void takeOut(appids);
         else if (here) void place(appids, here);
-        else if (from === COLLECTION_ID) takeOut(appids);
         else void intend(appids, null);
       } else if (key === DROP_NEW_TAG) setDialog({ kind: "tag", appids });
       // Tagged games stay where they are, and stay selected for the next tag.
@@ -239,7 +259,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       else if (key.startsWith(DROP_AREA)) void place(appids, key.slice(DROP_AREA.length));
       else if (key === DROP_NEW) void dropIntoNew(appids, null);
       else if (key.startsWith(DROP_NEW_IN)) void dropIntoNew(appids, key.slice(DROP_NEW_IN.length));
-      // Groups stand apart from the Collection and the intentions: a game changes its group and keeps its place there.
+      // Groups stand apart from the intentions: a game changes its group and keeps its intention.
       else void move(appids, key === DROP_WISHLIST ? null : key);
     },
   });
@@ -254,6 +274,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     state.change(sort === view.sort ? { reversed: !view.reversed } : { sort, reversed: false });
   };
   const chosenIds = () => shownFirst(chosen, shownIds);
+  /** Ends the selection, unless the action was for the games of the Collection. */
+  const finished = () => dialog?.gathered || clear();
 
   const saveChanges = async () => {
     const { id, name } = dynamic!.group;
@@ -318,7 +340,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     <div className={`grid min-h-full grid-cols-[minmax(0,1fr)] items-start ${beside ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
       <Toolbar {...selection} filters={criteria.length} filtering={wide ? column : drawer} onFilters={() => (wide ? showColumn(!column) : setDrawer(true))} column={beside} />
       <div className="min-w-0 pb-6">
-        {header(matching, state)}
+        <BelowTitle value={<CollectionBox library={library} hidden={library.loading || gathered === 0 ? null : view.collected ? 0 : gathered} onShow={() => state.change({ collected: !view.collected })} onAction={(kind) => setDialog({ kind, appids: library.collection.appids, gathered: true })} onTakeOut={(appids) => void takeOut(appids)} say={say} />}>{header(matching, state)}</BelowTitle>
         <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} {...(oneLine && { before: selectAll, after: totals })} />
         {(!oneLine || split || criteria.length > 0) && (
           <div ref={selectLine} data-top data-still className="sticky top-(--top-select) z-6 bg-page">
@@ -377,11 +399,11 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
           {listed.length > 0 && shown.length === 0 && !library.loading && (
             <div className="panel mx-3 mt-3 p-8 text-center lg:mx-4">
-              <p className="text-lg font-semibold">{away ? "Every game here has been placed" : dynamic && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
-              {away ? (
+              <p className="text-lg font-semibold">{matching.length ? "Every game here has been placed" : dynamic && !saved.edited ? "No game meets the filters at the moment" : "No games match these filters"}</p>
+              {matching.length ? (
                 <>
-                  <p className="mt-2 text-soft">The games are in an intention or in the Collection. They return here when they are taken out.</p>
-                  <button className="btn mt-4" onClick={() => state.filter({ area: ALL_AREAS })}>
+                  <p className="mt-2 text-soft">The games {away && gathered ? "have an intention or are in the Collection" : away ? "have an intention" : "are in the Collection"}. They return here when they are taken out.</p>
+                  <button className="btn mt-4" onClick={() => state.change({ collected: gathered > 0, filters: away ? { ...filters, area: ALL_AREAS } : filters })}>
                     Show placed games
                   </button>
                 </>
@@ -408,7 +430,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
             selected={selected}
             onSelect={select}
             onRemove={intention ? withdraw : group && remove}
-            removeFrom={intention ? (here === COLLECTION_ID ? "the Collection" : "the intention") : "the folder"}
+            removeFrom={intention ? "the intention" : "the folder"}
             onRemoveLabel={removeLabel}
             onRecommend={recommend}
             onReply={answer}
@@ -434,11 +456,25 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
       {planned && <PlanDialog entry={planned} library={library} onIntend={intend} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "dynamic" && <DynamicDialog library={library} view={view} current={current} say={say} onClose={() => setDialog(null)} />}
-      {dialog?.kind === "area" && <AreaDialog library={library} area={null} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
-      {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "area" && <AreaDialog library={library} area={null} appids={dialog.appids} say={say} onDone={finished} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={finished} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "ask" && <RecommendDialog asking library={library} appids={dialog.appids} say={say} onDone={(appids) => void awaitFriends(appids)} onClose={() => setDialog(null)} />}
+      {dialog?.kind === "intend" && (
+        <PickDialog
+          title={`Intention for ${plural(dialog.appids.length, "game")}`}
+          choices={[...library.areas.map((a) => ({ key: a.id, name: a.title, note: plural(a.games.length, "game") })), ...(library.areas.length < LIMITS.areas ? [{ key: DROP_NEW_AREA, name: "New intention", note: "" }] : [])]}
+          onPick={async (key) => {
+            if (key !== DROP_NEW_AREA) return intend(dialog.appids, key);
+            setDialog({ ...dialog, kind: "area" });
+            return false;
+          }}
+          onClose={() => setDialog(null)}
+        />
+      )}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
         <PickDialog
           title={dialog.kind === "move" ? `Move ${plural(dialog.appids.length, "game")}` : `Save ${plural(dialog.appids.length, "game")} as a folder`}
+          note={dialog.gathered && "A game is in one folder at a time. These games leave the Collection and their present folder."}
           newLabel="New folder"
           initialName={dialog.name}
           maxLength={LIMITS.nameLength}
@@ -450,17 +486,17 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
           taken={groups.map((g) => g.name)}
           onCreate={async (name) => {
             const before = whereAre(groups, dialog.appids);
+            const collected = dialog.appids.filter((id) => held.has(id));
             const made = await actions.createGroup(name, dialog.appids);
             if (made) {
-              clear();
-              report(`Folder "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before);
+              finished();
+              report(`Folder "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before, collected);
             }
             return made;
           }}
           onPick={async (key) => {
             const to = key === DROP_WISHLIST ? null : key;
-            const away = dialog.appids.filter((id) => (folders.get(id) ?? null) !== to);
-            return move(away, to);
+            return move(dialog.appids.filter((id) => held.has(id) || (folders.get(id) ?? null) !== to), to);
           }}
           onClose={() => setDialog(null)}
         />
@@ -474,7 +510,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
           {...(() => {
             const add = async (label: string) => {
               const done = await tag(label, dialog.appids);
-              if (done) clear();
+              if (done) finished();
               return done;
             };
             return { onCreate: add, onPick: add };
@@ -497,7 +533,11 @@ function DropTray({ library, current }: { library: Library; current: string | nu
   const place = "flex min-h-12 min-w-0 max-w-full items-center gap-2 rounded-control border border-line bg-raised px-3 font-semibold";
   return (
     <div data-tray data-scroll className="fixed inset-x-0 bottom-0 z-40 max-h-[45dvh] overflow-y-auto border-t border-link bg-panel p-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] lg:hidden">
-      <p className="mb-2 text-sm text-soft">Drop here to decide what to do with it</p>
+      <div data-drop={DROP_COLLECTION} data-says="Add to the Collection" className={`${place} mb-3 border-2 border-dotted border-soft/70`}>
+        <Inbox size={18} className="shrink-0 text-soft" aria-hidden />
+        Collection, to decide later
+      </div>
+      <p className="mb-2 text-sm text-soft">Or drop here to decide what to do with it</p>
       <div className="mb-3 flex flex-wrap gap-2">
         {library.areas.map((a) => (
           <div key={a.id} data-drop={`${DROP_AREA}${a.id}`} data-says={a.title} className={place}>
@@ -505,10 +545,6 @@ function DropTray({ library, current }: { library: Library; current: string | nu
             <span className="truncate">{a.title}</span>
           </div>
         ))}
-        <div data-drop={DROP_COLLECTION} data-says="Add to the Collection" className={place}>
-          <Inbox size={18} className="shrink-0 text-soft" aria-hidden />
-          Collection
-        </div>
       </div>
       <p className="mb-2 text-sm text-soft">Or in a folder</p>
       <div className="flex flex-wrap gap-2">

@@ -94,6 +94,8 @@ interface AlertRow {
   group_id: string;
   steam_id: string;
   name: string;
+  /** 1 for the Collection, which has no page of its own. */
+  collection: number;
   country: string;
   max_total: number | null;
   on_sale: number | null;
@@ -107,7 +109,7 @@ interface AlertRow {
   appids: string;
 }
 
-const ALERTS = `SELECT a.*, g.steam_id, g.name, u.quiet_from, u.quiet_to, u.time_zone,
+const ALERTS = `SELECT a.*, g.steam_id, g.name, g.collection, u.quiet_from, u.quiet_to, u.time_zone,
     ${BRANCH_GAMES} AS appids
   FROM alerts a JOIN groups g ON g.id = a.group_id JOIN users u ON u.steam_id = g.steam_id`;
 
@@ -194,7 +196,7 @@ async function checkGroups(db: D1Database, now: number): Promise<Message[]> {
           .prepare("INSERT INTO notices (id, steam_id, group_id, title, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
           .bind(crypto.randomUUID(), row.steam_id, row.group_id, title, body, now),
       );
-      messages.push({ steamId: row.steam_id, message: { title, body, url: `/folders/${row.group_id}` } });
+      messages.push({ steamId: row.steam_id, message: { title, body, url: row.collection ? "/" : `/folders/${row.group_id}` } });
     }
     await db.batch(changes);
   }

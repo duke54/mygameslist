@@ -8,6 +8,8 @@ export interface View {
   filters: Filters;
   sort: SortKey;
   reversed: boolean;
+  /** Shows the games of the list that are in the Collection. */
+  collected: boolean;
   arrange: Arrangement;
   /** The time that lowest prices are looked up for. */
   period: Period;
@@ -29,6 +31,7 @@ export function readView(query: string, sortFirst: SortKey = "discount"): View {
   return {
     sort: Object.hasOwn(SORTS, sort) ? (sort as SortKey) : sortFirst,
     reversed: q.has("reversed"),
+    collected: q.has("collected"),
     arrange: Object.hasOwn(ARRANGEMENTS, by) ? (by as Arrangement) : "none",
     period: PERIODS.find((p) => p === period) ?? "year",
     filters: {
@@ -67,6 +70,7 @@ export function writeView({ filters: f, ...view }: View, sortFirst: SortKey = "d
   const q = new URLSearchParams();
   if (view.sort !== sortFirst) q.set("sort", view.sort);
   if (view.reversed) q.set("reversed", "1");
+  if (view.collected) q.set("collected", "1");
   if (view.arrange !== "none") q.set("by", view.arrange);
   if (view.period !== "year") q.set("low", view.period);
   writeFilters(q, f);

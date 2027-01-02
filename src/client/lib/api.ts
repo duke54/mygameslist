@@ -130,6 +130,11 @@ export const api = {
   removeFromGroup: (id: string, appids: number[]) =>
     send<Group>("DELETE", `/api/groups/${id}/games`, { appids }),
 
+  /** Games gathered before anything is decided. Its alert and its shared link use the calls for groups. */
+  collection: () => send<Group>("GET", "/api/collection"),
+  collect: (appids: number[]) => send<Group>("POST", "/api/collection/games", { appids }),
+  takeOut: (appids: number[]) => send<Group>("DELETE", "/api/collection/games", { appids }),
+
   dynamicGroups: () => send<DynamicGroup[]>("GET", "/api/dynamic"),
   createDynamic: (name: string, query: string) => send<DynamicGroup>("POST", "/api/dynamic", { name, query }),
   updateDynamic: (id: string, change: { name?: string; query?: string }) => send<DynamicGroup>("PATCH", `/api/dynamic/${id}`, change),
@@ -209,6 +214,7 @@ export function explain(error: unknown): string {
       too_many_dynamic: `The limit of ${LIMITS.dynamicGroups} dynamic lists has been reached.`,
       shops_busy: "The price service has been asked too often. Please try again in a few minutes.",
       shops_unavailable: "The price service is not answering at the moment. Please try again shortly.",
+      collection_full: `The Collection can hold up to ${LIMITS.gamesPerGroup} games.`,
       group_full: `A folder can hold up to ${LIMITS.gamesPerGroup} games.`,
       own_invite: "This is the invitation link of the account that is signed in. It works for other people.",
       too_many_friends: `One of the two accounts already has ${LIMITS.friends} friends, which is the limit.`,

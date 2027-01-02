@@ -26,15 +26,17 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
     );
   }, [markSeen]);
 
-  const watched = library.groups.filter((g) => g.alert);
-  const others = library.groups.length - watched.length;
+  const folders = library.groups.filter((g) => g.alert);
+  const others = library.groups.length - folders.length;
+  // The Collection has no page of its own. Its box stands on the wishlist, and on every other list.
+  const watched = [...folders.map((g) => ({ id: g.id, to: `/folders/${g.id}`, name: pathName(library.groups, g.id), alert: g.alert! })), ...(library.collection.alert ? [{ id: library.collection.id, to: "/", name: "Collection", alert: library.collection.alert }] : [])];
   return (
     <>
       <section className="panel">
         <div className="p-5 sm:p-7">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Alerts</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">
-            {watched.length ? `${plural(watched.length, "folder")} watched. Prices are checked every hour.` : "An alert watches a whole folder and reports when it is worth getting."}{" "}
+            {folders.length ? `${plural(folders.length, "folder")} watched. Prices are checked every hour.` : "An alert watches a whole folder and reports when it is worth getting."}{" "}
             Games that wait for a lower price, and answers of friends, are reported here as well.
           </p>
         </div>
@@ -49,7 +51,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           <ul className="mt-3 grid gap-2">
             {info?.notices.map((n) => {
               // A report leads to its page, or to its group for as long as that exists.
-              const target = n.link ?? (library.groups.some((g) => g.id === n.groupId) ? `/folders/${n.groupId}` : null);
+              const target = n.link ?? (n.groupId === library.collection.id ? "/" : library.groups.some((g) => g.id === n.groupId) ? `/folders/${n.groupId}` : null);
               const content = (
                 <>
                   <span className="min-w-0 flex-1">
@@ -90,11 +92,11 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
             <ul className="mt-2">
               {watched.map((g) => (
                 <li key={g.id} className="border-t border-line first:border-t-0">
-                  <Link to={`/folders/${g.id}`} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
+                  <Link to={g.to} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
                     <BellRing size={18} className="mt-1 shrink-0 text-good" aria-hidden />
                     <span className="min-w-0">
-                      <span className="block break-words font-semibold">{pathName(library.groups, g.id)}</span>
-                      <span className="block text-sm text-soft">Reports when {joinWords(alertWords(g.alert!, library.money))}.</span>
+                      <span className="block break-words font-semibold">{g.name}</span>
+                      <span className="block text-sm text-soft">Reports when {joinWords(alertWords(g.alert, library.money))}.</span>
                     </span>
                   </Link>
                 </li>
@@ -104,7 +106,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
               <p className="mt-2 text-sm text-soft">
                 {library.groups.length === 0
                   ? "There are no folders yet. Folders are made on the wishlist page or with the budget planner."
-                  : `To watch ${watched.length ? "another" : "a"} folder, open it and choose "Set alert".`}
+                  : `To watch ${folders.length ? "another" : "a"} folder, open it and choose "Set alert".`}
               </p>
             )}
           </section>

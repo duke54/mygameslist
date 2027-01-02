@@ -1,7 +1,6 @@
 import { useEffect, type ReactNode } from "react";
 import type { Me } from "../../shared/types";
 import { INVITE, redirect } from "../lib/router";
-import { COLLECTION_ID } from "../lib/intentions";
 import { askNew, useNewItem } from "../lib/newItem";
 import { changeTray } from "../lib/tray";
 import { Footer } from "../components/Header";
@@ -108,8 +107,8 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   const areaId = /^\/intentions\/([\w-]+)$/.exec(path)?.[1];
   if (areaId) {
     const area = library.areas.find((a) => a.id === areaId);
-    if (area || areaId === COLLECTION_ID) return framed(`area:${areaId}`, <IntentionPage key={areaId} library={library} area={area ?? null} say={say} />);
-    // The intention was deleted.
+    if (area) return framed(`area:${areaId}`, <IntentionPage key={areaId} library={library} area={area} say={say} />);
+    // The intention was deleted, or the address is that of the Collection, which has no page any more.
     return framed("all", <ToWishlist />);
   }
   const groupId = /^\/folders\/([\w-]+)$/.exec(path)?.[1];

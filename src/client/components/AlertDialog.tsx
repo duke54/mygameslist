@@ -14,6 +14,7 @@ const suggestTotal = (sum: number) => Math.max(1, Math.floor((sum * 0.8) / 100))
 export function AlertDialog({ library, group, games, say, onClose }: { library: Library; group: Group; games: Entry[]; say: (message: string) => void; onClose: () => void }) {
   const { money, actions } = library;
   const { alert } = group;
+  const gathered = group.id === library.collection.id;
   const sum = total(games);
   const priced = games.filter((g) => g.price && !g.isFree);
   const onSaleNow = priced.filter((g) => g.price!.discount > 0).length;
@@ -42,26 +43,26 @@ export function AlertDialog({ library, group, games, say, onClose }: { library: 
     const saved = await actions.setAlert(group.id, change);
     setBusy(false);
     if (saved) {
-      say(`Alert saved for "${group.name}".`);
+      say(`Alert saved for ${gathered ? "the Collection" : `"${group.name}"`}.`);
       onClose();
     }
   };
   const turnOff = async () => {
     if (await actions.setAlert(group.id, null)) {
-      say(`Alert turned off for "${group.name}".`);
+      say(`Alert turned off for ${gathered ? "the Collection" : `"${group.name}"`}.`);
       onClose();
     }
   };
 
   return (
-    <Dialog title="Sale alert for this folder" onClose={onClose}>
+    <Dialog title={gathered ? "Sale alert for the Collection" : "Sale alert for this folder"} onClose={onClose}>
       <form onSubmit={save}>
         <p className="text-soft">A message is sent as soon as one of the chosen conditions becomes true, at most once a day.</p>
         <fieldset className="mt-4 grid gap-2">
           <legend className="sr-only">Conditions</legend>
           <Condition label="Low total" on={useTotal} onChange={setUseTotal} now={`${money(sum.final)} now`} met={cents >= sum.final && priced.length > 0}>
             <label className="label" htmlFor="alert-total">
-              The folder costs no more than, in {money(0).replace(/[\d.,\s]+/, "").trim() || "local currency"}
+              The {gathered ? "Collection" : "folder"} costs no more than, in {money(0).replace(/[\d.,\s]+/, "").trim() || "local currency"}
             </label>
             <input id="alert-total" type="number" inputMode="decimal" min={0.01} step={0.01} required className="field" value={amount} onChange={(e) => setAmount(e.target.value)} />
           </Condition>

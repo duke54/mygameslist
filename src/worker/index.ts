@@ -342,10 +342,12 @@ app.patch("/api/groups/:id", async (c) => {
   const group = await store.getGroup(c.env.DB, c.var.steamId, c.req.param("id"));
   if (!group) return c.json({ error: "not_found" }, 404);
   const body = await readJson(c);
+  const others = await store.listGroups(c.env.DB, c.var.steamId);
+  // The Collection can be shared, but has a fixed name.
+  if ((body.name !== undefined || body.icon !== undefined) && !others.some((g) => g.id === group.id)) return c.json({ error: "bad_request" }, 400);
   if (body.name !== undefined) {
     const name = parseText(body.name, LIMITS.nameLength);
     if (!name) return c.json({ error: "bad_request" }, 400);
-    const others = await store.listGroups(c.env.DB, c.var.steamId);
     if (others.some((g) => g.id !== group.id && sameName(g.name, name))) return c.json({ error: "name_taken" }, 409);
     await store.renameGroup(c.env.DB, group.id, name);
   }
@@ -395,6 +397,26 @@ app.on(["POST", "DELETE"], "/api/groups/:id/games", async (c) => {
   }
   await refreshAlerts(c.env, groups, c.req.method === "DELETE" ? [] : appids, group.id);
   return c.json(await store.getGroup(c.env.DB, c.var.steamId, group.id));
+});
+
+// The Collection --------------------------------------------------------------------------------------
+// Its alert and its shared link are changed like those of a group, by its ID.
+
+app.get("/api/collection", async (c) => c.json(await store.getCollection(c.env.DB, c.var.steamId, now())));
+
+/** The games keep their groups, tags and intentions. */
+app.on(["POST", "DELETE"], "/api/collection/games", async (c) => {
+  const collection = await store.getCollection(c.env.DB, c.var.steamId, now());
+  const appids = parseIds((await readJson(c)).appids, LIMITS.gamesPerGroup);
+  if (!appids) return c.json({ error: "bad_ids" }, 400);
+  if (c.req.method === "DELETE") {
+    await store.removeFromGroup(c.env.DB, collection.id, appids);
+  } else {
+    if (new Set([...collection.appids, ...appids]).size > LIMITS.gamesPerGroup) return c.json({ error: "collection_full" }, 409);
+    await store.addGames(c.env.DB, collection.id, appids, now()).run();
+  }
+  if (collection.alert) await alerts.startFresh(c.env, collection.id, now());
+  return c.json(await store.getCollection(c.env.DB, c.var.steamId, now()));
 });
 
 // Dynamic groups ------------------------------------------------------------------------------------

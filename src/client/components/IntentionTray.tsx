@@ -1,11 +1,11 @@
 import { useState, type ReactNode } from "react";
-import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, FolderPlus, Inbox, Maximize2, Minimize2, PanelRight, Gamepad2, Plus, Settings2, X } from "lucide-react";
+import { ChevronDown, ChevronRight, ChevronUp, Ellipsis, Maximize2, Minimize2, PanelRight, Gamepad2, Plus, Settings2 } from "lucide-react";
 import { LIMITS, type Area } from "../../shared/types";
 import { hasExtension, startExtension } from "../lib/extension";
-import { isAvailable, total, type Entry } from "../lib/games";
+import { type Entry } from "../lib/games";
 import { startGuide } from "../lib/guideWindows";
 import { openGame } from "../lib/gameWindow";
-import { areaSum, COLLECTION_ID, DROP_AREA, DROP_NEW_AREA, type Placed } from "../lib/intentions";
+import { areaSum, DROP_AREA, DROP_NEW_AREA, type Placed } from "../lib/intentions";
 import { usePlacedLink } from "../lib/placedLink";
 import { changeTray, useTray } from "../lib/tray";
 import { usePlacing } from "../lib/useIntend";
@@ -13,16 +13,12 @@ import type { Library } from "../lib/useLibrary";
 import { AreaDialog, AreaIcon, PlanDialog } from "./Intentions";
 import { ShortPrice } from "./PriceTag";
 import { RecommendDialog } from "./RecommendDialog";
-import { SaveCollection } from "./SaveCollection";
 import { Art, Link, plural, type Say } from "./ui";
 
-export const DROP_COLLECTION = "collection";
 /** The list of the page, where a game from the tray can be put back. */
 export const DROP_LIST = "list";
 
-export const COLLECTION_TEXT = "For games that belong together in some way that has no name yet. They return to their lists when they are taken out.";
-
-type Open = { kind: "area"; area: Area | null } | { kind: "game"; appid: number } | { kind: "ask"; appids: number[] } | { kind: "save" };
+type Open = { kind: "area"; area: Area | null } | { kind: "game"; appid: number } | { kind: "ask"; appids: number[] };
 
 /**
  * The second level of order: what the person means to do with each game. It lies outside all groups, so a game
@@ -30,12 +26,11 @@ type Open = { kind: "area"; area: Area | null } | { kind: "game"; appid: number 
  * places to drop games on in both states. On small ones it fills the window.
  */
 export function IntentionTray({ library, current, say }: { library: Library; /** The list on the page. That of an intention is "area:" with its ID. */ current: string | null; say: Say }) {
-  const { areas, placed, entries, collection, money } = library;
+  const { areas, placed, entries, money } = library;
   const [{ open, tall, place }, change] = useTray();
-  const { intend, takeOut } = usePlacing(library, say);
+  const { intend } = usePlacing(library, say);
   const [dialog, setDialog] = useState<Open | null>(null);
   const close = () => setDialog(null);
-  const held = collection.flatMap((id) => entries.get(id) ?? []);
   const plan = dialog?.kind === "game" ? entries.get(dialog.appid) : undefined;
 
   return (
@@ -72,7 +67,6 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
                 onAsk={(appids) => setDialog({ kind: "ask", appids })}
               />
             ))}
-            <CollectionColumn on={current === `area:${COLLECTION_ID}`} library={library} games={held} say={say} onTake={takeOut} onSave={() => setDialog({ kind: "save" })} />
             <button data-drop={DROP_NEW_AREA} data-says="New intention" className="flex w-20 shrink-0 snap-center flex-col items-center justify-center gap-1 rounded-card border border-dashed border-line p-1 text-center text-xs font-semibold text-soft hover:border-link hover:text-ink" onClick={() => setDialog({ kind: "area", area: null })} disabled={areas.length >= LIMITS.areas}>
               <Plus size={20} aria-hidden />
               New intention
@@ -94,7 +88,6 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
                   <Pill key={area.id} drop={`${DROP_AREA}${area.id}`} says={area.title} name={area.title} icon={<AreaIcon kind={area.kind} size={16} />} count={games} ready={area.kind === "price" || area.kind === "friends" ? ready : 0} to={`/intentions/${area.id}`} on={current === `area:${area.id}`} />
                 );
               })}
-              <Pill dashed drop={DROP_COLLECTION} says="Add to the Collection" name="Collection" icon={<Inbox size={16} className="shrink-0" aria-hidden />} count={held.length} ready={0} to={`/intentions/${COLLECTION_ID}`} on={current === `area:${COLLECTION_ID}`} />
             </div>
           </section>
         )
@@ -103,7 +96,6 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
       {dialog?.kind === "area" && <AreaDialog library={library} area={dialog.area} say={say} onClose={close} />}
       {plan && <PlanDialog entry={plan} library={library} onIntend={intend} say={say} onClose={close} />}
       {dialog?.kind === "ask" && <RecommendDialog asking library={library} appids={dialog.appids} say={say} onClose={close} />}
-      {dialog?.kind === "save" && <SaveCollection library={library} say={say} onClose={close} />}
     </div>
   );
 }
@@ -115,7 +107,7 @@ function PlacedLink() {
   return (
     <button
       className="min-h-8 shrink-0 text-sm font-semibold text-link underline touch:min-h-11"
-      title="Games of the list above that are in an intention or in the Collection. They still belong to that list."
+      title="Games of the list above that have an intention. They still belong to that list."
       onClick={() => {
         link.turn();
         // On phones the panel covers the list, so it makes way.
@@ -128,9 +120,9 @@ function PlacedLink() {
 }
 
 /** One intention in the bar. It takes games in, and opens like a folder. */
-function Pill({ drop, says, name, icon, count, ready, to, on, dashed = false }: { drop: string; says: string; name: string; icon: ReactNode; count: number; ready: number; to: string; /** True while its games are on the page. */ on: boolean; dashed?: boolean }) {
+function Pill({ drop, says, name, icon, count, ready, to, on }: { drop: string; says: string; name: string; icon: ReactNode; count: number; ready: number; to: string; /** True while its games are on the page. */ on: boolean }) {
   return (
-    <Link to={to} aria-current={on ? "page" : undefined} data-drop={drop} data-says={says} title={`Open "${name}"`} className={`flex h-9 ${ready > 0 ? "min-w-40" : "min-w-24"} max-w-64 flex-auto items-center gap-2 rounded-control border px-3 text-left text-sm font-semibold ${on ? "border-link bg-tint text-on-tint" : `hover:border-link ${dashed ? "border-dashed border-line text-soft" : "border-line bg-raised"}`}`}>
+    <Link to={to} aria-current={on ? "page" : undefined} data-drop={drop} data-says={says} title={`Open "${name}"`} className={`flex h-9 ${ready > 0 ? "min-w-40" : "min-w-24"} max-w-64 flex-auto items-center gap-2 rounded-control border px-3 text-left text-sm font-semibold ${on ? "border-link bg-tint text-on-tint" : "border-line bg-raised hover:border-link"}`}>
       {icon}
       <span className="min-w-0 flex-1 truncate">{name}</span>
       {ready > 0 && <span className="shrink-0 rounded-full bg-(--color-step-1) px-2 text-on-step-1">{ready} ready</span>}
@@ -217,12 +209,12 @@ export const EMPTY_TEXT: Record<Area["kind"], string> = {
 };
 
 /** The games of one column. `from` tells dragging where they come from. */
-function GameRows({ games, ids, money, empty, from, onMore, onTake }: { games: (Pick<Placed, "entry"> & Partial<Placed>)[]; ids: number[]; money: (amount: number) => string; empty: string; from: string; onMore?: (appid: number) => void; onTake?: (appid: number) => void }) {
+function GameRows({ games, ids, money, empty, from, onMore }: { games: Placed[]; ids: number[]; money: (amount: number) => string; empty: string; from: string; onMore: (appid: number) => void }) {
   if (games.length === 0) {
     return (
       <p className="flex min-h-0 flex-1 items-center overflow-y-auto px-4 pb-3 text-sm text-soft">
         <span className="touch:hidden">{empty}</span>
-        <span className="hidden touch:inline">{from === "collection" ? empty : 'No games yet. Choose "Decide…" beside a game, or press and hold a game and drag it.'}</span>
+        <span className="hidden touch:inline">No games yet. Choose "Decide…" beside a game, or press and hold a game and drag it.</span>
       </p>
     );
   }
@@ -244,42 +236,11 @@ function GameRows({ games, ids, money, empty, from, onMore, onTake }: { games: (
               )}
             </span>
           </span>
-          {onMore && (
-            <button data-remove className="btn btn-quiet btn-icon btn-small min-w-7!" aria-label={`Plan for ${entry.name}`} title="Plan for this game" onClick={() => onMore(entry.appid)}>
-              <Ellipsis size={16} aria-hidden />
-            </button>
-          )}
-          {onTake && (
-            <button data-remove className="btn btn-quiet btn-icon btn-small min-w-7!" aria-label={`Take ${entry.name} out of the Collection`} title="Take out of the Collection" onClick={() => onTake(entry.appid)}>
-              <X size={16} aria-hidden />
-            </button>
-          )}
+          <button data-remove className="btn btn-quiet btn-icon btn-small min-w-7!" aria-label={`Plan for ${entry.name}`} title="Plan for this game" onClick={() => onMore(entry.appid)}>
+            <Ellipsis size={16} aria-hidden />
+          </button>
         </li>
       ))}
     </ul>
-  );
-}
-
-/** A place without a meaning of its own, like a desk beside a filing cabinet. Its games are out of sight in the lists, but still belong to their group. */
-function CollectionColumn({ on, library, games, onSave, onTake, say }: { on: boolean; library: Library; games: Entry[]; onSave: () => void; onTake: (appids: number[]) => void; say: Say }) {
-  const { collection, money } = library;
-  const sum = total(games);
-  return (
-    <section data-area="collection" data-drop={DROP_COLLECTION} data-says="Add to the Collection" aria-label="Collection" className={`${COLUMN} border-dashed bg-transparent! ${on ? "border-link!" : ""}`}>
-      <header className="flex min-h-12 items-center gap-2 pt-1 pr-1 pl-3">
-        <Inbox size={17} className="shrink-0 text-soft" aria-hidden />
-        <ColumnTitle to={`/intentions/${COLLECTION_ID}`} title="Collection" about={sum.games ? `${sum.games} for ${money(sum.final)}` : "Without an intention"} onClear={games.length ? () => onTake(collection) : undefined} />
-      </header>
-      <GameRows games={games.map((entry) => ({ entry }))} ids={collection} money={money} empty={COLLECTION_TEXT} from="collection" onTake={(appid) => onTake([appid])} />
-      {games.length > 0 && (
-        <footer className="flex gap-1.5 p-2 pt-1.5">
-          <button className="btn btn-small min-w-0 flex-1 px-2" onClick={onSave} title="Save as a folder" aria-label="Save as a folder">
-            <FolderPlus size={16} className="shrink-0" aria-hidden />
-            Save
-          </button>
-          <GetButtons name="Collection" games={games.filter(isAvailable)} label={`Get ${games.filter(isAvailable).length}`} say={say} />
-        </footer>
-      )}
-    </section>
   );
 }

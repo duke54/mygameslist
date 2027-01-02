@@ -434,6 +434,42 @@ describe("groups and tags", () => {
     expect((await as((await signIn(OTHER_ID)).cookie)("POST", "/api/groups", { name: "Co-op" })).status).toBe(201);
   });
 
+  it("gathers games in the Collection, which leaves them in their group", async () => {
+    const call = as((await signIn()).cookie);
+    const other = as((await signIn(OTHER_ID)).cookie);
+    const { body: group } = await call("POST", "/api/groups", { name: "Collection", appids: [1, 2] });
+    const { body: empty } = await call("GET", "/api/collection");
+    expect(empty).toMatchObject({ name: "Collection", appids: [], alert: null, shareSlug: null });
+    expect((await call("POST", "/api/collection/games", { appids: [2, 9] })).body).toMatchObject({ id: empty.id, appids: [2, 9] });
+    expect((await call("GET", "/api/groups")).body).toMatchObject([{ id: group.id, appids: [1, 2] }]);
+    // Moving a game to another group does not touch the Collection either.
+    await call("POST", "/api/groups", { name: "B", appids: [2] });
+    expect((await call("GET", "/api/collection")).body.appids).toEqual([2, 9]);
+    expect((await call("DELETE", "/api/collection/games", { appids: [2] })).body.appids).toEqual([9]);
+    expect((await call("POST", "/api/collection/games", { appids: [] })).status).toBe(200);
+    expect((await call("POST", "/api/collection/games", { appids: ["x"] })).status).toBe(400);
+    expect((await call("POST", "/api/collection/games", { appids: Array.from({ length: 500 }, (_, i) => i + 10) })).status).toBe(409);
+    // It belongs to one person, and is no group that could be renamed, deleted or used as one.
+    expect((await other("GET", "/api/collection")).body).toMatchObject({ appids: [] });
+    expect((await other("PATCH", `/api/groups/${empty.id}`, { shared: true })).status).toBe(404);
+    for (const change of [{ name: "Mine" }, { icon: "swords" }]) expect((await call("PATCH", `/api/groups/${empty.id}`, change)).status).toBe(400);
+    expect((await call("DELETE", `/api/groups/${empty.id}`)).status).toBe(404);
+    expect((await call("POST", `/api/groups/${empty.id}/games`, { appids: [1] })).status).toBe(404);
+    expect((await call("POST", "/api/groups", { name: "Inside", parent: empty.id })).status).toBe(400);
+  });
+
+  it("shares the Collection as it is at the moment", async () => {
+    const call = as((await signIn()).cookie);
+    const { body: made } = await call("POST", "/api/collection/games", { appids: [5] });
+    const { body: shared } = await call("PATCH", `/api/groups/${made.id}`, { shared: true });
+    expect(shared).toMatchObject({ id: made.id, appids: [5], shareSlug: expect.any(String) });
+    await call("POST", "/api/collection/games", { appids: [6] });
+    stubFetch(() => ({ response: { store_items: [storeItem(5, 100), storeItem(6, 200)] } }));
+    const res = await request(`/api/shared/${shared.shareSlug}`);
+    expect(((await res.json()) as any)).toMatchObject({ name: "Collection", games: [{ appid: 5 }, { appid: 6 }] });
+    expect((await call("PATCH", `/api/groups/${made.id}`, { shared: false })).body.shareSlug).toBeNull();
+  });
+
   it("gives a group an icon", async () => {
     const call = as((await signIn()).cookie);
     const { body: group } = await call("POST", "/api/groups", { name: "Fights" });

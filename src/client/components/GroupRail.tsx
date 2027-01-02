@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { Bell, BellRing, ChevronRight, Folder, FolderHeart, FolderOpen, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { Bell, BellRing, ChevronRight, Folder, FolderHeart, FolderOpen, FolderPlus, Gift, Heart, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
@@ -7,7 +7,7 @@ import { CLASSIC } from "../lib/design";
 import { besides, pathName, WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { outermost, useGroupSelection } from "../lib/groupSelection";
-import { COLLECTION_ID, DROP_AREA } from "../lib/intentions";
+import { DROP_AREA } from "../lib/intentions";
 import { savingsOf } from "../lib/purchases";
 import { askNew } from "../lib/newItem";
 import { changeTray, useTray } from "../lib/tray";
@@ -15,7 +15,6 @@ import type { Library } from "../lib/useLibrary";
 import { DROP_WISHLIST } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
 import { AreaIcon } from "./Intentions";
-import { DROP_COLLECTION } from "./IntentionTray";
 import { Link } from "./ui";
 
 /** The classic design shows all of them as folders, in different colours. */
@@ -286,11 +285,6 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
               {count((library.placed.get(a.id) ?? []).map((p) => p.entry))}
             </Link>
           ))}
-          <Link to={`/intentions/${COLLECTION_ID}`} {...page(current === `area:${COLLECTION_ID}`)} data-drop={DROP_COLLECTION} data-says="Add to the Collection">
-            <Inbox size={18} className="shrink-0 text-soft" aria-hidden />
-            <span className="font-semibold">Collection</span>
-            {count(library.collection.flatMap((id) => library.entries.get(id) ?? []))}
-          </Link>
           <button className={`${item} ${NEW}`} onClick={() => askNew("intention")} disabled={library.areas.length >= LIMITS.areas}>
             <Plus size={18} className="shrink-0" aria-hidden />
             <span className="font-semibold">New intention</span>

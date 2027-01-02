@@ -83,12 +83,24 @@ function toGroup(row: GroupRow): Group {
 
 export async function listGroups(db: D1Database, steamId: string): Promise<Group[]> {
   const { results } = await db
-    .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 ORDER BY g.position, g.created_at, g.id`)
+    .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 AND g.collection = 0 ORDER BY g.position, g.created_at, g.id`)
     .bind(steamId)
     .all<GroupRow>();
   return results.map(toGroup);
 }
 
+/** Gathers games before anything is decided about them. Every person has one, which is made when it is first asked for. */
+export async function getCollection(db: D1Database, steamId: string, now: number): Promise<Group> {
+  const read = () => db.prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 AND g.collection = 1`).bind(steamId).first<GroupRow>();
+  let row = await read();
+  if (!row) {
+    await db.prepare("INSERT OR IGNORE INTO groups (id, steam_id, name, created_at, collection) VALUES (?1, ?2, 'Collection', ?3, 1)").bind(crypto.randomUUID(), steamId, now).run();
+    row = await read();
+  }
+  return toGroup(row!);
+}
+
+/** Finds a group or the Collection. */
 export async function getGroup(db: D1Database, steamId: string, id: string): Promise<Group | null> {
   const row = await db
     .prepare(`SELECT ${GROUP_COLUMNS} FROM groups g WHERE g.steam_id = ?1 AND g.id = ?2`)
@@ -115,7 +127,7 @@ export async function createGroup(db: D1Database, steamId: string, name: string,
     .prepare(
       `INSERT INTO groups (id, steam_id, name, created_at, parent_id, position)
        SELECT ?1, ?2, ?3, ?4, ?6, (SELECT COALESCE(MAX(position), -1) + 1 FROM groups WHERE steam_id = ?2)
-       WHERE (SELECT COUNT(*) FROM groups WHERE steam_id = ?2) < ?5`,
+       WHERE (SELECT COUNT(*) FROM groups WHERE steam_id = ?2 AND collection = 0) < ?5`,
     )
     .bind(id, steamId, name, now, LIMITS.groups, parent)
     .run();
@@ -161,24 +173,28 @@ export async function deleteGroup(db: D1Database, { id, parent }: Group) {
   ]);
 }
 
-/** Moves games into a group. A game is in one group at a time, so it leaves the one it was in. */
+/** Moves games into a group. A game is in one group at a time, so it leaves the one it was in. The Collection stands apart from that. */
 export async function moveToGroup(db: D1Database, steamId: string, id: string, appids: number[], now: number) {
   const list = JSON.stringify(appids);
   await db.batch([
     db
       .prepare(
         `DELETE FROM group_games WHERE appid IN (SELECT value FROM json_each(?3))
-         AND group_id IN (SELECT id FROM groups WHERE steam_id = ?1 AND id <> ?2)`,
+         AND group_id IN (SELECT id FROM groups WHERE steam_id = ?1 AND id <> ?2 AND collection = 0)`,
       )
       .bind(steamId, id, list),
-    db
-      .prepare(
-        `INSERT OR IGNORE INTO group_games (group_id, appid, added_at)
-         SELECT ?1, value, ?3 FROM json_each(?2)`,
-      )
-      .bind(id, list, now),
+    addGames(db, id, appids, now),
   ]);
 }
+
+/** Adds games to a group or the Collection, and leaves them wherever else they are. */
+export const addGames = (db: D1Database, id: string, appids: number[], now: number) =>
+  db
+    .prepare(
+      `INSERT OR IGNORE INTO group_games (group_id, appid, added_at)
+       SELECT ?1, value, ?3 FROM json_each(?2)`,
+    )
+    .bind(id, JSON.stringify(appids), now);
 
 export async function removeFromGroup(db: D1Database, id: string, appids: number[]) {
   await db

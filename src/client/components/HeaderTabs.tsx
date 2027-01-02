@@ -277,7 +277,8 @@ export function Unsorted({ library, say }: DashboardProps) {
 
 function SaveUnsorted({ library, appids, name, groupNames, say, actions, onClose }: { library: Library; appids: number[]; name: string; groupNames: string[]; say: Say; actions: Library["actions"]; onClose: () => void }) {
   const what = appids.length === 1 ? (library.entries.get(appids[0]!)?.name ?? "1 game") : plural(appids.length, "game");
-  const undo = { label: "Undo", run: () => void actions.moveGames(appids, null) };
+  const gathered = appids.filter((id) => library.held.has(id));
+  const undo = { label: "Undo", run: async () => void ((await actions.moveGames(appids, null)) && gathered.length && (await actions.collect(gathered))) };
   return (
     <PickDialog
       title={`Move ${what} into a folder`}

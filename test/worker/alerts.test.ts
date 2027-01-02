@@ -237,6 +237,23 @@ describe("alerts on groups", () => {
     expect((await info(OTHER)).notices).toEqual([]);
   });
 
+  it("watches the Collection, whose message leads to the wishlist", async () => {
+    const box = (await (await send("POST", "/api/collection/games", { appids: [1, 2] })).json()) as Group;
+    await setAlert(box, { onSale: 1 });
+    await send("PUT", "/api/devices", device());
+    await noQuiet();
+    // A game that is on sale when it is gathered is known already.
+    shop[3] = [500, 1000];
+    await send("POST", "/api/collection/games", { appids: [3] });
+    await later();
+    expect((await info()).notices).toEqual([]);
+    await send("DELETE", "/api/collection/games", { appids: [3] });
+    shop[1] = [1000, 2000];
+    await later();
+    expect((await info()).notices).toMatchObject([{ groupId: box.id, title: "Collection: 2 games for $40.00" }]);
+    expect(JSON.parse(decrypt(pushed[0]!.body, browser, auth)).url).toBe("/");
+  });
+
   it("covers the groups inside the watched one", async () => {
     const outer = await newGroup([1]);
     await setAlert(outer, { maxTotal: 4000 });

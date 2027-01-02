@@ -3,7 +3,6 @@ import { Bell, CircleHelp, FolderHeart, Gift, Heart, LayoutList, ListPlus, LogOu
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
-import { COLLECTION } from "../lib/useLibrary";
 import { WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { askNew } from "../lib/newItem";
 import { navigate } from "../lib/router";
@@ -235,7 +234,7 @@ export function AccountDialog({ me, say, onClose }: { me: Me; say: (message: str
         {confirming ? (
           <div className="rounded-control border border-deal p-4">
             <p>The profile, friends, recommendations, folders, intentions, alerts, savings history, shared links and custom tags will be permanently deleted. The Steam wishlist is not affected.</p>
-            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => [COLLECTION, VISIT].forEach((key) => localStorage.removeItem(key))))}>
+            <button className="btn mt-3 w-full border-deal" onClick={() => leave(forgetDevice().then(api.deleteAccount).then(() => localStorage.removeItem(VISIT)))}>
               Permanently delete stored data
             </button>
           </div>

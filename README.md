@@ -20,7 +20,7 @@ A website that turns a Steam wishlist into a plan, in three steps:
 - Has a light and a dark look, and an "Inventory" look in the style of a role-playing game.
 - Splits the list into sections, such as price ranges or Steam tags. A menu of the section titles leads to each of them, and any section can be saved as a folder.
 - Works like a desktop program. Each game is on the wishlist or in one folder at a time, and folders can lie inside folders. Games are dragged from folder to folder, several at once after drawing a box around them.
-- Gathers games in a "Collection" beside the intentions, for games that belong together in some way that has no name yet. It can be saved as a folder.
+- Gathers games in a "Collection", a dotted box below the title of every list, before anything is decided about them. Everything that can be done with a folder can be done with these games at once.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
@@ -129,7 +129,7 @@ Filters decide what a list contains, and sorting only the order in which it is r
 
 A game takes part once more than one price is on record for it. Without imported prices, that is after its price has changed for the first time.
 
-The top of a list stays in place while the list scrolls below it: the toolbar, the name with its prices, the sorting, the line with "Select all", the section titles and the column titles. Each part reports its height (`src/client/lib/stack.ts`), and `theme.css` adds them up. On phones and in low windows only the line with "Select all", the section titles and the column titles stay.
+The top of a list stays in place while the list scrolls below it: the toolbar, the name with its prices, the Collection, the sorting, the line with "Select all", the section titles and the column titles. Each part reports its height (`src/client/lib/stack.ts`), and `theme.css` adds them up. On phones and in low windows only the line with "Select all", the section titles and the column titles stay.
 
 ## Intentions
 
@@ -148,13 +148,25 @@ A game is given an intention by dragging it onto the bar, with "Decide…" in it
 
 The folders and the intentions are two structures of the same kind, side by side. Every game is somewhere in both: in a folder or on the wishlist, and in an intention or in none. Games without an intention have no list of their own there, because the lists of the first structure show them. The intention belongs to the folder, not to the game: choosing one for a game in the column "Intention" puts the game into that folder.
 
-An intention opens in the list with a click on its name, in the left column, in the bar, or in the panel. It has the same header, sorting, sections, filters and actions as any folder. Its name comes with a few words on what the intention does, and the same line has the tools for it, such as "Ask friends". New tools belong there: `actions` in `src/client/pages/IntentionPage.tsx`. The Collection opens in the same way.
+An intention opens in the list with a click on its name, in the left column, in the bar, or in the panel. It has the same header, sorting, sections, filters and actions as any folder. Its name comes with a few words on what the intention does, and the same line has the tools for it, such as "Ask friends". New tools belong there: `actions` in `src/client/pages/IntentionPage.tsx`.
 
-A game that was placed in an intention or in the Collection is not shown in the list of its folder, so that the list holds what is still to be decided. It still belongs there: it counts in the number, total, alerts and shared link of its folder. A game lies in one of these places at a time. It is back in its list as soon as it is taken out, by dragging it onto the list, with "Clear" for a whole intention, or by choosing "No intention yet". The header of the intentions panel, open or closed, says how many games of the list on the page are placed and can show them. They also appear when an intention is chosen in the filters, and when a list is split by intention. The rule is `onScreen` in `src/client/lib/games.ts`.
+A game that has an intention is not shown in the list of its folder, so that the list holds what is still to be decided. It still belongs there: it counts in the number, total, alerts and shared link of its folder. It is back in its list as soon as it is taken out, by dragging it onto the list, with "Clear" for a whole intention, or by choosing "No intention yet". The header of the intentions panel, open or closed, says how many games of the list on the page are placed and can show them. They also appear when an intention is chosen in the filters, and when a list is split by intention. The rule is `onScreen` in `src/client/lib/games.ts`.
 
 The bar at the bottom of the page takes games in from every list. "Intentions" in the bar, or "Panel" in the left column, slides open a panel with all of them side by side. "View" can leave the bar out. On phones the panel has a button at the bottom of the screen, and the intentions appear as places to drop a game while it is dragged.
 
 The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
+
+## The Collection
+
+The Collection is for everyone who wants to follow a hunch first and organize later, or never. Games are dragged into a dotted box that stands directly below the title of every list of games, without a folder or an intention to choose. It is neither of these two, so it is not listed among them. There is one Collection, the same on every list and on every device of the person.
+
+- The box shows a picture of each game, and the number and the total price of all. Folded, it is one line, which takes games in as well. It stays in view while the list scrolls. In small windows only the folded line does.
+- "Get games" opens them on Steam one after the other. "Move to folder" puts them in a folder, and its menu holds "Set alert", "Share", "Recommend", "Ask friends", "Open all store pages", "Give an intention", "Tag" and "Empty the Collection".
+- Gathering decides nothing: a game keeps its folder, its tags and its intention. Like games with an intention it is not shown in lists, and "… placed, show" in the box shows those that belong to the list on the page.
+- A decision ends it: a game that is moved to a folder or is given an intention leaves the Collection. Once friends were asked, the games wait in the intention "Get with friends". "Undo" puts them back.
+- An alert and a shared link follow the Collection as it is at the moment.
+
+It is stored as a row of its own kind in the table of the folders (`collection` in `migrations/0011_collection.sql`), so that alerts and shared links need no second way. `listGroups` in `src/worker/store.ts` leaves it out. Earlier versions kept it in the browser; such a Collection moves into the account at the next visit. The box is `src/client/components/CollectionBox.tsx`.
 
 ## Selecting and moving games
 
@@ -167,7 +179,7 @@ The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
 | Select all, or none | Ctrl+A, Escape | "Select all", the X in the bar |
 | Move games | Drag one of them onto a folder, or "Move to…" | Press and hold, then drag, or "Move to…" |
 | Give an intention | Drag them onto one, "Decide…" in the list, or "Intention" | Press and hold, then drag, "Decide…", or "Intention" |
-| Add games to the Collection | Drag them onto it, or "Collect" | Press and hold, then drag, or "Collect" |
+| Gather games in the Collection | Drag them onto its box, or "Collect" | Press and hold, then drag, or "Collect" |
 | Tag games | Drag them onto a tag in the header, drag the tag onto a game, or "Tag" | Press and hold a tag, then drag, or "Tag" |
 | Change the order of folders | Drag a folder between two others, or Alt with the up and down keys | Press and hold, then drag |
 | Put a folder inside another | Drag it onto the other, or Alt with the right key. Alt with the left key takes it out | "Move into a folder" in its menu |
@@ -178,7 +190,7 @@ In the column of folders, a box starts beside the text of a folder or on the emp
 
 The games of selected folders can be opened on Steam in one go. The folders can also be moved into another folder, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
-Games dropped on "New folder" start a folder called "New folder 1", "New folder 2" and so on, which can be renamed on its page. A move can be undone for ten seconds. Games in the Collection are out of sight in the lists, like those with an intention, and return in the same ways. The Collection is kept in the browser, so each device has its own.
+Games dropped on "New folder" start a folder called "New folder 1", "New folder 2" and so on, which can be renamed on its page. A move can be undone for ten seconds.
 
 ## The tabs of the header
 

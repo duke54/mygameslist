@@ -1,19 +1,18 @@
 import { useMemo, useRef } from "react";
 import type { Area } from "../../shared/types";
 import { plural, type Say } from "../components/ui";
-import { COLLECTION_ID } from "./intentions";
 import type { Library } from "./useLibrary";
 
-/** Gives games an intention, or none with null. The ID of the Collection puts them there. */
-export type Intend = (appids: number[], to: string | null) => Promise<boolean>;
+/** Gives games an intention, or none with null. `first` is said before the report. */
+export type Intend = (appids: number[], to: string | null, first?: string) => Promise<boolean>;
 
 /** Where games lie among the intentions. */
 const placesIn = (areas: Area[], appids: number[]) => areas.map((area) => ({ area, games: area.games.filter((g) => appids.includes(g.appid)) })).filter((p) => p.games.length > 0);
 
 /**
- * Places games in an intention or in the Collection, or takes them out, and offers to undo that.
- * A game lies in one of these places at a time, so that taking it out always brings it back into its list.
- * Groups and tags are not touched.
+ * Gives games an intention, or gathers them in the Collection, and offers to undo that. Groups and tags are not touched.
+ * Gathering decides nothing, so a game keeps its group and its intention. A decision ends the gathering:
+ * a game that gets an intention or a group leaves the Collection.
  */
 export function usePlacing(library: Library, say: Say) {
   const latest = useRef(library);
@@ -33,48 +32,43 @@ export function usePlacing(library: Library, say: Say) {
         if (!(await actions.placeInArea(games.map((g) => g.appid), area.id))) return;
         for (const g of games) if (targets && g.target !== null) await actions.setTarget(g.appid, g.target);
       }
-      actions.setCollection([...latest.current.collection.filter((id) => !moved.includes(id)), ...collected]);
+      if (collected.length && !(await actions.collect(collected))) return;
       talk.current("The change was undone.");
     };
 
-    const intend: Intend = async (appids, to) => {
-      if (to === COLLECTION_ID) return collect(appids);
-      const { areas, actions, collection } = latest.current;
+    const intend: Intend = async (appids, to, first = "") => {
+      const { areas, actions, held } = latest.current;
       const before = placesIn(areas, appids);
       const known = new Set(before.flatMap((b) => b.games.map((g) => g.appid)));
-      // Without an intention, only games that lie somewhere have to move.
-      const moving = appids.filter((id) => (to === null ? known.has(id) || collection.includes(id) : !areas.find((a) => a.id === to)?.games.some((g) => g.appid === id)));
-      if (moving.length === 0) return false;
-      const changing = to === null ? moving.filter((id) => known.has(id)) : moving;
-      if (changing.length > 0 && !(await actions.placeInArea(changing, to))) return false;
-      const collected = collection.filter((id) => moving.includes(id));
-      if (collected.length) actions.setCollection(collection.filter((id) => !collected.includes(id)));
+      const moving = appids.filter((id) => (to === null ? known.has(id) : !areas.find((a) => a.id === to)?.games.some((g) => g.appid === id)));
+      const changed = appids.filter((id) => moving.includes(id) || (to !== null && held.has(id)));
+      if (changed.length === 0) return false;
+      const collected = to === null ? [] : appids.filter((id) => held.has(id));
+      if (moving.length > 0 && !(await actions.placeInArea(moving, to))) return false;
+      // Those that had this intention already have not been moved.
+      const rest = collected.filter((id) => !moving.includes(id));
+      if (rest.length > 0) await actions.takeOut(rest);
       const title = areas.find((a) => a.id === to)?.title;
       const from = before.map((b) => ({ ...b, games: b.games.filter((g) => moving.includes(g.appid)) })).filter((b) => b.games.length > 0);
-      talk.current(title ? `${nameOf(moving)}: "${title}".` : `${nameOf(moving)}: no intention now.`, { label: "Undo", run: () => void restore(moving, from, collected, to === null) });
+      talk.current(title ? `${first}${nameOf(changed)}: "${title}".` : `${nameOf(changed)}: no intention now.`, { label: "Undo", run: () => void restore(moving, from, collected, to === null) });
       return true;
     };
 
     const collect = async (appids: number[]): Promise<boolean> => {
-      const { areas, actions, collection } = latest.current;
-      const added = appids.filter((id) => !collection.includes(id));
+      const { actions, held } = latest.current;
+      const added = appids.filter((id) => !held.has(id));
       if (added.length === 0) {
         talk.current(appids.length === 1 ? "This game is in the Collection already." : "These games are in the Collection already.");
         return false;
       }
-      const before = placesIn(areas, added);
-      if (before.length && !(await actions.placeInArea(before.flatMap((b) => b.games.map((g) => g.appid)), null))) return false;
-      actions.setCollection([...latest.current.collection, ...added]);
-      talk.current(`${nameOf(added)} added to the Collection.`, { label: "Undo", run: () => void restore(added, before, [], true) });
+      if (!(await actions.collect(added))) return false;
+      talk.current(`${nameOf(added)} added to the Collection.`, { label: "Undo", run: () => void actions.takeOut(added) });
       return true;
     };
 
-    const takeOut = (appids: number[]) => {
-      const { actions, collection } = latest.current;
-      const gone = collection.filter((id) => appids.includes(id));
-      if (gone.length === 0) return;
-      actions.setCollection(collection.filter((id) => !gone.includes(id)));
-      talk.current(`${nameOf(gone)} taken out of the Collection.`, { label: "Undo", run: () => actions.setCollection([...latest.current.collection, ...gone]) });
+    const takeOut = async (appids: number[]) => {
+      const gone = appids.filter((id) => latest.current.held.has(id));
+      if (gone.length && (await latest.current.actions.takeOut(gone))) talk.current(`${nameOf(gone)} taken out of the Collection.`, { label: "Undo", run: () => void latest.current.actions.collect(gone) });
     };
 
     return { intend, /** Puts games in the Collection. */ collect, /** Takes games out of the Collection. */ takeOut };

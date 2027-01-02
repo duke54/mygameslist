@@ -13,17 +13,27 @@ import { checkGap, keepRefreshHours, openPurchase, readRefreshHours } from "./re
 import { readView } from "./view";
 import { nextVisit, readVisit, VISIT, type Visit } from "./visits";
 
-/** Where the browser keeps the games in the collection. */
-export const COLLECTION = "collection";
+/** Where the browser kept the Collection before it became part of the account. */
+const OLD_COLLECTION = "collection";
 
-function readCollection(): number[] {
+function oldCollection(): number[] {
   try {
-    const list: unknown = JSON.parse(localStorage.getItem(COLLECTION) ?? "[]");
-    return Array.isArray(list) ? list.filter((id) => Number.isSafeInteger(id)) : [];
+    const list: unknown = JSON.parse(localStorage.getItem(OLD_COLLECTION) ?? "[]");
+    return Array.isArray(list) ? list.filter((id) => Number.isSafeInteger(id) && id > 0) : [];
   } catch {
     return [];
   }
 }
+
+/** Reads the Collection. One that this browser still keeps moves into the account. */
+async function loadCollection(): Promise<Group> {
+  const old = oldCollection();
+  const saved = old.length ? await api.collect(old).catch(() => null) : null;
+  if (saved) localStorage.removeItem(OLD_COLLECTION);
+  return saved ?? api.collection();
+}
+
+const NO_COLLECTION: Group = { id: "", parent: null, name: "Collection", shareSlug: null, appids: [], alert: null, icon: null };
 
 /** Until when confirmed purchases were announced on this device, in Unix seconds. */
 const ANNOUNCED = "purchases-announced";
@@ -51,7 +61,7 @@ export function useLibrary(me: Me, say: Say) {
   const [friends, setFriends] = useState<Friend[]>([]);
   const [received, setReceived] = useState<Received[]>([]);
   const [sent, setSent] = useState<Sent[]>([]);
-  const [collection, setCollection] = useState(readCollection);
+  const [collection, setCollection] = useState(NO_COLLECTION);
   const [areas, setAreas] = useState<Area[]>([]);
   const [asks, setAsks] = useState<Asks>({ received: [], sent: [] });
   const requested = useRef(new Set<number>());
@@ -69,7 +79,7 @@ export function useLibrary(me: Me, say: Say) {
     setStatus("loading");
     setSettled(false);
     (async () => {
-      const [items, groupList, dynamicList, labelMap, friendList, recommendations, areaList, askList] = await Promise.all([
+      const [items, groupList, dynamicList, labelMap, friendList, recommendations, areaList, askList, gathered] = await Promise.all([
         api.wishlist(),
         api.groups(),
         api.dynamicGroups(),
@@ -78,6 +88,7 @@ export function useLibrary(me: Me, say: Say) {
         api.recommendations(),
         api.areas(),
         api.asks(),
+        loadCollection(),
       ]);
       if (!current) return;
       setWishlist(items);
@@ -89,8 +100,9 @@ export function useLibrary(me: Me, say: Say) {
       setSent(recommendations.sent);
       setAreas(areaList);
       setAsks(askList);
+      setCollection(gathered);
       const others = [...recommendations.received, ...recommendations.sent, ...askList.received, ...askList.sent, ...areaList.flatMap((a) => a.games)];
-      const ids = [...new Set([...items.map((i) => i.appid), ...groupList.flatMap((g) => g.appids), ...others.map((r) => r.appid)])];
+      const ids = [...new Set([...items.map((i) => i.appid), ...groupList.flatMap((g) => g.appids), ...gathered.appids, ...others.map((r) => r.appid)])];
       requested.current = new Set(ids);
       setExpected(ids.length);
       setStatus("ready");
@@ -145,7 +157,7 @@ export function useLibrary(me: Me, say: Say) {
 
   const recs = useMemo(() => byGame(received, friends), [received, friends]);
   const areaOf = useMemo(() => areaOfGames(areas), [areas]);
-  const held = useMemo(() => new Set(collection), [collection]);
+  const held = useMemo(() => new Set(collection.appids), [collection.appids]);
   const entries = useMemo(() => toEntries(games, wishlist, labels, lows, recs, areaOf, held), [games, wishlist, labels, lows, recs, areaOf, held]);
   const folders = useMemo(() => groupOfGames(groups), [groups]);
   const places = useMemo(() => placesOf(groups), [groups]);
@@ -170,6 +182,10 @@ export function useLibrary(me: Me, say: Say) {
   useEffect(() => {
     latestGroups.current = groups;
   }, [groups]);
+  const latestCollection = useRef(collection);
+  useEffect(() => {
+    latestCollection.current = collection;
+  }, [collection]);
   const latestAreas = useRef(areas);
   useEffect(() => {
     latestAreas.current = areas;
@@ -204,12 +220,25 @@ export function useLibrary(me: Me, say: Say) {
       .catch(() => ids.forEach((id) => requested.current.delete(id)));
   }, []);
 
-  /** The collection is a place for quick notes, so it stays in this browser. */
-  const keepCollection = useCallback((change: (appids: number[]) => number[]) => {
-    const list = [...new Set(change(readCollection()))].slice(0, LIMITS.gamesPerGroup);
-    localStorage.setItem(COLLECTION, JSON.stringify(list));
-    setCollection(list);
-  }, []);
+  /** Puts games into the Collection or takes them out. The change shows at once, and is taken back if it fails. */
+  const gather = useCallback(
+    async (appids: number[], into: boolean) => {
+      const change = (c: Group): Group => {
+        const rest = c.appids.filter((id) => !appids.includes(id));
+        return { ...c, appids: into ? [...c.appids, ...appids.filter((id) => !c.appids.includes(id))] : rest };
+      };
+      setCollection(change);
+      const job = lastMove.current.then(() => (into ? api.collect(appids) : api.takeOut(appids)).then(() => true));
+      lastMove.current = job.catch(() => {});
+      const done = await attemptChange(job);
+      if (!done) {
+        const saved = await api.collection().catch(() => null);
+        setCollection((c) => saved ?? { ...c, appids: into ? c.appids.filter((id) => !appids.includes(id)) : [...new Set([...c.appids, ...appids])] });
+      }
+      return done;
+    },
+    [attemptChange],
+  );
 
   /** Reads the history, and tells the person about purchases that were confirmed since the last time. */
   const readPurchases = useCallback(async () => {
@@ -221,7 +250,8 @@ export function useLibrary(me: Me, say: Say) {
     if (news.length === 0) return;
     // Acquired games have reached their goal, so they leave the Collection, the intentions and the groups that planned them.
     const bought = new Set(news.map((g) => g.appid));
-    keepCollection((ids) => ids.filter((id) => !bought.has(id)));
+    const gathered = latestCollection.current.appids.filter((id) => bought.has(id));
+    if (gathered.length) await gather(gathered, false);
     const intended = latestAreas.current.flatMap((a) => a.games.flatMap((g) => (bought.has(g.appid) ? g.appid : [])));
     if (intended.length && (await attemptChange(api.removeFromAreas(intended).then(() => true)))) setAreas((list) => placeInArea(list, intended, null, 0, () => null));
     const from = whereAre(latestGroups.current, [...bought]);
@@ -231,7 +261,7 @@ export function useLibrary(me: Me, say: Say) {
     const { games: count, saved, paid, regular, money: write } = savingOf(news);
     const names = count === 1 ? news[0]!.name : `${count} games`;
     say(saved > 0 ? `${names} acquired. ${write(saved)} saved, ${percentOff(regular, paid)}% off.` : `${names} acquired.`, { label: "See savings", run: () => navigate("/savings") });
-  }, [say, attemptChange, keepCollection]);
+  }, [say, attemptChange, gather]);
 
   /** The server compares waiting purchases with Steam whenever the wishlist is read. */
   const checkPurchases = useCallback(async () => {
@@ -292,18 +322,28 @@ export function useLibrary(me: Me, say: Say) {
   }, [waiting, checkPurchases]);
 
   const actions = useMemo(() => {
-    const replace = (group: Group) => setGroups((list) => list.map((g) => (g.id === group.id ? group : g)));
+    /** A changed group, which may be the Collection. */
+    const replace = (group: Group) => {
+      if (group.id === latestCollection.current.id) setCollection(group);
+      else setGroups((list) => list.map((g) => (g.id === group.id ? group : g)));
+    };
     const inTurn = <T,>(work: () => Promise<T>): Promise<T> => {
       const job = lastMove.current.then(work);
       lastMove.current = job.catch(() => {});
       return job;
+    };
+    /** A decision about games ends their time in the Collection. */
+    const decided = async (appids: number[]) => {
+      const gathered = latestCollection.current.appids.filter((id) => appids.includes(id));
+      if (gathered.length) await gather(gathered, false);
     };
     const tooMany = () => {
       say(explain(new ApiError(409, "group_full")));
       return null;
     };
     return {
-      setCollection: (appids: number[]) => keepCollection(() => appids),
+      collect: (appids: number[]) => gather(appids, true),
+      takeOut: (appids: number[]) => gather(appids, false),
       /** Puts a group inside another, or into another order. Shows at once, and is taken back if it could not be saved. */
       async placeGroup(id: string, parent: string | null, before: string | null) {
         const old = latestGroups.current;
@@ -334,14 +374,15 @@ export function useLibrary(me: Me, say: Say) {
         if (done) setDynamicGroups((list) => list.filter((g) => g.id !== id));
         return done;
       },
-      /** The games leave the groups that they are in now. */
+      /** The games leave the groups that they are in now, and the Collection. */
       async createGroup(name: string, appids: number[], parent: string | null = null) {
         if (appids.length > LIMITS.gamesPerGroup) return tooMany();
         const group = await attemptChange(inTurn(() => api.createGroup(name, appids, parent)));
         if (group) setGroups((list) => [...moveGames(list, appids, null), group]);
+        if (group) await decided(appids);
         return group;
       },
-      /** Moves games to a group or the wishlist. The change shows at once, and is taken back if it fails. */
+      /** Moves games to a group or the wishlist, and out of the Collection. The change shows at once, and is taken back if it fails. */
       async moveGames(appids: number[], to: FolderId) {
         const places = whereAre(latestGroups.current, appids);
         places.delete(to);
@@ -359,10 +400,10 @@ export function useLibrary(me: Me, say: Say) {
         if (!done) {
           const saved = await api.groups().catch(() => null);
           setGroups((list) => saved ?? [...places].reduce((all, [from, ids]) => moveGames(all, ids, from), list));
-        }
+        } else await decided(appids);
         return done;
       },
-      /** Gives games an intention, or none. Their groups and tags stay. The change shows at once, and is taken back if it fails. */
+      /** Gives games an intention, which takes them out of the Collection, or none. Their groups and tags stay. The change shows at once, and is taken back if it fails. */
       async placeInArea(appids: number[], to: string | null) {
         const old = latestAreas.current;
         const known = new Map(latestEntries.current);
@@ -370,7 +411,10 @@ export function useLibrary(me: Me, say: Say) {
         const done = await attemptChange(inTurn(async () => (to === null ? api.removeFromAreas(appids).then(() => null) : api.placeInArea(to, appids)).then((area) => ({ area }))));
         // The server knows the prices for certain.
         if (!done) setAreas((await api.areas().catch(() => null)) ?? old);
-        else if (done.area) setAreas((list) => list.map((a) => (a.id === to ? { ...done.area!, title: a.title } : a)));
+        else if (done.area) {
+          setAreas((list) => list.map((a) => (a.id === to ? { ...done.area!, title: a.title } : a)));
+          await decided(appids);
+        }
         return done && true;
       },
       async createArea(title: string, kind: AreaKind, percent: number | null) {
@@ -511,7 +555,7 @@ export function useLibrary(me: Me, say: Say) {
         return done;
       },
     };
-  }, [attemptChange, load, say, checkPurchases, readPurchases, keepCollection]);
+  }, [attemptChange, load, say, checkPurchases, readPurchases, gather]);
 
   return {
     status,
@@ -525,7 +569,7 @@ export function useLibrary(me: Me, say: Say) {
     branches,
     /** How many games of the wishlist lie in no group. */
     onWishlist,
-    /** Games gathered without a stated reason. Like those with an intention, they are out of sight in the lists but still belong to their group. */
+    /** Games gathered before anything is decided. They are out of sight in the lists but keep their group and their intention. */
     collection,
     held,
     loading: status === "ready" && !settled,

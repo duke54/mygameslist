@@ -10,7 +10,8 @@ import { GroupIcon } from "../components/GroupIcon";
 import { IconDialog } from "../components/IconDialog";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { RenameDialog } from "../components/RenameDialog";
-import { CopyField, Dialog, Link, plural, type Say } from "../components/ui";
+import { ShareDialog } from "../components/ShareDialog";
+import { Dialog, Link, plural, type Say } from "../components/ui";
 import { WISHLIST_UNSORTED } from "../lib/folders";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
@@ -84,7 +85,7 @@ export function GroupPage({ library, group, say }: Props) {
       {dialog === "icon" && <IconDialog title={`Icon for "${group.name}"`} icon={group.icon} onSave={(icon) => actions.updateGroup(group.id, { icon })} onClose={close} />}
       {dialog === "move" && <MoveGroupDialog library={library} group={group} say={say} onClose={close} />}
       {dialog === "new" && <NewGroupDialog library={library} parent={group.id} say={say} onClose={close} />}
-      {dialog === "share" && <Share group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}
+      {dialog === "share" && <ShareDialog group={group} inner={branch(groups, group.id).length - 1} library={library} say={say} onClose={close} />}
       {dialog === "delete" && (
         <Dialog title={`Delete "${group.name}"?`} onClose={close}>
           <p className="text-soft">The folder and its shared link will be removed. Its games{inner.length > 0 && " and the folders inside it"} move {parent ? `to "${parent.name}"` : inner.length > 0 ? `to "${WISHLIST_UNSORTED}" and the top level` : `to "${WISHLIST_UNSORTED}"`}.{gone > 0 && ` ${plural(gone, "game")} no longer on the Steam wishlist will not be shown there.`}</p>
@@ -103,34 +104,5 @@ export function GroupPage({ library, group, say }: Props) {
         </Dialog>
       )}
     </>
-  );
-}
-
-function Share({ group, inner, library, say, onClose }: { group: Group; /** How many groups lie inside it. */ inner: number; library: Library; say: (message: string) => void; onClose: () => void }) {
-  const link = group.shareSlug ? `${location.origin}/shared/${group.shareSlug}` : "";
-  const turn = (shared: boolean) => library.actions.updateGroup(group.id, { shared });
-  return (
-    <Dialog title="Share this folder" onClose={onClose}>
-      {link ? (
-        <>
-          <CopyField id="share-link" label="Anyone with this link can view the folder" value={link} say={say} />
-          <button className="btn mt-4 w-full" onClick={() => turn(false)}>
-            Turn off the link
-          </button>
-        </>
-      ) : (
-        <>
-          <p className="text-soft">
-            A shared link shows the folder's name, games and prices, with buttons that open each game on Steam. It does not
-            show the owner's Steam ID.
-          </p>
-          {inner > 0 && <p className="mt-2">The games of the {inner === 1 ? "group" : `${inner} folders`} inside are shown as well.</p>}
-          <button className="btn btn-primary mt-5 w-full" onClick={() => turn(true)}>
-            <Link2 size={18} aria-hidden />
-            Create a link
-          </button>
-        </>
-      )}
-    </Dialog>
   );
 }

@@ -285,12 +285,13 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
     if (!canFloat()) closeGame();
     void startGuide(name, [entry]);
   };
-  const collect = () => (inCollection ? takeOut([appid]) : void putInCollection([appid]));
+  const collect = () => void (inCollection ? takeOut([appid]) : putInCollection([appid]));
   const report = (message: string, from: Map<FolderId, number[]>, made?: string) =>
     say(message, {
       label: "Undo",
       run: async () => {
         for (const [folder, ids] of from) if (!(await actions.moveGames(ids, folder))) return;
+        if (inCollection && !(await actions.collect([appid]))) return;
         if (made) await actions.deleteIfUnused(made);
         say("The move was undone.");
       },
