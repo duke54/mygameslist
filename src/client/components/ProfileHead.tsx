@@ -17,7 +17,7 @@ export function ProfileHead({ profile, library, level: Title = "h1", children }:
         ))}
       </div>
       <div className={`absolute inset-0 -z-10 bg-linear-to-tr to-transparent opacity-60 ${COLORS[profile.color].from}`} />
-      <div className="absolute inset-0 -z-10 bg-linear-to-t from-page via-page/80 to-page/40" />
+      <div className="absolute inset-0 -z-10 bg-linear-to-t from-page via-page/85 to-page/60" />
       <div className="page flex min-h-[220px] flex-wrap items-end gap-x-6 gap-y-4 py-6 sm:min-h-[260px] sm:py-8">
         <Picture person={profile} size={96} className="ring-4 ring-page" />
         <div className="min-w-0 flex-1 basis-64">

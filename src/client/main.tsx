@@ -1,12 +1,14 @@
-import "@fontsource/chakra-petch/latin-500.css";
-import "@fontsource/chakra-petch/latin-600.css";
-import "@fontsource/chakra-petch/latin-700.css";
-import "@fontsource/russo-one/latin-400.css";
+import "./fonts";
 import "./styles.css";
 import { StrictMode } from "react";
 import { createRoot } from "react-dom/client";
 import { App } from "./App";
+import { CLASSIC } from "./lib/design";
+import { startTheme } from "./lib/theme";
+import { startWindow } from "./lib/windowSize";
 
+startTheme();
+if (CLASSIC) startWindow();
 createRoot(document.getElementById("root")!).render(
   <StrictMode>
     <App />

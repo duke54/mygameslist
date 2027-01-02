@@ -1,8 +1,11 @@
-import { ChartLine, MessageSquareText, MonitorDown, Send, ShoppingCart, ThumbsUp, X } from "lucide-react";
-import type { Period, Reply } from "../../shared/types";
+import { ChartLine, MessageSquareText, MonitorDown, Send, ExternalLink, ThumbsUp, X } from "lucide-react";
+import type { Area, Period, Reply } from "../../shared/types";
 import { formatDate, formatExpected, YEAR } from "../lib/dates";
 import type { Entry } from "../lib/games";
 import { clientUrl, reviewsUrl, storeUrl } from "../lib/links";
+import type { Placed } from "../lib/intentions";
+import type { Intend } from "../lib/useIntend";
+import { IntentionPicker } from "./Intentions";
 import { PriceTag, ShortPrice } from "./PriceTag";
 import { plural } from "./ui";
 
@@ -18,6 +21,8 @@ export interface ItemProps {
   onSelect?: (appid: number, selected: boolean) => void;
   onRemoveLabel?: (label: string, appid: number) => void;
   onRemove?: (appid: number) => void;
+  /** What `onRemove` takes the game out of. */
+  removeFrom?: string;
   /** Opens the written reviews. Without it, the reviews link to Steam. */
   onReviews?: (appid: number) => void;
   /** Opens the price history and the comparison with other shops. Without it, prices are plain text. */
@@ -26,6 +31,13 @@ export interface ItemProps {
   onRecommend?: (appid: number) => void;
   /** Answers the friends who recommended the game. */
   onReply?: (appid: number, reply: Reply | null) => void;
+  /** The intentions to choose from, and what gives the game one. Lists of other people have neither. */
+  areas?: Area[];
+  onIntend?: Intend;
+  /** What the intention of the game needs, such as a price or an answer. */
+  plan?: Placed | undefined;
+  /** Opens the plan for a game with an intention. */
+  onPlan?: (appid: number) => void;
   /** Opens a window with everything known about the game. */
   onDetails: (appid: number) => void;
 }
@@ -42,6 +54,21 @@ export function SelectBox({ entry, selected, onSelect, className = "" }: Pick<It
         className="size-5 accent-primary"
       />
     </label>
+  );
+}
+
+/** The intention for the game, in lists that belong to the person. */
+export function Intention({ entry, areas, onIntend, plan, onPlan, className = "" }: Pick<ItemProps, "entry" | "areas" | "onIntend" | "plan" | "onPlan"> & { className?: string }) {
+  if (!areas || !onIntend) return null;
+  const picker = <IntentionPicker entry={entry} areas={areas} onIntend={onIntend} className={plan?.text ? "" : className} />;
+  if (!plan?.text) return picker;
+  return (
+    <span className={`flex max-w-full min-w-0 flex-col items-start ${className}`}>
+      {picker}
+      <button data-still className={`max-w-full truncate px-0.5 text-left text-xs leading-5 hover:underline touch:min-h-9 ${plan.ready ? "font-semibold text-good" : "text-soft"}`} title={`${plan.text}. Opens the plan for this game.`} onClick={() => onPlan?.(entry.appid)}>
+        {plan.text}
+      </button>
+    </span>
   );
 }
 
@@ -119,7 +146,7 @@ export function PriceButton({ entry, onPrices, short = false, line, plain = fals
 }
 
 /** Buttons for one game. `words` shows their names beside the icons. */
-export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove"> & { small?: boolean; words?: boolean }) {
+export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, removeFrom = "the folder", small = false, words = false }: Pick<ItemProps, "entry" | "onReviews" | "onPrices" | "onRecommend" | "onRemove" | "removeFrom"> & { small?: boolean; words?: boolean }) {
   const { appid, name } = entry;
   const button = words ? "btn w-full" : `btn btn-icon ${small ? "btn-small" : ""}`;
   /** On phones a compact row in a group has room for two buttons beside the price. The game's window has the reviews as well. */
@@ -147,7 +174,7 @@ export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, sma
           </a>
         ))}
       <a href={storeUrl(appid)} target="_blank" rel="noopener" className={`${button} ${words ? "btn-primary" : ""}`} title="Store page" aria-label={`Open the store page for ${name}`}>
-        <ShoppingCart size={18} aria-hidden />
+        <ExternalLink size={18} aria-hidden />
         {text("Store page")}
       </a>
       <a href={clientUrl(appid)} className={`${button} touch:hidden`} title="Open in the Steam app" aria-label={`Open ${name} in the Steam app`}>
@@ -162,9 +189,9 @@ export function Actions({ entry, onReviews, onPrices, onRecommend, onRemove, sma
         </button>
       )}
       {onRemove && (
-        <button className={`${button} ${words ? "" : "btn-quiet"}`} onClick={() => onRemove(appid)} title="Remove from group" aria-label={`Remove ${name} from the group`}>
+        <button className={`${button} ${words ? "" : "btn-quiet"}`} onClick={() => onRemove(appid)} title={`Take out of ${removeFrom}`} aria-label={`Take ${name} out of ${removeFrom}`}>
           <X size={18} aria-hidden />
-          {text("Remove from group")}
+          {text(`Take out of ${removeFrom}`)}
         </button>
       )}
     </div>

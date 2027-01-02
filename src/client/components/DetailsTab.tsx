@@ -5,7 +5,7 @@ import { api } from "../lib/api";
 import type { Entry } from "../lib/games";
 import { openGame } from "../lib/gameWindow";
 import { useLoaded } from "../lib/useLoaded";
-import { PriceTag } from "./PriceTag";
+import { Discount, PriceTag } from "./PriceTag";
 import { Art, Failed, plural } from "./ui";
 
 /** Add-ons and achievements shown before a button asks for the rest. */
@@ -29,7 +29,7 @@ export function DetailsTab({ entry, details, onSteam }: { entry: Entry; details:
             {editions.map((e, i) => (
               <li key={i} className="flex min-h-12 items-center gap-3 rounded-control border border-line bg-raised/50 px-3 py-1.5">
                 <span className="min-w-0 flex-1 font-semibold break-words">{e.name}</span>
-                {e.discount > 0 && <span className="discount">-{e.discount}%</span>}
+                {e.discount > 0 && <Discount percent={e.discount} />}
                 <span className="text-right leading-tight">
                   {e.regularText && (
                     <s className="block text-sm text-soft">

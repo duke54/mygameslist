@@ -8,7 +8,7 @@ import { DISPLAY_NAMES, KIND_NAMES, languageChoice, PERIOD_NAMES, placeOf, playT
 const HELPFULNESS_URL = "https://store.steampowered.com/news/app/593110/view/4326355263805583415";
 
 const LANGUAGES = Object.entries(REVIEW_LANGUAGES) as [ReviewLanguage, string][];
-const MENUS = { kind: "Review type", source: "Purchase type", languages: "Language", period: "Date range", hours: "Playtime", display: "Display" } as const;
+const MENUS = { kind: "Review type", source: "Origin of the copy", languages: "Language", period: "Date range", hours: "Playtime", display: "Display" } as const;
 type Menu = keyof typeof MENUS;
 /** Menus that say how many reviews each choice has. */
 const COUNTED: Menu[] = ["kind", "source", "languages"];
@@ -49,8 +49,8 @@ export function ReviewBar({ appid, filter, display, onChange }: Props) {
     kind: () => <Radios name="kind" legend="Review type" options={KIND_NAMES} counts={counts?.kind} value={filter.kind} onPick={(kind) => onChange({ kind })} />,
     source: () => (
       <>
-        <Radios name="source" legend="Purchase type" options={SOURCE_NAMES} counts={counts?.source} value={filter.source} onPick={(source) => onChange({ source })} />
-        <p className="mt-2 text-sm text-soft">"Other" are copies that were not bought on Steam, such as keys from other shops.</p>
+        <Radios name="source" legend="Origin of the copy" options={SOURCE_NAMES} counts={counts?.source} value={filter.source} onPick={(source) => onChange({ source })} />
+        <p className="mt-2 text-sm text-soft">"Other" are copies that did not come from Steam, such as keys from other shops.</p>
       </>
     ),
     languages: () => (

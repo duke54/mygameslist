@@ -8,6 +8,8 @@ export interface View {
   filters: Filters;
   sort: SortKey;
   reversed: boolean;
+  /** Shows the games of the list that are in the Collection. */
+  collected: boolean;
   arrange: Arrangement;
   /** The time that lowest prices are looked up for. */
   period: Period;
@@ -29,6 +31,7 @@ export function readView(query: string, sortFirst: SortKey = "discount"): View {
   return {
     sort: Object.hasOwn(SORTS, sort) ? (sort as SortKey) : sortFirst,
     reversed: q.has("reversed"),
+    collected: q.has("collected"),
     arrange: Object.hasOwn(ARRANGEMENTS, by) ? (by as Arrangement) : "none",
     period: PERIODS.find((p) => p === period) ?? "year",
     filters: {
@@ -53,6 +56,7 @@ export function readView(query: string, sortFirst: SortKey = "discount"): View {
       status: status === "released" || status === "upcoming" ? status : "all",
       // "ungrouped" is from addresses that were saved before a folder could be chosen.
       folder: q.get("folder") || (q.has("ungrouped") ? ON_WISHLIST : null),
+      area: q.get("intention"),
       deep: q.has("inside"),
       recommended: q.has("recommended"),
       from: q.get("from")?.split(",").filter(Boolean) ?? [],
@@ -66,6 +70,7 @@ export function writeView({ filters: f, ...view }: View, sortFirst: SortKey = "d
   const q = new URLSearchParams();
   if (view.sort !== sortFirst) q.set("sort", view.sort);
   if (view.reversed) q.set("reversed", "1");
+  if (view.collected) q.set("collected", "1");
   if (view.arrange !== "none") q.set("by", view.arrange);
   if (view.period !== "year") q.set("low", view.period);
   writeFilters(q, f);
@@ -101,6 +106,7 @@ function writeFilters(q: URLSearchParams, f: Filters) {
   list("lang", f.languages);
   if (f.status !== "all") q.set("status", f.status);
   if (f.folder !== null) q.set("folder", f.folder);
+  if (f.area !== null) q.set("intention", f.area);
   if (f.deep) q.set("inside", "1");
   if (f.recommended) q.set("recommended", "1");
   if (f.from.length) q.set("from", f.from.join());
@@ -143,3 +149,18 @@ export function useView(path: string, sortFirst: SortKey, criteria = "") {
 }
 
 export type ViewState = ReturnType<typeof useView>;
+
+/** Filters that are being chosen in a window, apart from the page and its address. */
+export function useDraft(): ViewState {
+  const [view, setView] = useState(() => readView(""));
+  const clear = () => setView((v) => ({ ...v, filters: NO_FILTERS }));
+  return {
+    view,
+    criteria: writeCriteria(view),
+    edited: false,
+    change: (part) => setView((v) => ({ ...v, ...part })),
+    filter: (part) => setView((v) => ({ ...v, filters: { ...v.filters, ...part } })),
+    clear,
+    reset: clear,
+  };
+}

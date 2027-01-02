@@ -85,7 +85,7 @@ export function RecommendationPanel({ entry, onReply }: { entry: Entry; onReply?
             const Icon = REPLY_ICON[key];
             const on = reply === key;
             return (
-              <button key={key} className={`btn px-2 text-sm ${on ? "border-primary bg-primary/40" : "bg-panel"}`} aria-pressed={on} onClick={() => onReply(entry.appid, on ? null : key)}>
+              <button key={key} className={`btn px-2 text-sm ${on ? "border-primary bg-tint text-on-tint" : "bg-panel"}`} aria-pressed={on} onClick={() => onReply(entry.appid, on ? null : key)}>
                 <Icon size={16} aria-hidden />
                 {REPLY_TEXT[key]}
               </button>

@@ -17,6 +17,9 @@ interface Position {
 
 const topOf = (el: Element) => el.getBoundingClientRect().top;
 
+/** Folders were called groups once. Their old addresses, as in earlier notifications, lead to the same place. */
+if (location.pathname.startsWith("/groups/")) history.replaceState(history.state, "", location.pathname.replace("/groups/", "/folders/") + location.search);
+
 /** Where each page was when it was left. */
 const positions = new Map<string, Position>();
 let shown = location.pathname;
@@ -33,6 +36,13 @@ addEventListener("popstate", () => {
 export function navigate(path: string) {
   history.pushState(null, "", path);
   leave();
+  notify();
+}
+
+/** Goes to another address in place of this one, which then is not in the history. */
+export function redirect(path: string) {
+  history.replaceState(null, "", path);
+  shown = path;
   notify();
 }
 

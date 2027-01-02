@@ -1,3 +1,4 @@
+import { isLowEnough } from "../shared/intentions";
 import { formatLike } from "../shared/money";
 import { LIMITS, type AlertConditions, type AlertInfo, type Game, type Notice, type PriceSince, type QuietHours } from "../shared/types";
 import { pushKeys, type Env } from "./env";
@@ -18,7 +19,7 @@ const KEEP_NOTICES = 90 * DAY;
  * Work done in one run. Cloudflare's free plan allows 50 outside requests for each run.
  * With a paid plan these can be raised. Whatever does not fit waits for the next run.
  */
-const RUN = { alerts: 50, steamRequests: 12, pushes: 30 };
+const RUN = { alerts: 50, steamRequests: 12, areaRequests: 5, pushes: 30 };
 
 // Deciding what to report -------------------------------------------------------------------------
 
@@ -93,6 +94,8 @@ interface AlertRow {
   group_id: string;
   steam_id: string;
   name: string;
+  /** 1 for the Collection, which has no page of its own. */
+  collection: number;
   country: string;
   max_total: number | null;
   on_sale: number | null;
@@ -106,7 +109,7 @@ interface AlertRow {
   appids: string;
 }
 
-const ALERTS = `SELECT a.*, g.steam_id, g.name, u.quiet_from, u.quiet_to, u.time_zone,
+const ALERTS = `SELECT a.*, g.steam_id, g.name, g.collection, u.quiet_from, u.quiet_to, u.time_zone,
     ${BRANCH_GAMES} AS appids
   FROM alerts a JOIN groups g ON g.id = a.group_id JOIN users u ON u.steam_id = g.steam_id`;
 
@@ -133,9 +136,20 @@ async function factsOf(db: D1Database, row: AlertRow, prices: Map<number, Game>,
   return { games, facts: findFacts(toAlert(row), games, lows, now) };
 }
 
-/** Scheduled job: checks the alerts that have waited longest and reports what has become true. */
+interface Message {
+  steamId: string;
+  message: PushMessage;
+}
+
+/** Scheduled job: checks watched groups and the games that wait for a lower price, and reports what has become true. */
 export async function checkAlerts(env: Env, now: number) {
-  const db = env.DB;
+  const messages = [...(await checkGroups(env.DB, now)), ...(await checkAreas(env.DB, now))];
+  await env.DB.prepare("DELETE FROM notices WHERE created_at < ?1").bind(now - KEEP_NOTICES).run();
+  await deliver(env, messages, now);
+}
+
+/** Checks the alerts on groups that have waited longest. */
+async function checkGroups(db: D1Database, now: number): Promise<Message[]> {
   const { results: due } = await db
     .prepare(`${ALERTS} WHERE a.checked_at <= ?1 ORDER BY a.checked_at LIMIT ?2`)
     .bind(now - CHECK_EVERY, RUN.alerts)
@@ -153,7 +167,7 @@ export async function checkAlerts(env: Env, now: number) {
     countries.set(row.country, { rows: [...rows, row], appids: more });
   }
 
-  const messages: { steamId: string; message: PushMessage }[] = [];
+  const messages: Message[] = [];
   for (const [country, { rows, appids }] of countries) {
     const prices = await loadPrices(db, [...appids], country, now).catch((error) => {
       console.error(error); // Steam is not answering. The next run tries again.
@@ -182,16 +196,113 @@ export async function checkAlerts(env: Env, now: number) {
           .prepare("INSERT INTO notices (id, steam_id, group_id, title, body, created_at) VALUES (?1, ?2, ?3, ?4, ?5, ?6)")
           .bind(crypto.randomUUID(), row.steam_id, row.group_id, title, body, now),
       );
-      messages.push({ steamId: row.steam_id, message: { title, body, url: `/groups/${row.group_id}` } });
+      messages.push({ steamId: row.steam_id, message: { title, body, url: row.collection ? "/" : `/folders/${row.group_id}` } });
     }
     await db.batch(changes);
   }
-  await db.prepare("DELETE FROM notices WHERE created_at < ?1").bind(now - KEEP_NOTICES).run();
-  await deliver(env, messages, now);
+  return messages;
+}
+
+interface WaitingRow {
+  steam_id: string;
+  appid: number;
+  country: string;
+  price: number | null;
+  target: number | null;
+  reported: number | null;
+  title: string;
+  percent: number | null;
+  quiet_from: number;
+  quiet_to: number;
+  time_zone: string | null;
+}
+
+/** Checks the games in areas that wait for a lower price. Everyone receives one report, however many games it names. */
+async function checkAreas(db: D1Database, now: number): Promise<Message[]> {
+  const { results: due } = await db
+    .prepare(
+      `SELECT g.steam_id, g.appid, g.country, g.price, g.target, g.reported, a.title, a.percent, u.quiet_from, u.quiet_to, u.time_zone
+       FROM area_games g JOIN areas a ON a.id = g.area_id JOIN users u ON u.steam_id = g.steam_id
+       WHERE a.kind = 'price' AND g.checked_at <= ?1 ORDER BY g.checked_at LIMIT ?2`,
+    )
+    .bind(now - CHECK_EVERY, RUN.areaRequests * LIMITS.gamesPerRequest)
+    .all<WaitingRow>();
+
+  const found = new Map<string, { row: WaitingRow; game: Game }[]>();
+  let requests = 0;
+  for (const country of new Set(due.map((row) => row.country))) {
+    const rows = due.filter((row) => row.country === country);
+    const appids = [...new Set(rows.map((row) => row.appid))];
+    requests += Math.ceil(appids.length / LIMITS.gamesPerRequest);
+    if (requests > RUN.areaRequests) break;
+    const prices = await loadPrices(db, appids, country, now).catch((error) => {
+      console.error(error);
+      return null;
+    });
+    if (!prices) continue;
+    const results = rows.map((row) => {
+      const game = prices.get(row.appid);
+      const price = game?.price;
+      if (!game || !price || !isLowEnough(price, row, row.percent)) return { s: row.steam_id, a: row.appid, r: null };
+      const quiet = isQuiet({ from: row.quiet_from, to: row.quiet_to, timeZone: row.time_zone }, now);
+      // What has to wait for the end of the quiet hours stays unreported.
+      if (quiet || (row.reported !== null && price.final >= row.reported)) return { s: row.steam_id, a: row.appid, r: row.reported };
+      found.set(row.steam_id, [...(found.get(row.steam_id) ?? []), { row, game }]);
+      return { s: row.steam_id, a: row.appid, r: price.final };
+    });
+    await db
+      .prepare(
+        `UPDATE area_games SET checked_at = ?2, reported = j.value ->> 'r' FROM json_each(?1) j
+         WHERE steam_id = j.value ->> 's' AND appid = j.value ->> 'a'`,
+      )
+      .bind(JSON.stringify(results), now)
+      .run();
+  }
+
+  const messages = [...found].map(([steamId, games]) => ({ steamId, message: { ...lowerPrices(games), url: INTENTIONS } }));
+  if (messages.length) await db.batch(messages.map((m) => notice(db, m, now)));
+  return messages;
+}
+
+/** The page with the intention areas. */
+const INTENTIONS = "/intentions";
+
+function lowerPrices(found: { row: { title: string }; game: Game }[]) {
+  const { row, game } = found[0]!;
+  const price = game.price!;
+  const place = `Waiting in "${row.title}".`;
+  if (found.length === 1) {
+    return {
+      title: `${game.name} costs ${price.text} now`,
+      body: price.discount > 0 ? `${price.discount}% off the standard price of ${price.regularText}. ${place}` : place,
+    };
+  }
+  const more = found.length - NAMES_SHOWN;
+  const names = found.slice(0, NAMES_SHOWN).map(({ game: g }) => `${g.name} for ${g.price!.text}`);
+  return { title: `${found.length} games have reached the price waited for`, body: `${names.join(", ")}${more > 0 ? ` and ${more} more` : ""}.` };
+}
+
+/** A report that is not about a group. */
+const notice = (db: D1Database, { steamId, message }: Message, now: number) =>
+  db
+    .prepare("INSERT INTO notices (id, steam_id, group_id, title, body, created_at, link) VALUES (?1, ?2, '', ?3, ?4, ?5, ?6)")
+    .bind(crypto.randomUUID(), steamId, message.title, message.body, now, message.url);
+
+/** Tells people something at once. In quiet hours it is only listed on the Alerts page. */
+export async function tell(env: Env, steamIds: string[], message: PushMessage, now: number) {
+  if (steamIds.length === 0) return;
+  const { results } = await env.DB
+    .prepare("SELECT steam_id, quiet_from, quiet_to, time_zone FROM users WHERE steam_id IN (SELECT value FROM json_each(?1))")
+    .bind(JSON.stringify(steamIds))
+    .all<{ steam_id: string; quiet_from: number; quiet_to: number; time_zone: string | null }>();
+  const messages = results.map((u) => ({ steamId: u.steam_id, message }));
+  await env.DB.batch(messages.map((m) => notice(env.DB, m, now)));
+  const awake = new Set(results.filter((u) => !isQuiet({ from: u.quiet_from, to: u.quiet_to, timeZone: u.time_zone }, now)).map((u) => u.steam_id));
+  await deliver(env, messages.filter((m) => awake.has(m.steamId)), now);
 }
 
 /** Sends messages to every device of the people they are for. Returns how many arrived. */
-export async function deliver(env: Env, messages: { steamId: string; message: PushMessage }[], now: number): Promise<number> {
+export async function deliver(env: Env, messages: Message[], now: number): Promise<number> {
   const keys = pushKeys(env);
   if (!keys || messages.length === 0) return 0;
   const { results: devices } = await env.DB
@@ -249,7 +360,7 @@ export async function alertInfo(env: Env, steamId: string): Promise<AlertInfo> {
   const [notices, user] = await Promise.all([
     env.DB
       .prepare(
-        `SELECT id, group_id AS groupId, title, body, created_at AS at, seen FROM notices
+        `SELECT id, group_id AS groupId, link, title, body, created_at AS at, seen FROM notices
          WHERE steam_id = ?1 ORDER BY created_at DESC, id LIMIT ?2`,
       )
       .bind(steamId, LIMITS.notices)

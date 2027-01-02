@@ -13,6 +13,7 @@ import { releaseText } from "./GameParts";
 import { Picture } from "./Person";
 import { PickDialog } from "./PickDialog";
 import { Art, Link, plural, type Say } from "./ui";
+import { Discount } from "./PriceTag";
 
 /** Everything that is on the wishlist or in a group, wherever the person is on the site. */
 export const useOwn = ({ entries, folders }: Library) => useMemo(() => [...entries.values()].filter((e) => e.wishlist || folders.has(e.appid)), [entries, folders]);
@@ -73,7 +74,7 @@ export function Drops({ library }: DashboardProps) {
 export function Upcoming({ library }: DashboardProps) {
   const own = useOwn(library);
   const games = useMemo(() => own.filter((e) => e.comingSoon).sort((a, b) => (a.expected?.at ?? Infinity) - (b.expected?.at ?? Infinity) || a.name.localeCompare(b.name)), [own]);
-  if (games.length === 0) return <p className="text-soft">Every game on the wishlist and in the groups is out already.</p>;
+  if (games.length === 0) return <p className="text-soft">Every game on the wishlist and in the folders is out already.</p>;
   const now = Date.now() / 1000;
   return (
     <section>
@@ -202,7 +203,7 @@ export function Budget({ library }: DashboardProps) {
           {plan.games.map((e) => (
             <li key={e.appid} className="min-w-0">
               <GameLine entry={e} list={plan.games}>
-                {e.price!.discount > 0 && <span className="discount shrink-0 text-xs">-{e.price!.discount}%</span>}
+                {e.price!.discount > 0 && <Discount className="shrink-0 text-xs" percent={e.price!.discount} />}
                 <span className="w-16 shrink-0 text-right font-bold">{e.price!.text}</span>
               </GameLine>
             </li>
@@ -230,11 +231,11 @@ export function Unsorted({ library, say }: DashboardProps) {
       .sort((a, b) => b[1].length - a[1].length)
       .slice(0, SUGGESTED);
   }, [games, tagNames]);
-  if (games.length === 0) return <p className="text-soft">Every game of the wishlist is in a group.</p>;
+  if (games.length === 0) return <p className="text-soft">Every game of the wishlist is in a folder.</p>;
   return (
     <div className="grid gap-x-6 gap-y-3 @2xl:grid-cols-2">
       <section className="min-w-0">
-        <h2 className={HEAD}>{plural(games.length, "game")} in no group, the newest first</h2>
+        <h2 className={HEAD}>{plural(games.length, "game")} in no folder, the newest first</h2>
         <ul>
           {games.slice(0, 30).map((e) => (
             <li key={e.appid} className="flex items-center gap-1">
@@ -243,24 +244,24 @@ export function Unsorted({ library, say }: DashboardProps) {
                   <span className="shrink-0 text-soft">{e.wishlist!.added > 0 && formatDate(e.wishlist!.added).replace(/ \d{4}$/, "")}</span>
                 </GameLine>
               </div>
-              <button className="btn btn-quiet btn-icon min-h-9 min-w-9 shrink-0 touch:min-h-11 touch:min-w-11" onClick={() => setMoving({ appids: [e.appid], name: "" })} aria-label={`Move ${e.name} into a group`} title="Move into a group">
+              <button className="btn btn-quiet btn-icon min-h-9 min-w-9 shrink-0 touch:min-h-11 touch:min-w-11" onClick={() => setMoving({ appids: [e.appid], name: "" })} aria-label={`Move ${e.name} into a folder`} title="Move into a folder">
                 <FolderInput size={16} aria-hidden />
               </button>
             </li>
           ))}
         </ul>
         {games.length > 30 && (
-          <button className="min-h-9 text-sm font-semibold text-link hover:underline" onClick={() => navigate("/")}>
-            Show all in the wishlist
+          <button className="min-h-9 text-sm font-semibold text-link hover:underline" onClick={() => navigate("/unsorted")}>
+            Show all of them
           </button>
         )}
       </section>
       {ideas.length > 0 && (
         <section className="min-w-0 @max-2xl:order-first">
-          <h2 className={HEAD}>Ideas for groups, from their Steam tags</h2>
+          <h2 className={HEAD}>Ideas for folders, from their Steam tags</h2>
           <div className="flex flex-wrap gap-1.5">
             {ideas.map(([t, appids]) => (
-              <button key={t} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-dashed border-line bg-raised/60 px-3 text-sm font-semibold hover:border-link touch:min-h-11" title={`Save these ${appids.length} games as a group`} onClick={() => setMoving({ appids, name: tagNames[t]! })}>
+              <button key={t} className="inline-flex min-h-8 items-center gap-1.5 rounded-full border border-dashed border-line bg-raised/60 px-3 text-sm font-semibold hover:border-link touch:min-h-11" title={`Save these ${appids.length} games as a folder`} onClick={() => setMoving({ appids, name: tagNames[t]! })}>
                 <FolderPlus size={14} className="text-soft" aria-hidden />
                 {tagNames[t]}
                 <span className="font-medium text-soft">{appids.length}</span>
@@ -276,11 +277,12 @@ export function Unsorted({ library, say }: DashboardProps) {
 
 function SaveUnsorted({ library, appids, name, groupNames, say, actions, onClose }: { library: Library; appids: number[]; name: string; groupNames: string[]; say: Say; actions: Library["actions"]; onClose: () => void }) {
   const what = appids.length === 1 ? (library.entries.get(appids[0]!)?.name ?? "1 game") : plural(appids.length, "game");
-  const undo = { label: "Undo", run: () => void actions.moveGames(appids, null) };
+  const gathered = appids.filter((id) => library.held.has(id));
+  const undo = { label: "Undo", run: async () => void ((await actions.moveGames(appids, null)) && gathered.length && (await actions.collect(gathered))) };
   return (
     <PickDialog
-      title={`Move ${what} into a group`}
-      newLabel="New group"
+      title={`Move ${what} into a folder`}
+      newLabel="New folder"
       initialName={name}
       maxLength={LIMITS.nameLength}
       choices={groupChoices(library, { wishlist: false })}

@@ -1,19 +1,21 @@
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from "react";
-import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, Send, ShoppingCart, X } from "lucide-react";
+import { ArrowLeft, ChevronLeft, ChevronRight, FolderInput, Inbox, MonitorDown, Send, Gamepad2, X } from "lucide-react";
 import { LIMITS, type Game, type GameDetails } from "../../shared/types";
 import { api } from "../lib/api";
 import { formatDate } from "../lib/dates";
-import { newGroupName, pathName, whereAre, type FolderId } from "../lib/folders";
+import { newGroupName, pathName, whereAre, WISHLIST_UNSORTED, type FolderId } from "../lib/folders";
 import { isAvailable, type Entry } from "../lib/games";
 import { closeGame, GAME_TABS, goBack, neighbours, turnGame, useGameShown, type GameTab, type Shown } from "../lib/gameWindow";
 import { canFloat, startGuide, visitSteam } from "../lib/guideWindows";
 import { clientUrl } from "../lib/links";
+import { usePlacing } from "../lib/useIntend";
 import { useLoaded } from "../lib/useLoaded";
 import type { Library } from "../lib/useLibrary";
 import { CommunityTab } from "./CommunityTab";
 import { DetailsTab } from "./DetailsTab";
 import { Gallery } from "./Gallery";
 import { releaseText, Score, TagChips } from "./GameParts";
+import { PlanPanel } from "./Intentions";
 import { NewsTab } from "./NewsTab";
 import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
 import { PickDialog } from "./PickDialog";
@@ -27,7 +29,7 @@ import { Art, Failed, plural, type Say } from "./ui";
 
 const TAB_KEYS = Object.keys(GAME_TABS) as GameTab[];
 /** A game that is in none of the lists, such as an add-on. */
-const alone = (game: Game): Entry => ({ ...game, wishlist: null, labels: [], lows: null, recs: [] });
+const alone = (game: Game): Entry => ({ ...game, wishlist: null, labels: [], lows: null, recs: [], area: null, collected: false });
 
 /** Everything that Steam's page of a game shows, above the list that it was opened from. */
 export function GameWindow({ library, say }: { library: Library; say: Say }) {
@@ -90,7 +92,7 @@ function OpenWindow({ shown, library, say }: { shown: Shown; library: Library; s
     >
       <div className="flex h-full flex-col">
         <header className="border-b border-line bg-panel px-3 pt-2 sm:px-5">
-          <div className="flex items-start gap-1">
+          <div data-title className="flex items-start gap-1">
             {shown.depth > 1 && (
               <button className="btn btn-quiet btn-icon -ml-2 shrink-0" onClick={goBack} aria-label="Back to the game before" title="Back to the game before">
                 <ArrowLeft size={20} aria-hidden />
@@ -256,7 +258,7 @@ function Description({ details, appid }: { details: GameDetails; appid: number }
         <div ref={text} inert={folded}>
           <RichText source={details.description} appid={appid} />
         </div>
-        {folded && <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-panel to-transparent" />}
+        {folded && <div aria-hidden className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-raised to-transparent" />}
       </div>
       {long && (
         <button className="btn mt-3 w-full" aria-expanded={open} onClick={() => setOpen(!open)}>
@@ -270,26 +272,26 @@ function Description({ details, appid }: { details: GameDetails; appid: number }
 /** What stays in view beside every tab: price, purchase, and the place of the game on this site. */
 function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProps, "tab" | "at"> & { details?: GameDetails; onReviews: () => void }) {
   const { appid, name, price } = entry;
-  const { actions, collection, folders, groups, held } = library;
+  const { actions, folders, groups, held } = library;
   const [dialog, setDialog] = useState<"move" | "recommend" | null>(null);
   const place = folders.get(appid) ?? null;
   const group = groups.find((g) => g.id === place);
   const inCollection = held.has(appid);
+
+  const { intend, collect: putInCollection, takeOut } = usePlacing(library, say);
 
   const buy = () => {
     // Where the guide's panel cannot float, it stands on the page below this window.
     if (!canFloat()) closeGame();
     void startGuide(name, [entry]);
   };
-  const collect = () => {
-    actions.setCollection(inCollection ? collection.filter((id) => id !== appid) : [...collection, appid]);
-    say(inCollection ? `${name} taken out of the Collection.` : `${name} is in the Collection.`);
-  };
+  const collect = () => void (inCollection ? takeOut([appid]) : putInCollection([appid]));
   const report = (message: string, from: Map<FolderId, number[]>, made?: string) =>
     say(message, {
       label: "Undo",
       run: async () => {
         for (const [folder, ids] of from) if (!(await actions.moveGames(ids, folder))) return;
+        if (inCollection && !(await actions.collect([appid]))) return;
         if (made) await actions.deleteIfUnused(made);
         say("The move was undone.");
       },
@@ -297,7 +299,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
   const move = async (to: FolderId) => {
     const from = whereAre(groups, [appid]);
     if (!(await actions.moveGames([appid], to))) return false;
-    report(`${name} moved to ${to === null ? "the wishlist" : `"${groups.find((g) => g.id === to)?.name}"`}.`, from);
+    report(`${name} moved to "${to === null ? WISHLIST_UNSORTED : groups.find((g) => g.id === to)?.name}".`, from);
     return true;
   };
   const fact = (title: string, value: ReactNode) =>
@@ -321,11 +323,16 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         {price && price.regular > price.final && <p className="mt-1 font-semibold text-good">Saves {library.money(price.regular - price.final)}</p>}
         {isAvailable(entry) && (
           <button className="btn btn-primary mt-3 w-full" onClick={buy}>
-            <ShoppingCart size={18} aria-hidden />
-            Buy with the guide
+            <Gamepad2 size={18} aria-hidden />
+            Get this game
           </button>
         )}
-        <div className="mt-2 grid grid-cols-2 gap-2 [&>*]:px-2">
+        {known && (
+          <div className="mt-3">
+            <PlanPanel entry={entry} library={library} onIntend={intend} say={say} />
+          </div>
+        )}
+        <div className="mt-3 grid grid-cols-2 gap-2 [&>*]:px-2">
           {known && (
             <>
               <button className={`btn ${inCollection ? "border-link text-link" : ""}`} aria-pressed={inCollection} onClick={collect}>
@@ -349,8 +356,8 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
         </div>
         {known && (
           <p className="mt-2 text-sm text-soft">
-            {group ? `In the group "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
-            {inCollection && ", held in the Collection"}
+            {group ? `In the folder "${pathName(groups, group.id)}"` : entry.wishlist ? "On the wishlist" : "Not on the wishlist"}
+            {inCollection && ", now in the Collection"}
           </p>
         )}
       </div>
@@ -375,7 +382,7 @@ function Aside({ entry, known, details, library, say, onReviews }: Omit<PageProp
       {dialog === "move" && (
         <PickDialog
           title={`Move ${name}`}
-          newLabel="New group"
+          newLabel="New folder"
           initialName={groups.length === 0 ? newGroupName(groups) : ""}
           maxLength={LIMITS.nameLength}
           choices={groupChoices(library, { wishlist: place !== null, except: place ? [place] : [] })}

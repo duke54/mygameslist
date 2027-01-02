@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
 import { followDrags, type Handlers, type Motion } from "./pointer";
+import { listTop } from "./stack";
 
 /**
  * Desktop-style selecting and dragging for a list of games.
  *
  * Markup that takes part:
  *   data-game="<appid>"   a game in the list. It can be selected and dragged.
- *   data-held="<appid>"   a game in the collection. It can be dragged.
+ *   data-held="<appid>"   a game in the tray. It can be dragged. data-from names its place there: the ID of an intention, or "collection".
  *                         Unless it is selected, only its artwork and its name drag it. Its other parts start
  *                         a selection box, as the space around the games does. With Shift or Ctrl every part does.
  *   data-tag="<label>"    a tag, which can be dragged onto a game.
@@ -16,6 +17,7 @@ import { followDrags, type Handlers, type Motion } from "./pointer";
  *   data-drop="<key>"     a place that accepts games. data-name is its name, data-says replaces "Move to" and the name.
  *   data-scroll           an area with its own scroll bar that follows the pointer during a drag.
  *   data-top              a part that stays at the top of the window while the list scrolls below it.
+ *   data-bottom           a part that stays at the bottom of the window in the same way.
  *   data-still            a part that leaves the pointer alone, such as buttons and filters. A selection box can
  *                         start on the empty space of one that is also marked data-blank.
  */
@@ -23,9 +25,9 @@ interface Options {
   selected: ReadonlySet<number>;
   onSelect: (selected: ReadonlySet<number>) => void;
   /** True when dropping these games on this place would change something. */
-  canDrop: (appids: number[], key: string) => boolean;
-  /** `held` tells that the game came from the collection. */
-  onDrop: (appids: number[], key: string, held: boolean) => void;
+  canDrop: (appids: number[], key: string, from: string | null) => boolean;
+  /** `from` is the place in the tray that the game came from, or null for the list. */
+  onDrop: (appids: number[], key: string, from: string | null) => void;
   /** True when some of these games do not have the tag yet. */
   canTag: (label: string, appids: number[]) => boolean;
   onTag: (label: string, appids: number[]) => void;
@@ -50,7 +52,6 @@ export interface Drag {
 /** Distance from the edge of the window at which scrolling starts, and its greatest speed in pixels per frame. */
 const EDGE = 70;
 const SPEED = 18;
-const HEADER = 64;
 /** How far outside the list of groups a dragged group can still be dropped. */
 const NEAR = 60;
 const STILL = "input, select, textarea, label, nav, dialog, [data-still]";
@@ -74,11 +75,11 @@ function scroll(m: Motion, under: Element | null, area: Element, box: boolean) {
       const edge = inner.getBoundingClientRect();
       inner.scrollBy(pull(m.x, edge.left, edge.right), pull(m.y, edge.top, edge.bottom));
     }
-    // The list stays where it is while the pointer is over a folder or the collection.
-    if (inner || under?.closest('nav, [data-drop]:not([data-drop="list"])')) return;
+    // The list stays where it is while the pointer is over a folder or the tray.
+    if (inner || under?.closest('nav, [data-bottom], [data-drop]:not([data-drop="list"])')) return;
   }
-  const top = area.querySelector("[data-top]")?.getBoundingClientRect();
-  window.scrollBy(0, pull(m.y, top && top.top <= HEADER + 1 ? top.bottom : HEADER, innerHeight));
+  const bottom = area.querySelector("[data-bottom]")?.getBoundingClientRect();
+  window.scrollBy(0, pull(m.y, listTop(), bottom?.height ? Math.min(bottom.top, innerHeight) : innerHeight));
 }
 
 type Box = RefObject<HTMLDivElement | null>;
@@ -216,6 +217,7 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
     const dragGames = (item: Element): Handlers => {
       const appid = idOf(item);
       const held = item.hasAttribute("data-held");
+      const from = item.getAttribute("data-from");
       const { selected } = latest.current;
       const appids = !held && selected.has(appid) ? [...selected] : [appid];
       const linger = lingering();
@@ -230,7 +232,7 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
           if (m.moved) scroll(m, under, root, false);
           linger(under);
           const place = under?.closest<HTMLElement>("[data-drop]") ?? null;
-          const next = place && latest.current.canDrop(appids, place.dataset.drop!) ? place : null;
+          const next = place && latest.current.canDrop(appids, place.dataset.drop!, from) ? place : null;
           if (next !== target) {
             target?.removeAttribute("data-over");
             next?.setAttribute("data-over", "");
@@ -243,7 +245,7 @@ export function useDrag(area: RefObject<HTMLElement | null>, options: Options) {
           for (const el of root.querySelectorAll("[data-dragged]")) el.removeAttribute("data-dragged");
           target?.removeAttribute("data-over");
           setDrag(null);
-          if (done && target) latest.current.onDrop(appids, target.dataset.drop!, held);
+          if (done && target) latest.current.onDrop(appids, target.dataset.drop!, from);
           // A long press without a movement selects, as it does in phone apps.
           else if (done && m.touch && !m.moved && !held) toggle(appid);
         },

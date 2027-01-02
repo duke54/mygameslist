@@ -50,10 +50,14 @@ export function useBuying(name: string, games: Game[], say: Say) {
   const all: Pages = { left: buyable, opened: 0, blocked: false };
   return {
     count: buyable.length,
+    /** The games that the guide opens. */
+    appids: buyable.map((g) => g.appid),
     start: () => void startGuide(name, buyable),
     withExtension: hasExtension()
       ? async () => {
-          if (!(await startExtension(name, buyable))) say("The extension did not answer. Reload this page and try again.");
+          const answered = await startExtension(name, buyable);
+          if (!answered) say("The extension did not answer. Reload this page and try again.");
+          return answered;
         }
       : null,
     // Phones and tablets allow one new tab for each tap.

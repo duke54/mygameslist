@@ -1,5 +1,11 @@
 import type { Group } from "../../shared/types";
+import { sameName } from "../../shared/names";
 import { inside, pathTo } from "../../shared/tree";
+
+/** The top of the tree, which lists every game of the Steam wishlist. All groups lie below it. */
+export const WISHLIST_ALL = "Wishlist";
+/** The first entry below it: the games in no group. Both are fixed: they cannot be moved, renamed or deleted. */
+export const WISHLIST_UNSORTED = "Unsorted games";
 
 /** Where games are kept: the ID of a group, or null for the wishlist. A game is in one folder at a time. */
 export type FolderId = string | null;
@@ -69,8 +75,26 @@ export function moveGames(groups: Group[], appids: number[], to: FolderId): Grou
   });
 }
 
-/** The name of a group made by dropping games: "New group 1", then one more than the highest number in use. */
+/** More names than this are only counted. */
+const NAMED = 3;
+
+/** Names the folders that lose games in a move, such as: "Winter" (2) and "Role play" (1). Empty when none does. */
+export function leavingText(groups: Group[], appids: number[]): string {
+  const from = [...whereAre(groups, appids)].flatMap(([id, ids]) => (id === null ? [] : [`"${groups.find((g) => g.id === id)!.name}" (${ids.length})`]));
+  return from.length > NAMED ? `${from.length} other folders` : from.join(", ").replace(/, ([^,]*)$/, " and $1");
+}
+
+/** The name, with a number after it when a folder has it already. */
+export function freeName(groups: Group[], name: string): string {
+  const taken = (wanted: string) => groups.some((g) => sameName(g.name, wanted));
+  if (!taken(name)) return name;
+  let n = 2;
+  while (taken(`${name} ${n}`)) n += 1;
+  return `${name} ${n}`;
+}
+
+/** The name of a group made by dropping games: "New folder 1", then one more than the highest number in use. */
 export function newGroupName(groups: Group[]): string {
-  const numbers = groups.map((g) => Number(/^new group (\d{1,6})$/i.exec(g.name)?.[1] ?? 0));
-  return `New group ${Math.max(0, ...numbers) + 1}`;
+  const numbers = groups.map((g) => Number(/^new folder (\d{1,6})$/i.exec(g.name)?.[1] ?? 0));
+  return `New folder ${Math.max(0, ...numbers) + 1}`;
 }

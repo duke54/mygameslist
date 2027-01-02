@@ -94,7 +94,7 @@ export const SECTIONS: { title: string; icons: Record<string, Drawn> }[] = [
   {
     title: "Actions",
     icons: {
-      play: i("Play now", Play), pause: i("On hold", Pause), done: i("Finished", Check), add: i("Add", Plus), buy: i("Buy", ShoppingCart), gift: i("Gift idea", Gift), star: i("Favourite, star", Star), heart: i("Love, heart", Heart), bookmark: i("Bookmark", Bookmark), flag: i("Flag", Flag), pin: i("Pin", Pin), bell: i("Reminder, bell", Bell), later: i("Later, clock", Clock), hourglass: i("Waiting, hourglass", Hourglass), watch: i("Watch, eye", Eye), search: i("Look into, search", Search), download: i("Download", Download), refresh: i("Play again, refresh", RefreshCw), like: i("Like, thumb up", ThumbsUp), dislike: i("Dislike, thumb down", ThumbsDown), ban: i("Never, ban", Ban), lock: i("Lock", Lock), settings: i("Settings", Settings), wrench: i("Repair, wrench", Wrench),
+      play: i("Play now", Play), pause: i("On hold", Pause), done: i("Finished", Check), add: i("Add", Plus), buy: i("Cart", ShoppingCart), gift: i("Gift idea", Gift), star: i("Favourite, star", Star), heart: i("Love, heart", Heart), bookmark: i("Bookmark", Bookmark), flag: i("Flag", Flag), pin: i("Pin", Pin), bell: i("Reminder, bell", Bell), later: i("Later, clock", Clock), hourglass: i("Waiting, hourglass", Hourglass), watch: i("Watch, eye", Eye), search: i("Look into, search", Search), download: i("Download", Download), refresh: i("Play again, refresh", RefreshCw), like: i("Like, thumb up", ThumbsUp), dislike: i("Dislike, thumb down", ThumbsDown), ban: i("Never, ban", Ban), lock: i("Lock", Lock), settings: i("Settings", Settings), wrench: i("Repair, wrench", Wrench),
     },
   },
   {

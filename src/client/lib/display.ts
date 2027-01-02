@@ -1,10 +1,10 @@
-import { useState } from "react";
+import { stored } from "./stored";
 
 export const LAYOUTS = {
+  grid: "List",
+  tiles: "Covers",
   rows: "Rows",
   cards: "Cards",
-  tiles: "Tiles",
-  grid: "Grid",
   chips: "Chips",
 } as const;
 
@@ -16,21 +16,18 @@ export interface Display {
   compact: boolean;
 }
 
-const KEY = "display";
+const KEY = "layout";
+
+/** A list like in a desktop program on wide screens, and compact rows on phones. */
+const first = (): Display => ({ layout: globalThis.matchMedia?.("(width >= 64rem)").matches ? "grid" : "rows", compact: true });
 
 export function readDisplay(saved: string | null): Display {
   const [layout = "", size] = (saved ?? "").split(" ");
-  return { layout: Object.hasOwn(LAYOUTS, layout) ? (layout as Layout) : "rows", compact: size === "compact" };
+  return Object.hasOwn(LAYOUTS, layout) ? { layout: layout as Layout, compact: size === "compact" } : first();
 }
 
 export const writeDisplay = ({ layout, compact }: Display) => `${layout} ${compact ? "compact" : "full"}`;
 
-export function useDisplay() {
-  const [display, setDisplay] = useState(() => readDisplay(localStorage.getItem(KEY)));
-  const change = (part: Partial<Display>) => {
-    const next = { ...display, ...part };
-    localStorage.setItem(KEY, writeDisplay(next));
-    setDisplay(next);
-  };
-  return [display, change] as const;
-}
+const display = stored(KEY, readDisplay, writeDisplay);
+export const changeDisplay = (part: Partial<Display>) => display.set({ ...display.get(), ...part });
+export const useDisplay = () => [display.use(), changeDisplay] as const;

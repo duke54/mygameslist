@@ -3,7 +3,7 @@ import { LIMITS } from "../../shared/types";
 import { sameName } from "../../shared/names";
 import { Dialog } from "./ui";
 
-export function RenameDialog({ name: before, what = "group", taken = [], onSave, onClose }: { name: string; what?: string; /** Names that are in use already. */ taken?: string[]; onSave: (name: string) => Promise<unknown>; onClose: () => void }) {
+export function RenameDialog({ name: before, what = "folder", taken = [], onSave, onClose }: { name: string; what?: string; /** Names that are in use already. */ taken?: string[]; onSave: (name: string) => Promise<unknown>; onClose: () => void }) {
   const [name, setName] = useState(before);
   const used = taken.some((t) => sameName(t, name));
   const save = async (e: FormEvent) => {

@@ -12,6 +12,8 @@
     "dev": "vite",
     "prephone": "npm run setup && vite build",
     "phone": "vite preview --host --port 5173 --strictPort",
+    "prephone:exploration2": "npm run setup && vite build --mode classic",
+    "phone:exploration2": "vite preview --host --port 5173 --strictPort",
     "extension": "vite build --config vite.extension.config.ts && vite build --config vite.extension.config.ts --mode site",
     "presample-friends": "npm run setup",
     "sample-friends": "node scripts/sample-friends.mjs",
@@ -19,11 +21,12 @@
     "build": "npm run typecheck && vite build",
     "typecheck": "tsc -p tsconfig.json && tsc -p tsconfig.worker.json",
     "test": "vitest run",
-    "deploy": "npm run typecheck && npm test && node scripts/setup.mjs --remote && cf deploy --mode live --secrets-file .live.vars"
+    "deploy": "node scripts/deploy.mjs"
   },
   "dependencies": {
-    "@fontsource/chakra-petch": "^6.0.1",
-    "@fontsource/russo-one": "^6.0.0",
+    "@fontsource/alegreya-sans": "^6.0.2",
+    "@fontsource/cinzel": "^6.0.1",
+    "@fontsource/figtree": "^6.0.1",
     "hls.js": "^1.7.5",
     "hono": "^5.0.6",
     "lucide-react": "^1.96.0",

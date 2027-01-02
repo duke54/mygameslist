@@ -131,7 +131,7 @@ export async function addFriend(db: D1Database, a: string, b: string, now: numbe
 }
 
 /**
- * Ends a friendship and removes the recommendations between the two people. The remover's invitation
+ * Ends a friendship and removes the recommendations and questions between the two people. The remover's invitation
  * link is replaced as well, because the removed person could otherwise use it to return.
  */
 export async function removeFriend(db: D1Database, steamId: string, publicId: string): Promise<boolean> {
@@ -149,6 +149,7 @@ export async function removeFriend(db: D1Database, steamId: string, publicId: st
       .bind(steamId, friend.steam_id);
   await db.batch([
     between("recommendations", "from_id", "to_id"),
+    between("asks", "from_id", "to_id"),
     between("friendships", "steam_id", "friend_id"),
     renewInvite(db, steamId),
   ]);

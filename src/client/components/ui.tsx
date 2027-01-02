@@ -35,7 +35,13 @@ export function AdSpace({ place }: { place: keyof typeof AD_SPACES }) {
   );
 }
 
-export function Dialog({ title, onClose, wide = false, children }: { title: string; onClose: () => void; wide?: boolean; children: ReactNode }) {
+const SIZES = {
+  small: "w-[min(460px,calc(100vw-32px))]",
+  wide: "w-[min(680px,calc(100vw-32px))]",
+  large: "w-[min(1040px,calc(100vw-32px))] max-sm:w-[calc(100vw-16px)]",
+};
+
+export function Dialog({ title, onClose, size = "small", children }: { title: string; onClose: () => void; size?: keyof typeof SIZES; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null);
   useEffect(() => {
     ref.current?.showModal();
@@ -48,10 +54,10 @@ export function Dialog({ title, onClose, wide = false, children }: { title: stri
       onClose={onClose}
       onClick={(e) => e.target === e.currentTarget && ref.current?.close()}
       aria-labelledby="dialog-title"
-      className={`panel ${wide ? "w-[min(680px,calc(100vw-32px))]" : "w-[min(460px,calc(100vw-32px))]"} overscroll-contain text-ink`}
+      className={`panel ${SIZES[size]} overscroll-contain text-ink`}
     >
       <div className="p-5">
-        <div className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-panel px-5 pt-5 pb-2">
+        <div data-title className="sticky top-0 z-10 -mx-5 -mt-5 mb-2 flex items-start justify-between gap-3 bg-raised px-5 pt-5 pb-2">
           <h2 id="dialog-title" className="pt-2 text-xl">
             {title}
           </h2>
@@ -137,6 +143,9 @@ export function Failed({ error, retry }: { error: unknown; retry: () => void }) 
 export function plural(count: number, one: string, many = `${one}s`) {
   return `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 }
+
+/** The button that opens a list of games on Steam names how many of them Steam offers at the moment. */
+export const getText = (count: number) => (count ? `Get ${plural(count, "game")}` : "Get games");
 
 /** A small box that can be pressed, such as a group in the header. */
 export const TILE = "flex min-h-14 min-w-0 items-center gap-2.5 rounded-control border border-line bg-raised/50 px-3 py-1.5 text-left hover:border-link";

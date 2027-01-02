@@ -10,7 +10,7 @@ import { storeUrl } from "../lib/links";
 import { byPrice, readHidden, saveHidden, shopPrices, STEAM, writeMoney } from "../lib/shops";
 import { useLoaded } from "../lib/useLoaded";
 import { PriceChart, type Series } from "./PriceChart";
-import { PriceTag } from "./PriceTag";
+import { Discount, PriceTag } from "./PriceTag";
 import { Failed, plural } from "./ui";
 
 const RANGES = { quarter: ["3 months", YEAR / 4], year: ["1 year", YEAR], all: ["All", Infinity] } as const;
@@ -251,13 +251,13 @@ function Offers({ game, data, hidden, toggle }: { game: Entry; data: ShopPrices;
                 href={o.shop === STEAM ? storeUrl(game.appid) : o.url}
                 target="_blank"
                 rel="noopener noreferrer"
-                className={`flex min-h-12 items-center gap-3 rounded-control border px-3 py-1.5 hover:border-link ${o.shop === STEAM ? "border-primary bg-primary/20" : "border-line bg-raised/50"}`}
+                className={`flex min-h-12 items-center gap-3 rounded-control border px-3 py-1.5 hover:border-link ${o.shop === STEAM ? "border-primary bg-tint text-on-tint" : "border-line bg-raised/50"}`}
               >
                 <span className="min-w-0 flex-1 font-semibold break-words">
                   {o.shop}
                   {o === best && offers.length > 1 && <span className="ml-2 text-sm font-semibold text-good">Lowest price</span>}
                 </span>
-                {o.regular > o.price && <span className="discount">-{percentOff(o.regular, o.price)}%</span>}
+                {o.regular > o.price && <Discount percent={percentOff(o.regular, o.price)} />}
                 <span className="text-right leading-tight">
                   {o.regular > o.price && (
                     <s className="block text-sm text-soft">

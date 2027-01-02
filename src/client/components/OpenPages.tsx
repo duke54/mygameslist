@@ -1,6 +1,6 @@
-import { ExternalLink, ShoppingCart } from "lucide-react";
+import { ExternalLink, Gamepad2 } from "lucide-react";
 import { OPEN_AT_ONCE, type Buying } from "../lib/useBuying";
-import { Dialog, plural } from "./ui";
+import { Dialog, getText, plural } from "./ui";
 
 /** Asks before a click that opens many tabs, and goes on where the browser or the limit stopped. */
 export function OpenPages({ buying }: { buying: Buying }) {
@@ -24,7 +24,7 @@ export function OpenPages({ buying }: { buying: Buying }) {
         <p className="text-soft">The remaining {plural(left.length, "page")} can follow once the first ones have loaded.</p>
       ) : (
         <p className="text-soft">
-          Every page takes a tab of its own, and so many can slow a computer down.{count > OPEN_AT_ONCE && ` They open in steps of at most ${OPEN_AT_ONCE}.`} "Start buying" shows the games one after another in a single tab instead.
+          Every page takes a tab of its own, and so many can slow a computer down.{count > OPEN_AT_ONCE && ` They open in steps of at most ${OPEN_AT_ONCE}.`} "{getText(count)}" shows the games one after another in a single tab instead.
         </p>
       )}
       <div className="mt-5 grid gap-2.5">
@@ -44,8 +44,8 @@ export function OpenPages({ buying }: { buying: Buying }) {
             buying.start();
           }}
         >
-          <ShoppingCart size={18} aria-hidden />
-          Start buying in one tab
+          <Gamepad2 size={18} aria-hidden />
+          Get the games in one tab
         </button>
       </div>
     </Dialog>

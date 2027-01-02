@@ -56,7 +56,7 @@ export function InvitePage({ library, code, say }: { library: Library; code: str
       <section className="panel mx-auto my-12 max-w-[520px] p-8 text-center max-sm:mx-4">
         <Picture person={inviter} size={96} />
         <h1 className="mt-4 break-words text-2xl">Become friends with {inviter.name}?</h1>
-        <p className="mt-3 text-soft">Friends can recommend games to each other and see each other's profile. Wishlists, groups and tags stay private.</p>
+        <p className="mt-3 text-soft">Friends can recommend games to each other and see each other's profile. Wishlists, folders and tags stay private.</p>
         <button className="btn btn-primary mt-6 w-full" disabled={busy} onClick={accept}>
           <UserPlus size={18} aria-hidden />
           Add {inviter.name.length > 20 ? "friend" : inviter.name}

@@ -2,7 +2,7 @@ import type { Period, Reply } from "../../shared/types";
 import { LANGUAGE_NAMES } from "../../shared/languages";
 import { pathTo } from "../../shared/tree";
 import { DECK_NAMES, KIND_NAMES, SYSTEM_NAMES, TRAIT_NAMES } from "./facets";
-import { ON_WISHLIST, type Filters } from "./games";
+import { ALL_AREAS, NO_AREA, ON_WISHLIST, type Filters } from "./games";
 import type { Library } from "./useLibrary";
 
 export const PERIOD_NAMES: Record<Period, string> = { sale: "Since last sale", year: "In the last year", ever: "Ever" };
@@ -22,7 +22,7 @@ export interface Criterion {
 const except = <T>(list: readonly T[], value: T) => list.filter((x) => x !== value);
 
 /** Puts the filters in use into words, in the order of the filter column. */
-export function describe(f: Filters, period: Period, { money, tagNames, groups, friends }: Pick<Library, "money" | "tagNames" | "groups" | "friends">): Criterion[] {
+export function describe(f: Filters, period: Period, { money, tagNames, groups, friends, areas }: Pick<Library, "money" | "tagNames" | "groups" | "friends" | "areas">): Criterion[] {
   /** One match is enough, so the choices share a criterion. */
   const either = (names: string[]) => names.join(" or ");
   const tagName = (id: number) => tagNames[id] ?? "Unknown Steam tag";
@@ -46,6 +46,7 @@ export function describe(f: Filters, period: Period, { money, tagNames, groups, 
     f.systems.length > 0 && { key: "systems", text: either(f.systems.map((s) => SYSTEM_NAMES[s])), off: { systems: [] } },
     f.languages.length > 0 && { key: "languages", text: f.languages.length > 3 ? `${f.languages.length} languages` : `In ${either(f.languages.map((id) => LANGUAGE_NAMES[id] ?? "an unknown language"))}`, off: { languages: [] } },
     f.folder !== null && { key: "folder", text: folderText(f.folder, groups), off: { folder: null } },
+    f.area !== null && { key: "area", text: f.area === ALL_AREAS ? "Placed games too" : f.area === NO_AREA ? "No intention yet" : `Intention "${areas.find((a) => a.id === f.area)?.title ?? "a removed one"}"`, off: { area: null } },
     f.recommended && { key: "recommended", text: "Recommended by friends", off: { recommended: false } },
     f.from.length > 0 && {
       key: "from",
@@ -58,9 +59,9 @@ export function describe(f: Filters, period: Period, { money, tagNames, groups, 
 }
 
 function folderText(folder: string, groups: Library["groups"]): string {
-  if (folder === ON_WISHLIST) return "Not in a group";
+  if (folder === ON_WISHLIST) return "Not in a folder";
   const path = pathTo(groups, folder);
-  return path.length ? `In "${path.map((g) => g.name).join(" / ")}"` : "In a deleted group";
+  return path.length ? `In "${path.map((g) => g.name).join(" / ")}"` : "In a deleted folder";
 }
 
 /** A name made from the criteria, cut at a whole criterion where possible. */

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
-import { ArrowLeft, Check, ChevronRight, ExternalLink, ShoppingCart, SkipForward } from "lucide-react";
+import { ArrowLeft, Check, ChevronRight, ExternalLink, SkipForward } from "lucide-react";
 import { formatLike, percentOff } from "../../shared/money";
 import { addedGames, answer, goTo, standard, sumOf, type Answer, type Guide, type Sum } from "../lib/guide";
 import { storeUrl } from "../lib/links";
+import { PriceSum } from "./PriceSum";
 import { plural } from "./ui";
 
 const CART_URL = "https://store.steampowered.com/cart/";
@@ -19,7 +20,7 @@ interface Props {
   controls?: ReactNode;
 }
 
-/** The buying guide's contents, shared by the site and the browser extension. */
+/** The guide's contents, shared by the site and the browser extension. */
 export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }: Props) {
   const [blocked, setBlocked] = useState(false);
   const heading = useRef<HTMLHeadingElement>(null);
@@ -49,7 +50,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
   return (
     <div className="flex h-dvh flex-col">
       <header className="border-b border-line bg-panel px-4 pt-3 pb-3">
-        <div className="flex items-start justify-between gap-2">
+        <div data-title className="flex items-start justify-between gap-2">
           <p className="line-clamp-2 min-w-0 pt-2 font-display text-lg leading-tight break-words">{guide.name}</p>
           {controls && <div className="flex shrink-0 gap-1">{controls}</div>}
         </div>
@@ -62,8 +63,8 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
           )}
         </p>
         {/* Always one line, so that the buttons below stay in place from game to game. */}
-        {whole.regular > whole.cost && <p className="text-sm">{sum.regular > sum.cost ? <Saved sum={sum} money={money} /> : <span className="text-soft">The whole group saves {money(whole.regular - whole.cost)} ({percentOff(whole.regular, whole.cost)}%)</span>}</p>}
-        <div aria-hidden className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
+        {whole.regular > whole.cost && <p className="text-sm">{sum.regular > sum.cost ? <Saved sum={sum} money={money} /> : <span className="text-soft">The whole folder saves {money(whole.regular - whole.cost)} ({percentOff(whole.regular, whole.cost)}%)</span>}</p>}
+        <div aria-hidden data-progress className="mt-2 h-1.5 overflow-hidden rounded-full bg-raised">
           <div className="h-full bg-primary transition-[width] duration-200" style={{ width: `${(answered / guide.games.length) * 100}%` }} />
         </div>
       </header>
@@ -80,10 +81,10 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
             {game.final === null ? (
               <p className="mt-2 text-lg">Free on Steam</p>
             ) : (
-              <Subtraction label={["Standard price", "Expected price", "Save"]} regular={standard(game)} price={game.final} money={money} />
+              <PriceSum className="mt-2" label={["Standard price", "Expected price", "Save"]} regular={standard(game)} price={game.final} money={money} />
             )}
             <p className="mt-1 text-soft">
-              {game.final === null ? "Free games go to the Steam library, not the cart." : "Press Add to Cart on Steam at this price."}
+              {game.final === null ? "Free games go straight to the Steam library." : "Add the game on its Steam page at this price."}
             </p>
             {guide.started ? (
               <>
@@ -112,24 +113,24 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
         ) : (
           <>
             <h2 ref={heading} tabIndex={-1} className="text-2xl outline-none">
-              {count > 0 ? "Check the cart" : "Nothing added"}
+              {count > 0 ? "Finish on Steam" : "Nothing added"}
             </h2>
             <p className="mt-2 text-soft">
               {count > 0
-                ? `The cart should hold ${plural(count, "new game")}. Payment takes place on Steam.`
+                ? `${plural(count, "game")} should be waiting on Steam now. The last step takes place there.`
                 : "Every game was skipped. Choose a game below to return to it."}
             </p>
             {count > 0 && sample && (
-              <Subtraction label={["Standard total", "Expected total", "Save"]} regular={sum.regular} price={sum.cost} money={money} />
+              <PriceSum className="mt-2" label={["Standard total", "Expected total", "Save"]} regular={sum.regular} price={sum.cost} money={money} />
             )}
             {count > 0 && (
               <button className="btn btn-primary mt-4 w-full" onClick={() => void open(CART_URL)}>
-                <ShoppingCart size={18} aria-hidden />
-                Open the Steam cart
+                <ExternalLink size={18} aria-hidden />
+                Finish on Steam
               </button>
             )}
             <button className="btn mt-2 w-full" onClick={onEnd}>
-              Finish
+              Close the guide
             </button>
           </>
         )}
@@ -140,7 +141,7 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
         )}
       </section>
 
-      <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Games in this group">
+      <ol className="min-h-0 flex-1 overflow-y-auto overscroll-contain" aria-label="Games in this folder">
         {guide.games.map((g) => {
           const state = guide.answers[g.appid];
           const here = g.appid === guide.current;
@@ -193,25 +194,6 @@ export function GuidePanel({ guide, onSave, onOpen, onEnd, onReturn, controls }:
         </button>
       </footer>
     </div>
-  );
-}
-
-/** The prices written one below the other, as a subtraction on paper: the amounts end at the same edge, with a line above the result. */
-function Subtraction({ label, regular, price, money }: { label: [string, string, string]; regular: number; price: number; money: (amount: number) => string }) {
-  const saving = regular > price;
-  return (
-    <dl className="mt-2 grid grid-cols-[1fr_auto] gap-x-4 text-lg [&>dd]:text-right">
-      <dt className="text-soft">{label[0]}</dt>
-      <dd>{money(regular)}</dd>
-      <dt>{label[1]}</dt>
-      <dd className="font-bold">
-        <span className="inline-block border-b-2 border-ink leading-tight">{money(price)}</span>
-      </dd>
-      <dt className={saving ? "font-semibold text-good" : "text-soft"}>
-        {label[2]} ({percentOff(regular, price)}%)
-      </dt>
-      <dd className={saving ? "font-bold text-good" : "text-soft"}>{money(regular - price)}</dd>
-    </dl>
   );
 }
 

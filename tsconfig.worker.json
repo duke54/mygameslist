@@ -2,6 +2,7 @@
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2023"],
+    "allowJs": true,
     "types": ["@cloudflare/workers-types", "node"]
   },
   "include": ["src/worker", "src/shared", "test/worker"]

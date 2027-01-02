@@ -1,9 +1,10 @@
 import { useEffect, useMemo, useState } from "react";
-import { Gift, Heart, Users } from "lucide-react";
+import { FolderHeart, Gift, Heart, Users } from "lucide-react";
 import { Dashboard } from "../components/Dashboard";
 import { Folder } from "../components/Folder";
 import type { Say } from "../components/ui";
 import { api } from "../lib/api";
+import { WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
@@ -12,24 +13,25 @@ interface Props {
   say: Say;
 }
 
-/** The wishlist: the folder of every game that is not in a group. It cannot be renamed or deleted. */
-export function WishlistPage({ library, say }: Props) {
+/** The wishlist: every game of it, or only those that lie in no group. */
+export function WishlistPage({ library, unsorted = false, say }: Props & { unsorted?: boolean }) {
   const { entries, folders } = library;
-  const listed = useMemo(() => [...entries.values()].filter((e) => e.wishlist && !folders.has(e.appid)), [entries, folders]);
+  const listed = useMemo(() => [...entries.values()].filter((e) => e.wishlist && !(unsorted && folders.has(e.appid))), [entries, folders, unsorted]);
+  const Icon = unsorted ? FolderHeart : Heart;
   return (
     <Folder
       library={library}
-      path="/"
-      current={null}
+      path={unsorted ? "/unsorted" : "/"}
+      current={unsorted ? null : "all"}
       listed={listed}
       say={say}
-      header={(_, state) => <Dashboard library={library} name="Wishlist" note="(unsorted)" icon={<Heart size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
+      header={(_, state) => <Dashboard library={library} name={unsorted ? WISHLIST_UNSORTED : WISHLIST_ALL} note={unsorted ? undefined : "(all games)"} icon={<Icon size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
       empty={
         <>
-          <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a group" : "The Steam wishlist is empty or private"}</p>
+          <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a folder" : "The Steam wishlist is empty or private"}</p>
           <p className="mt-2 text-soft">
             {library.wishlist.length
-              ? "Games return here when they are dragged onto the wishlist or their group is deleted."
+              ? `Games return here when they are dragged onto "${WISHLIST_UNSORTED}" or their folder is deleted.`
               : 'Games appear here once Steam shows them. "Game details" must be public in the Steam privacy settings.'}
           </p>
         </>

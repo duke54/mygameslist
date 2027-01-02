@@ -3,15 +3,16 @@ import { ListFilter } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { describe, suggestName } from "../lib/criteria";
 import { asksFriends, dynamicPool, filterEntries, ON_WISHLIST, type Filters } from "../lib/games";
+import { WISHLIST_UNSORTED } from "../lib/folders";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
-import { forgetView, writeCriteria, type View } from "../lib/view";
+import { writeCriteria, type View } from "../lib/view";
 import { Dialog, plural, type Say } from "./ui";
 
 interface Props {
   library: Library;
   view: View;
-  /** The list that the view belongs to: a group, "recommended", a dynamic list, or null for the wishlist. */
+  /** The list that the view belongs to: a group, "recommended", a dynamic list, "all" for the whole wishlist, or null for its games in no group. */
   current: string | null;
   say: Say;
   onClose: () => void;
@@ -26,8 +27,10 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
     const f = { ...view.filters, deep: false };
     const use = (label: string, part: Partial<Filters> = {}) => ({ label, filters: { ...f, ...part } });
     if (current === "recommended") return [use("Games from friends", asksFriends(f) ? {} : { recommended: true })];
-    if (f.folder !== null || (current !== null && !group)) return [use("The wishlist and every group")];
-    return [use("The wishlist and every group"), group ? use(`Only "${group.name}"${groups.some((g) => g.parent === group.id) ? " and the groups inside it" : ""}`, { folder: group.id }) : use("Only the wishlist, without the groups", { folder: ON_WISHLIST })];
+    // In the folder of an intention, that intention is part of what the list shows.
+    if (current?.startsWith("area:")) return [use("The games of this intention", { area: current.slice(5) })];
+    if (f.folder !== null || (current !== null && !group)) return [use("The wishlist and every folder")];
+    return [use("The wishlist and every folder"), group ? use(`Only "${group.name}"${groups.some((g) => g.parent === group.id) ? " and the folders inside it" : ""}`, { folder: group.id }) : use(`Only "${WISHLIST_UNSORTED}"`, { folder: ON_WISHLIST })];
   }, [view, current, group]);
   const counts = useMemo(() => {
     const all = [...entries.values()];
@@ -47,13 +50,12 @@ export function DynamicDialog({ library, view, current, say, onClose }: Props) {
     setBusy(false);
     if (!made) return;
     onClose();
-    forgetView("/dynamic");
     navigate(`/dynamic/${made.id}`);
     say(`Dynamic list "${made.name}" created.`);
   };
 
   return (
-    <Dialog title="Save as dynamic list" onClose={onClose}>
+    <Dialog title="Save filters as dynamic list" onClose={onClose}>
       <p className="text-soft">The list always holds the games that meet these filters. Games join and leave by themselves, and stay in the folders they are in.</p>
       <ul className="mt-3 flex flex-wrap gap-2">
         {criteria.map((c) => (

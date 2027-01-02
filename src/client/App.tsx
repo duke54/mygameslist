@@ -2,15 +2,20 @@ import { useCallback, useEffect, useState, type ReactNode } from "react";
 import { createPortal } from "react-dom";
 import type { Me } from "../shared/types";
 import { BuyingGuide } from "./components/BuyingGuide";
-import { Footer, Header } from "./components/Header";
+import { ClassicHeader } from "./components/classic/ClassicHeader";
+import { BottomBar, Footer, Header } from "./components/Header";
 import { Notice, type Say } from "./components/ui";
 import { api, ApiError, explain } from "./lib/api";
+import { CLASSIC } from "./lib/design";
 import { useGameShown } from "./lib/gameWindow";
 import { INVITE, usePath, useScrollMemory } from "./lib/router";
 import { Library } from "./pages/Library";
 import { Privacy } from "./pages/Privacy";
 import { SharedGroup } from "./pages/SharedGroup";
 import { SignIn } from "./pages/SignIn";
+
+/** The parts around every page, which differ between the two designs. */
+const Top = CLASSIC ? ClassicHeader : Header;
 
 export function App() {
   const path = usePath();
@@ -56,13 +61,13 @@ function Message({ message, onDone }: { message: Shown; onDone: () => void }) {
   const [host, setHost] = useState<Element | null>(null);
   useEffect(() => setHost(inWindow ? document.querySelector("dialog[data-window]") : null), [inWindow, message.id]);
   const box = (
-    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-24 z-50 flex justify-center">
+    <div role="status" className="pointer-events-none fixed inset-x-4 bottom-[calc(var(--nav)+72px)] z-50 flex justify-center">
       {message.text && (
-        <div className="flex items-center gap-3 rounded-control border border-link bg-raised px-4 py-1.5 font-semibold shadow-lg">
+        <div className="flex items-center gap-3 rounded-control bg-ink px-4 py-1.5 font-semibold text-page shadow-lg">
           <p className="py-1.5">{message.text}</p>
           {message.action && (
             <button
-              className="btn btn-primary pointer-events-auto shrink-0"
+              className="pointer-events-auto min-h-9 shrink-0 rounded-control px-2 font-bold underline underline-offset-4 touch:min-h-11"
               onClick={() => {
                 onDone();
                 message.action!.run();
@@ -81,12 +86,16 @@ function Message({ message, onDone }: { message: Shown; onDone: () => void }) {
 function Frame({ children }: { children: ReactNode }) {
   return (
     <>
-      <Header me={null} say={() => {}} />
+      <Top me={null} say={() => {}} path="" />
       <main>{children}</main>
       <Footer />
+      <WindowEnd />
     </>
   );
 }
+
+/** Keeps the end of a page clear of the lower edge of the classic window, for visitors who have no buttons there. */
+const WindowEnd = () => CLASSIC && <div className="h-(--nav) max-lg:hidden" />;
 
 function Member({ path, say }: { path: string; say: Say }) {
   const [me, setMe] = useState<Me | null | "loading" | Error>("loading");
@@ -111,7 +120,17 @@ function Member({ path, say }: { path: string; say: Say }) {
   }, []);
 
   if (me === "loading") return <div className="min-h-dvh" aria-busy="true" />;
-  if (me === null) return <SignIn invite={INVITE.exec(path)?.[1]} />;
+  if (me === null) {
+    const page = <SignIn invite={INVITE.exec(path)?.[1]} />;
+    if (!CLASSIC) return page;
+    return (
+      <>
+        <ClassicHeader me={null} say={say} path="" />
+        {page}
+        <WindowEnd />
+      </>
+    );
+  }
   if (me instanceof Error) {
     return (
       <Notice
@@ -128,8 +147,11 @@ function Member({ path, say }: { path: string; say: Say }) {
   }
   return (
     <>
-      <Header me={me} say={say} />
+      <Top me={me} say={say} path={path} />
       <Library me={me} path={path} say={say} onMe={(part) => setMe({ ...me, ...part })} />
+      {/* The end of a page is not covered by the buttons. */}
+      <div className="h-(--nav)" />
+      <BottomBar me={me} path={path} />
     </>
   );
 }

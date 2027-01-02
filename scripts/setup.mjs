@@ -1,19 +1,22 @@
 // Prepares the site's database, and on a computer also its private settings file.
-//   node scripts/setup.mjs            local copy
-//   node scripts/setup.mjs --remote   the live database on Cloudflare
+//   node scripts/setup.mjs                     local copy
+//   node scripts/setup.mjs --remote exploration1   the database of that site on Cloudflare
 import { execSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
 import { newPushKeys } from "./push-keys.mjs";
+import { chooseSite, keysFile, readSites } from "./sites.mjs";
 
-const remote = process.argv.includes("--remote");
-const name = remote ? "LIVE_DATABASE_ID" : "DATABASE_ID";
-const id = new RegExp(`const ${name} = "([\\w-]+)"`).exec(readFileSync("cloudflare.config.ts", "utf8"))?.[1];
+const at = process.argv.indexOf("--remote");
+const remote = at !== -1;
+const choice = remote ? chooseSite(readSites(), process.argv[at + 1]) : null;
+const id = choice ? choice.site?.database : /const DATABASE_ID = "([\w-]+)"/.exec(readFileSync("cloudflare.config.ts", "utf8"))?.[1];
 
 if (!id) {
-  console.error(`Set ${name} in cloudflare.config.ts first. The README explains how.`);
+  console.error(choice?.problem ?? "Set DATABASE_ID in cloudflare.config.ts first.");
   process.exit(1);
 }
+const keys = choice && keysFile(choice.name);
 
 if (!remote && !existsSync(".dev.vars")) {
   writeFileSync(
@@ -38,12 +41,12 @@ if (!remote && !/^STEAM_API_KEY=/m.test(readFileSync(".dev.vars", "utf8"))) {
   appendFileSync(".dev.vars", '\n# Steam Web API key, used to check which games were bought. "off" works without it.\nSTEAM_API_KEY="off"\n');
 }
 
-// The published site has keys of its own. They are sent to Cloudflare by `npm run deploy`.
-if (remote && !existsSync(".live.vars")) {
+// Each published site has keys of its own. They are sent to Cloudflare by `npm run deploy`.
+if (remote && !existsSync(keys)) {
   writeFileSync(
-    ".live.vars",
+    keys,
     [
-      "# Private keys of the published site. This file is ignored by Git and must stay private.",
+      `# Private keys of the published site "${choice.name}". This file is ignored by Git and must stay private.`,
       "# Changing SESSION_SECRET signs everyone out. Changing PUSH_KEYS ends all notifications.",
       `SESSION_SECRET="${randomBytes(32).toString("hex")}"`,
       `PUSH_KEYS="${newPushKeys()}"`,
@@ -54,7 +57,7 @@ if (remote && !existsSync(".live.vars")) {
     ].join("\n"),
     { mode: 0o600 },
   );
-  console.log("Created .live.vars with new keys for the published site.");
+  console.log(`Created ${keys} with new keys for the site "${choice.name}".`);
 }
 
 // CI=1 answers the confirmation question, which would otherwise wait for a key press.

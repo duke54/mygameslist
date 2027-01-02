@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { RefreshCw, Send, X } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { Picture } from "../components/Person";
+import { Plans } from "../components/Plans";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { REPLY_TEXT } from "../lib/criteria";
 import { AdSpace, Art, CopyField, Dialog, Link, plural } from "../components/ui";
@@ -27,6 +28,8 @@ export function FriendsPage({ library, me, say }: Props) {
           <span className="truncate">Edit profile</span>
         </Link>
       </div>
+
+      <Plans library={library} />
 
       <div className="mt-6 grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_360px]">
         <section aria-label="Friend list">

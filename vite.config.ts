@@ -4,7 +4,7 @@ import tailwindcss from "@tailwindcss/vite";
 import react from "@vitejs/plugin-react";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import { isPrivateTool } from "./scripts/local-only.ts";
-import { isTestSite } from "./src/client/site.ts";
+import { designOf, isTestSite } from "./src/client/site.ts";
 import { runHourly } from "./scripts/local-schedule.ts";
 
 /**
@@ -42,6 +42,14 @@ function hideTestSite(mode: string): Plugin {
   };
 }
 
+/** Names the design of this site for its style sheet, before anything is drawn. */
+function nameDesign(mode: string): Plugin {
+  return {
+    name: "name-design",
+    transformIndexHtml: (html) => html.replace("<html ", `<html data-design="${designOf(mode)}" `),
+  };
+}
+
 export default defineConfig(({ mode }) => ({
-  plugins: [keepToolsLocal(), hourlyJob(), hideTestSite(mode), react(), tailwindcss(), cloudflare()],
+  plugins: [keepToolsLocal(), hourlyJob(), hideTestSite(mode), nameDesign(mode), react(), tailwindcss(), cloudflare()],
 }));

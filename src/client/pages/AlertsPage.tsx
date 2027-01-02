@@ -26,19 +26,22 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
     );
   }, [markSeen]);
 
-  const watched = library.groups.filter((g) => g.alert);
-  const others = library.groups.length - watched.length;
+  const folders = library.groups.filter((g) => g.alert);
+  const others = library.groups.length - folders.length;
+  // The Collection has no page of its own. Its box stands on the wishlist, and on every other list.
+  const watched = [...folders.map((g) => ({ id: g.id, to: `/folders/${g.id}`, name: pathName(library.groups, g.id), alert: g.alert! })), ...(library.collection.alert ? [{ id: library.collection.id, to: "/", name: "Collection", alert: library.collection.alert }] : [])];
   return (
-    <main>
-      <section className="border-b border-line bg-panel">
-        <div className="page py-5 sm:py-8">
-          <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Sale alerts</h1>
+    <>
+      <section className="panel">
+        <div className="p-5 sm:p-7">
+          <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Alerts</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">
-            {watched.length ? `${plural(watched.length, "group")} watched. Prices are checked every hour.` : "An alert watches a whole group and reports when it is worth buying."}
+            {folders.length ? `${plural(folders.length, "folder")} watched. Prices are checked every hour.` : "An alert watches a whole folder and reports when it is worth getting."}{" "}
+            Games that wait for a lower price, and answers of friends, are reported here as well.
           </p>
         </div>
       </section>
-      <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 py-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section aria-labelledby="reports" className="min-w-0">
           <h2 id="reports" className="text-xl">
             Reports
@@ -47,7 +50,8 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           {info && info.notices.length === 0 && <p className="panel mt-3 p-5 text-soft">Nothing has been reported yet. Reports stay here for 90 days.</p>}
           <ul className="mt-3 grid gap-2">
             {info?.notices.map((n) => {
-              const exists = library.groups.some((g) => g.id === n.groupId);
+              // A report leads to its page, or to its group for as long as that exists.
+              const target = n.link ?? (n.groupId === library.collection.id ? "/" : library.groups.some((g) => g.id === n.groupId) ? `/folders/${n.groupId}` : null);
               const content = (
                 <>
                   <span className="min-w-0 flex-1">
@@ -58,14 +62,14 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
                     <span className="mt-0.5 block break-words">{n.body}</span>
                     <span className="mt-1 block text-sm text-soft">
                       {formatMoment(n.at)}
-                      {!exists && ". This group has been deleted."}
+                      {!target && ". This folder has been deleted."}
                     </span>
                   </span>
-                  {exists && <ChevronRight size={20} className="shrink-0 text-link" aria-hidden />}
+                  {target && <ChevronRight size={20} className="shrink-0 text-link" aria-hidden />}
                 </>
               );
               const look = "panel flex items-center gap-3 p-4";
-              return <li key={n.id}>{exists ? <Link to={`/groups/${n.groupId}`} className={`${look} hover:border-link`}>{content}</Link> : <div className={look}>{content}</div>}</li>;
+              return <li key={n.id}>{target ? <Link to={target} className={`${look} hover:border-link`}>{content}</Link> : <div className={look}>{content}</div>}</li>;
             })}
           </ul>
         </section>
@@ -83,16 +87,16 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           {info && <Quiet quiet={info.quiet} say={say} onSaved={refresh} />}
           <section aria-labelledby="watched" className="panel p-4">
             <h2 id="watched" className="text-xl">
-              Watched groups
+              Watched folders
             </h2>
             <ul className="mt-2">
               {watched.map((g) => (
                 <li key={g.id} className="border-t border-line first:border-t-0">
-                  <Link to={`/groups/${g.id}`} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
+                  <Link to={g.to} className="flex min-h-12 items-start gap-3 py-2.5 hover:text-link">
                     <BellRing size={18} className="mt-1 shrink-0 text-good" aria-hidden />
                     <span className="min-w-0">
-                      <span className="block break-words font-semibold">{pathName(library.groups, g.id)}</span>
-                      <span className="block text-sm text-soft">Reports when {joinWords(alertWords(g.alert!, library.money))}.</span>
+                      <span className="block break-words font-semibold">{g.name}</span>
+                      <span className="block text-sm text-soft">Reports when {joinWords(alertWords(g.alert, library.money))}.</span>
                     </span>
                   </Link>
                 </li>
@@ -101,14 +105,14 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
             {(library.groups.length === 0 || others > 0) && (
               <p className="mt-2 text-sm text-soft">
                 {library.groups.length === 0
-                  ? "There are no groups yet. Groups are made on the wishlist page or with the budget planner."
-                  : `To watch ${watched.length ? "another" : "a"} group, open it and choose "Set alert".`}
+                  ? "There are no folders yet. Folders are made on the wishlist page or with the budget planner."
+                  : `To watch ${folders.length ? "another" : "a"} folder, open it and choose "Set alert".`}
               </p>
             )}
           </section>
         </div>
       </div>
-    </main>
+    </>
   );
 }
 

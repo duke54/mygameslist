@@ -24,7 +24,7 @@ export default function IconChoices({ text, chosen, color, onChoose }: { text: s
               title={label}
               aria-label={label}
               aria-pressed={chosen === name}
-              className={`flex h-11 items-center justify-center rounded-control border ${chosen === name ? "border-link bg-primary/40" : "border-transparent hover:border-line hover:bg-raised"}`}
+              className={`flex h-11 items-center justify-center rounded-control border ${chosen === name ? "border-link bg-tint text-on-tint" : "border-transparent hover:border-line hover:bg-raised"}`}
               onClick={() => onChoose(name)}
             >
               <Drawing icon={color && !painted ? `${name}.${color}` : name} size={26} />

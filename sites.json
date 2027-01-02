@@ -1,0 +1,17 @@
+{
+  "live": {
+    "worker": "mygameslist",
+    "database": "1e462486-d302-4da5-ab59-bb7e6264e90e",
+    "edition": "first"
+  },
+  "exploration1": {
+    "worker": "mygameslist-exploration1",
+    "database": "9a928570-de6b-487e-afc8-6bfc59030aa2",
+    "edition": "exploration1"
+  },
+  "exploration2": {
+    "worker": "mygameslist-exploration2",
+    "database": "6081a6da-b1f9-4c5c-8c71-e342b3b47333",
+    "edition": "exploration2"
+  }
+}

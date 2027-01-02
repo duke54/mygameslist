@@ -7,7 +7,7 @@ import { PickDialog } from "../components/PickDialog";
 import { PriceTag } from "../components/PriceTag";
 import { Art, Link, plural } from "../components/ui";
 import { GOALS, isBuyable, planBudget, readBudget, saveBudget, type BudgetSettings, type Goal } from "../lib/budget";
-import { pathName } from "../lib/folders";
+import { pathName, WISHLIST_UNSORTED } from "../lib/folders";
 import { total, type Entry } from "../lib/games";
 import { openGame } from "../lib/gameWindow";
 import { navigate } from "../lib/router";
@@ -61,7 +61,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
       <section className="panel">
         <div className="p-5 sm:p-7">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Budget planner</h1>
-          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Set an amount to see the best set of games it can buy today.</p>
+          <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">Set an amount to see the best set of games for it today.</p>
         </div>
       </section>
       <div className="mt-4 min-w-0 md:mt-6">
@@ -92,8 +92,8 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
               Choose from
             </label>
             <select id="budget-source" className="field" value={source} onChange={(e) => setSource(e.target.value)}>
-              <option value="">Wishlist and all groups</option>
-              <option value={DROP_WISHLIST}>Wishlist (unsorted)</option>
+              <option value="">Wishlist and all folders</option>
+              <option value={DROP_WISHLIST}>{WISHLIST_UNSORTED}</option>
               {tree(groups).map(({ group: g }) => (
                 <option key={g.id} value={g.id}>
                   {pathName(groups, g.id)}
@@ -126,7 +126,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
           </div>
           <button className="btn btn-primary max-sm:w-full" disabled={plan.games.length === 0} onClick={() => setSaving(true)}>
             <FolderPlus size={18} aria-hidden />
-            Save as group
+            Save as folder
           </button>
         </div>
 
@@ -152,7 +152,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
                 ? "A higher budget would help. The least expensive game costs " + money(Math.min(...candidates.map((e) => e.price!.final))) + "."
                 : onSale
                   ? 'None of these games is on sale. Turning off "Only games on sale" shows the others.'
-                  : "None of these games can be bought at the moment."}
+                  : "None of these games is on sale on Steam at the moment."}
             </p>
           </div>
         )}
@@ -166,7 +166,7 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
         )}
         {plan.games.length > 0 && (
           <p className="mt-4 text-sm text-soft">
-            Kept games stay in the plan while the rest is chosen around them. A saved group can carry a sale alert.{" "}
+            Kept games stay in the plan while the rest is chosen around them. A saved folder can carry a sale alert.{" "}
             {groups.length > 0 && (
               <Link to="/alerts" className="font-semibold text-link underline">
                 See all alerts
@@ -178,23 +178,23 @@ export function BudgetPage({ library, say }: { library: Library; say: (message: 
 
       {saving && (
         <PickDialog
-          title={`Save ${plural(plan.games.length, "game")} as a group`}
-          note={inGroups > 0 && `${plural(inGroups, "game")} will move out of ${inGroups === 1 ? "its present group" : "their present groups"}.`}
-          newLabel="New group"
+          title={`Save ${plural(plan.games.length, "game")} as a folder`}
+          note={inGroups > 0 && `${plural(inGroups, "game")} will move out of ${inGroups === 1 ? "its present folder" : "their present folders"}.`}
+          newLabel="New folder"
           initialName={`Plan for ${money(limit)}`}
           maxLength={LIMITS.nameLength}
           choices={groupChoices(library, { wishlist: false })}
           onCreate={async (name) => {
             const group = await actions.createGroup(name, plan.games.map((e) => e.appid));
             if (group) {
-              say(`Group "${group.name}" created.`);
-              navigate(`/groups/${group.id}`);
+              say(`Folder "${group.name}" created.`);
+              navigate(`/folders/${group.id}`);
             }
             return group;
           }}
           onPick={async (key) => {
             const done = await actions.moveGames(plan.games.map((e) => e.appid), key);
-            if (done) navigate(`/groups/${key}`);
+            if (done) navigate(`/folders/${key}`);
             return done;
           }}
           onClose={() => setSaving(false)}

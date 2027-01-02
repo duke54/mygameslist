@@ -1,4 +1,4 @@
-import type { Friend, Game, GameKind, Labels, PastLows, Period, Received, Reply, System, WishlistItem } from "../../shared/types";
+import type { Area, Friend, Game, GameKind, Labels, PastLows, Period, Received, Reply, System, WishlistItem } from "../../shared/types";
 import { hasTrait, isJoined, VR_ONLY, VR_SUPPORTED, type Deck } from "./facets";
 
 /** A friend's recommendation of one game. */
@@ -15,6 +15,10 @@ export interface Entry extends Game {
   lows: PastLows | null;
   /** In the order of the friends' names. */
   recs: Recommendation[];
+  /** What the person intends to do with the game, or null while nothing is decided. */
+  area: Area | null;
+  /** True for games in the Collection. */
+  collected: boolean;
 }
 
 const NO_RECS: Recommendation[] = [];
@@ -40,6 +44,8 @@ export function toEntries(
   labels: Labels,
   lows: Record<number, PastLows>,
   recs: Map<number, Recommendation[]> = new Map(),
+  areas: ReadonlyMap<number, Area> = new Map(),
+  collection: ReadonlySet<number> = new Set(),
 ): Map<number, Entry> {
   const items = new Map(wishlist.map((i) => [i.appid, i]));
   const labelsOf = new Map<number, string[]>();
@@ -55,6 +61,8 @@ export function toEntries(
         labels: labelsOf.get(id) ?? [],
         lows: lows[id] ?? null,
         recs: recs.get(id) ?? NO_RECS,
+        area: areas.get(id) ?? null,
+        collected: collection.has(id),
       },
     ]),
   );
@@ -176,6 +184,8 @@ export interface Filters {
   status: "all" | "released" | "upcoming";
   /** The ID of a group, which includes the groups inside it, or "wishlist" for games that are in none. */
   folder: string | null;
+  /** The ID of an intention, or "none" for games without one. */
+  area: string | null;
   /** On the page of a group: lists the games of the groups inside it as well. */
   deep: boolean;
   /** Recommended by any friend. */
@@ -208,12 +218,31 @@ export const NO_FILTERS: Filters = {
   languages: [],
   status: "all",
   folder: null,
+  area: null,
   deep: false,
   recommended: false,
   from: [],
   fromAll: false,
   reply: "open",
 };
+
+/** The step of a discount, from 0 for a small one to 4 for a very large one. The filters offer the same steps. */
+export const discountStep = (percent: number) => (percent >= 90 ? 4 : percent >= 75 ? 3 : percent >= 60 ? 2 : percent >= 40 ? 1 : 0);
+
+/** Games without an intention, in the choice of intentions. */
+export const NO_AREA = "none";
+/** As an intention in the filters: every game, also those that have one. */
+export const ALL_AREAS = "all";
+
+/**
+ * The games of a list that are on the screen. Those in the Collection, and those with an intention, are out of sight
+ * until they are taken out again, except where a person asks for them: with the links that show them, with an
+ * intention in the filters, or with a list split by intention. The list of an intention shows its own games.
+ */
+export function onScreen(entries: Entry[], { filters, arrange, collected }: { filters: Filters; arrange: Arrangement; collected: boolean }, ofIntention = false): Entry[] {
+  const asked = ofIntention || (filters.area !== null && filters.area !== NO_AREA) || arrange === "area";
+  return entries.filter((e) => (e.collected ? collected : asked || e.area === null));
+}
 
 /** The wishlist in the choice of folders. */
 export const ON_WISHLIST = "wishlist";
@@ -255,6 +284,7 @@ export function filterEntries(entries: Entry[], f: Filters, places: Places, peri
       (f.status === "all" || e.comingSoon === (f.status === "upcoming")) &&
       (!f.recommended || e.recs.length > 0) &&
       (f.folder === null || (places.get(e.appid) ?? [ON_WISHLIST]).includes(f.folder)) &&
+      (f.area === null || f.area === ALL_AREAS || (e.area?.id ?? NO_AREA) === f.area) &&
       (f.from.length === 0 || (f.fromAll ? f.from.every(recommends(e)) : f.from.some(recommends(e))))
     );
   });
@@ -330,6 +360,7 @@ export const ARRANGEMENTS = {
   reviews: "Review score",
   year: "Release year",
   label: "Custom tag",
+  area: "Intention",
   friend: "Recommended by",
 } as const;
 
@@ -402,6 +433,8 @@ export function arrange(
         const year = new Date(e.released * 1000).getFullYear();
         return [{ order: -year, title: String(year) }];
       }
+      case "area":
+        return e.area ? [{ order: 0, title: e.area.title }] : [last("No intention yet")];
       case "label":
         return e.labels.length ? e.labels.map((title) => ({ order: 0, title })) : [last("No custom tag")];
       case "friend": {
