@@ -21,7 +21,7 @@ import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
 import { DynamicDialog } from "./DynamicDialog";
 import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
 import { GameList } from "./GameList";
-import { DROP_WISHLIST, groupChoices, NewGroupDialog } from "./GroupDialogs";
+import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
 import { DROP_NEW } from "./GroupRail";
 import { AreaDialog, AreaIcon, PlanDialog } from "./Intentions";
@@ -55,7 +55,7 @@ interface Props {
 }
 
 interface Pick {
-  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "group" | "plan";
+  kind: "move" | "create" | "tag" | "recommend" | "dynamic" | "area" | "plan";
   appids: number[];
   name?: string;
 }
@@ -320,7 +320,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
 
   return (
     <div className={`grid min-h-full grid-cols-[minmax(0,1fr)] items-start ${beside ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
-      <Toolbar {...selection} filters={criteria.length} filtering={wide ? column : drawer} onFilters={() => (wide ? showColumn(!column) : setDrawer(true))} onNewGroup={() => setDialog({ kind: "group", appids: [] })} />
+      <Toolbar {...selection} filters={criteria.length} filtering={wide ? column : drawer} onFilters={() => (wide ? showColumn(!column) : setDrawer(true))} column={beside} />
       <div className="min-w-0 pb-6">
         {header(matching, state)}
         <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} {...(oneLine && { before: selectAll, after: totals })} />
@@ -439,7 +439,6 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       {planned && <PlanDialog entry={planned} library={library} onIntend={intend} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "dynamic" && <DynamicDialog library={library} view={view} current={current} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "area" && <AreaDialog library={library} area={null} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
-      {dialog?.kind === "group" && <NewGroupDialog library={library} parent={null} say={say} onClose={() => setDialog(null)} />}
       {dialog?.kind === "recommend" && <RecommendDialog library={library} appids={dialog.appids} say={say} onDone={clear} onClose={() => setDialog(null)} />}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
         <PickDialog

@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from "react";
-import { Bell, Gift, Heart, LayoutList, ListPlus, LogOut, Pencil, PiggyBank, Target, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
+import { Bell, CircleHelp, Gift, Heart, LayoutList, ListPlus, LogOut, Pencil, PiggyBank, ShieldCheck, Target, Trash2, Users, Wallet, type LucideIcon } from "lucide-react";
 import type { Me } from "../../shared/types";
 import { api, explain } from "../lib/api";
 import { forgetDevice } from "../lib/push";
@@ -58,6 +58,45 @@ export function Pages({ name, links, ...rest }: { name: string; label?: ReactNod
   );
 }
 
+/** What the site is, and what it stores, in windows over the page. */
+export function Help({ name = "Help", ...rest }: { name?: string; label?: ReactNode; className?: string; accessKey?: string }) {
+  const [open, setOpen] = useState<"privacy" | "about" | null>(null);
+  const close = () => setOpen(null);
+  return (
+    <>
+      <Pages
+        name={name}
+        {...rest}
+        links={[
+          { to: () => setOpen("privacy"), label: "Privacy", Icon: ShieldCheck },
+          { to: () => setOpen("about"), label: "About My Games List", Icon: CircleHelp },
+        ]}
+      />
+      {open === "privacy" && (
+        <Dialog title="Privacy" size="wide" onClose={close}>
+          <PrivacyText />
+        </Dialog>
+      )}
+      {open === "about" && (
+        <Dialog title="About My Games List" onClose={close}>
+          <div className="flex gap-4">
+            <img src="/favicon.svg" alt="" width={48} height={48} className="self-start" />
+            <div className="grid gap-3">
+              <p>Sorts a Steam wishlist into folders, keeps an intention for each game, and shows when the price is right.</p>
+              <p className="text-sm">Game data and artwork come from Steam. This site is not affiliated with or endorsed by Valve. Steam is a trademark of Valve Corporation.</p>
+            </div>
+          </div>
+          <div className="mt-5 flex justify-end">
+            <button className="btn btn-primary min-w-24" onClick={(e) => e.currentTarget.closest("dialog")?.close()}>
+              OK
+            </button>
+          </div>
+        </Dialog>
+      )}
+    </>
+  );
+}
+
 export const newCount = (count: number, what: string) =>
   count > 0 && (
     <span className={COUNT}>
@@ -103,6 +142,11 @@ export function Header({ me, say }: BarProps) {
         <span className={me ? "grow lg:hidden" : "grow"} />
         <ViewMenu lists={me !== null} className={ENTRY} />
         {me && (
+          <span className="contents max-lg:hidden">
+            <Help />
+          </span>
+        )}
+        {me && (
           <div className="flex items-center gap-0.5 lg:ml-auto">
             <Link to="/alerts" className={`${ENTRY} max-lg:hidden`}>
               <Bell size={18} className="text-soft" aria-hidden />
@@ -130,13 +174,13 @@ export function Header({ me, say }: BarProps) {
 export function BottomBar({ me, path }: { me: Me; path: string }) {
   const [{ open }, change] = useTray();
   // Lists of games hold the intentions themselves. Other pages lead to them.
-  const lists = /^\/($|folders|dynamic|recommended|budget|savings|intentions)/.test(path);
+  const lists = /^\/($|folders|dynamic|recommended|budget|savings|intentions|alerts)/.test(path);
   const covered = lists && open;
   const place = (active: boolean) => `relative flex flex-1 flex-col items-center justify-center gap-0.5 rounded-control text-xs font-semibold ${active ? "bg-tint text-on-tint" : "text-soft"}`;
   const close = () => change({ open: false });
   return (
     <nav aria-label="Main pages" className="fixed inset-x-0 bottom-0 z-20 flex h-(--nav) gap-1 border-t border-line bg-panel px-1.5 pt-1 pb-[max(4px,env(safe-area-inset-bottom))] lg:hidden">
-      <Link to="/" className={place(lists && !covered)} onGo={close}>
+      <Link to="/" className={place(lists && !covered && path !== "/alerts")} onGo={close}>
         <LayoutList size={22} aria-hidden />
         Games
       </Link>
@@ -144,7 +188,7 @@ export function BottomBar({ me, path }: { me: Me; path: string }) {
         <Target size={22} aria-hidden />
         Intentions
       </button>
-      <Link to="/alerts" className={place(path === "/alerts")}>
+      <Link to="/alerts" className={place(path === "/alerts" && !covered)} onGo={close}>
         <Bell size={22} aria-hidden />
         Alerts
         {newCount(me.newNotices, "alerts")}

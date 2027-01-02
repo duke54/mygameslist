@@ -118,7 +118,7 @@ function Pages({ me, path, say, onMe, library }: Props & { library: Loaded }) {
   if (path === "/profile") return whole(<ProfilePage library={library} me={me} say={say} onSaved={(profile) => onMe({ profile })} />);
   if (path === "/budget") return framed("budget", <BudgetPage library={library} say={say} />);
   if (path === "/savings") return framed("savings", <SavingsPage library={library} say={say} />);
-  if (path === "/alerts") return whole(<AlertsPage library={library} say={say} onSeen={() => onMe({ newNotices: 0 })} />);
+  if (path === "/alerts") return framed("alerts", <AlertsPage library={library} say={say} onSeen={() => onMe({ newNotices: 0 })} />);
   if (path === "/friends") return whole(<FriendsPage library={library} me={me} say={say} />);
   const friendId = /^\/friends\/(\w+)$/.exec(path)?.[1];
   const friend = library.friends.find((f) => f.id === friendId);

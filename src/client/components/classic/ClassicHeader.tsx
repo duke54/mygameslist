@@ -1,13 +1,12 @@
 import { useState, type ReactNode } from "react";
-import { Bell, CircleHelp, Gift, Heart, ListPlus, LogOut, Maximize, Minimize, Pencil, PiggyBank, ShieldCheck, Target, Wallet } from "lucide-react";
+import { Bell, Gift, Heart, ListPlus, Maximize, Minimize, PiggyBank, Target, Users, Wallet } from "lucide-react";
 import { askNewList } from "../../lib/newList";
 import { useTitle } from "../../lib/status";
 import { turnWindow, useFull } from "../../lib/windowSize";
-import { PrivacyText } from "../../pages/Privacy";
 import { isTestSite, testName } from "../../site";
-import { AccountDialog, Pages, type BarProps } from "../Header";
+import { AccountDialog, Help, newCount, Pages, type BarProps } from "../Header";
 import { Picture } from "../Person";
-import { Dialog, Link } from "../ui";
+import { Link } from "../ui";
 import { ViewMenu } from "../ViewMenu";
 
 const ENTRY = "menu-entry";
@@ -29,8 +28,7 @@ export function windowTitle(title: string | null) {
 
 /** The title bar and the menu bar of the window. Phones have the title bar only, with the two most important menus in it. */
 export function ClassicHeader({ me, say, path }: BarProps) {
-  const [open, setOpen] = useState<"account" | "privacy" | "about" | null>(null);
-  const close = () => setOpen(null);
+  const [open, setOpen] = useState(false);
   const title = windowTitle(useTitle(path));
   const full = useFull();
   return (
@@ -43,7 +41,7 @@ export function ClassicHeader({ me, say, path }: BarProps) {
         <span className="contents lg:hidden">
           <ViewMenu lists={me !== null} className="btn btn-small px-3" />
           {me && (
-            <button className="btn btn-icon btn-small" onClick={() => setOpen("account")} aria-label="Account" title="Account">
+            <button className="btn btn-icon btn-small" onClick={() => setOpen(true)} aria-label="Account" title="Account">
               <Picture person={me.profile} size={24} />
             </button>
           )}
@@ -53,20 +51,6 @@ export function ClassicHeader({ me, say, path }: BarProps) {
         </button>
       </div>
       <nav aria-label="Menu bar" className="flex h-[30px] items-center px-1 max-lg:hidden">
-        {me && (
-          <Pages
-            name="File"
-            label={keyed("", "F", "ile")}
-            accessKey="f"
-            className={ENTRY}
-            links={[
-              { to: () => askNewList(true), label: "New dynamic list", Icon: ListPlus },
-              { to: "/profile", label: "Edit profile", Icon: Pencil },
-              { to: () => setOpen("account"), label: "Account and sign-out", Icon: LogOut },
-            ]}
-          />
-        )}
-        <ViewMenu lists={me !== null} label={keyed("", "V", "iew")} accessKey="v" align="left" className={ENTRY} />
         {me && (
           <>
             <Pages
@@ -78,6 +62,7 @@ export function ClassicHeader({ me, say, path }: BarProps) {
                 { to: "/", label: "Wishlist", Icon: Heart },
                 { to: "/recommended", label: "From friends", Icon: Gift },
                 { to: "/intentions", label: "Intentions", Icon: Target },
+                { to: () => askNewList(true), label: "New dynamic list", Icon: ListPlus },
               ]}
             />
             <Pages
@@ -86,55 +71,35 @@ export function ClassicHeader({ me, say, path }: BarProps) {
               accessKey="p"
               className={ENTRY}
               links={[
-                { to: "/alerts", label: "Alerts", Icon: Bell },
                 { to: "/budget", label: "Budget planner", Icon: Wallet },
                 { to: "/savings", label: "Savings", Icon: PiggyBank },
+                { to: "/alerts", label: "Alerts", Icon: Bell },
               ]}
             />
-            <Link to="/friends" className={ENTRY}>
-              Friends
-            </Link>
           </>
         )}
-        <Pages
-          name="Help"
-          label={keyed("", "H", "elp")}
-          accessKey="h"
-          className={ENTRY}
-          links={[
-            { to: () => setOpen("privacy"), label: "Privacy", Icon: ShieldCheck },
-            { to: () => setOpen("about"), label: "About My Games List", Icon: CircleHelp },
-          ]}
-        />
+        <ViewMenu lists={me !== null} label={keyed("", "V", "iew")} accessKey="v" align="left" className={ENTRY} />
+        <Help label={keyed("", "H", "elp")} accessKey="h" className={ENTRY} />
         {me && (
-          <Link to="/profile" className={`${ENTRY} ml-auto max-w-64`} title="Edit profile">
-            <Picture person={me.profile} size={20} />
-            <span className="truncate">{me.profile.name}</span>
-          </Link>
+          <>
+            <Link to="/alerts" className={`${ENTRY} ml-auto`}>
+              <Bell size={18} aria-hidden />
+              Alerts
+              {newCount(me.newNotices, "alerts")}
+            </Link>
+            <Link to={me.newRecommendations ? "/recommended" : "/friends"} className={ENTRY}>
+              <Users size={18} aria-hidden />
+              Friends
+              {newCount(me.newRecommendations, "recommendations")}
+            </Link>
+            <button className={ENTRY} onClick={() => setOpen(true)}>
+              <Picture person={me.profile} size={20} />
+              Account
+            </button>
+          </>
         )}
       </nav>
-      {me && open === "account" && <AccountDialog me={me} say={say} onClose={close} />}
-      {open === "privacy" && (
-        <Dialog title="Privacy" size="wide" onClose={close}>
-          <PrivacyText />
-        </Dialog>
-      )}
-      {open === "about" && (
-        <Dialog title="About My Games List" onClose={close}>
-          <div className="flex gap-4">
-            <img src="/favicon.svg" alt="" width={48} height={48} className="self-start" />
-            <div className="grid gap-3">
-              <p>Sorts a Steam wishlist into folders, keeps an intention for each game, and shows when the price is right.</p>
-              <p className="text-sm">Game data and artwork come from Steam. This site is not affiliated with or endorsed by Valve. Steam is a trademark of Valve Corporation.</p>
-            </div>
-          </div>
-          <div className="mt-5 flex justify-end">
-            <button className="btn btn-primary min-w-24" onClick={(e) => e.currentTarget.closest("dialog")?.close()}>
-              OK
-            </button>
-          </div>
-        </Dialog>
-      )}
+      {me && open && <AccountDialog me={me} say={say} onClose={() => setOpen(false)} />}
     </header>
   );
 }

@@ -11,8 +11,8 @@ import { BottomBar, newCount, Pages } from "../Header";
 import { Link, plural } from "../ui";
 import { windowTitle } from "./ClassicHeader";
 
-/** Pages with a list of games, which hold the panel of the intentions. */
-const LISTS = /^\/($|folders|dynamic|recommended|budget|savings|intentions)/;
+/** Pages with the left column, which also hold the panel of the intentions. */
+const LISTS = /^\/($|folders|dynamic|recommended|budget|savings|intentions|alerts)/;
 
 /** The bottom of the screen: the status bar of the window, and the taskbar below it. */
 export function Taskbar({ me, path }: { me: Me | null; path: string }) {

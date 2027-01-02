@@ -29,9 +29,9 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
   const watched = library.groups.filter((g) => g.alert);
   const others = library.groups.length - watched.length;
   return (
-    <main>
-      <section className="border-b border-line bg-panel">
-        <div className="page py-5 sm:py-8">
+    <>
+      <section className="panel">
+        <div className="p-5 sm:p-7">
           <h1 className="text-[clamp(1.9rem,4.2vw,3.1rem)]">Alerts</h1>
           <p className="mt-2 max-w-[60ch] text-ink/90 sm:text-lg">
             {watched.length ? `${plural(watched.length, "folder")} watched. Prices are checked every hour.` : "An alert watches a whole folder and reports when it is worth getting."}{" "}
@@ -39,7 +39,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           </p>
         </div>
       </section>
-      <div className="page grid grid-cols-[minmax(0,1fr)] items-start gap-6 py-6 lg:grid-cols-[minmax(0,1fr)_380px]">
+      <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 py-6 xl:grid-cols-[minmax(0,1fr)_380px]">
         <section aria-labelledby="reports" className="min-w-0">
           <h2 id="reports" className="text-xl">
             Reports
@@ -110,7 +110,7 @@ export function AlertsPage({ library, onSeen, say }: { library: Library; onSeen:
           </section>
         </div>
       </div>
-    </main>
+    </>
   );
 }
 

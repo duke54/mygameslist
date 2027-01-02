@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type ReactNode } from "react";
-import { BellRing, ChevronRight, Folder, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
+import { Bell, BellRing, ChevronRight, Folder, FolderPlus, Gift, Heart, Inbox, Link2, ListFilter, ListPlus, PanelBottom, PiggyBank, Plus, Square, SquareCheckBig, Wallet } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import { canLieIn, inside, pathTo, tree } from "../../shared/tree";
 import { drawsGroupBox, useReorder, type Place } from "../lib/drag";
@@ -41,7 +41,7 @@ const readOpen = (): ReadonlySet<string> => {
  * them. Each of these parts has a box and a title of its own, because each has another purpose.
  * A column on wide screens, a sideways strip on small ones. Games and groups can be dropped on the groups.
  */
-export function GroupRail({ library, current, onNew, hints, say }: { library: Library; say: Say; /** A group, "dynamic:" or "area:" with an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
+export function GroupRail({ library, current, onNew, hints, say }: { library: Library; say: Say; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", or null for the wishlist. */ current: string | null; onNew: () => void; /** Explains dragging, on pages that have games to drag. */ hints: boolean }) {
   const item = "flex min-h-11 shrink-0 items-center gap-2.5 rounded-control border px-2.5 py-1 max-lg:max-w-[240px] lg:min-h-9 lg:border-transparent touch:min-h-11";
   const page = (active: boolean, more = "") => ({
     className: `${item} ${active ? "border-link bg-tint text-on-tint" : "border-line bg-raised hover:border-link/60 lg:bg-transparent lg:hover:border-transparent lg:hover:bg-faint"} ${more}`,
@@ -292,6 +292,11 @@ export function GroupRail({ library, current, onNew, hints, say }: { library: Li
             <Gift size={18} className="shrink-0 text-good" aria-hidden />
             <span className="font-semibold">From friends</span>
             <span data-count className="ml-auto pl-1 text-sm opacity-75">{recommended.toLocaleString("en")}</span>
+          </Link>
+          {/* Phones have it at the bottom. */}
+          <Link to="/alerts" {...page(current === "alerts", "max-lg:hidden")}>
+            <Bell size={18} className="shrink-0 text-soft" aria-hidden />
+            <span className="font-semibold">Alerts</span>
           </Link>
           <Link to="/budget" {...page(current === "budget")}>
             <Wallet size={18} className="shrink-0 text-link" aria-hidden />

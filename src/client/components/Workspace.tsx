@@ -19,14 +19,14 @@ export const useArea = () => useContext(Area);
  * The frame around every list. The folders on the left stay in place, and only the middle column changes
  * when another folder is opened, as in a desktop program.
  */
-export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
+export function Workspace({ library, current, say, children }: { library: Library; /** A group, "dynamic:" or "area:" with an ID, "recommended", "alerts", "budget", "savings", or null for the wishlist. */ current: string | null; say: Say; children: ReactNode }) {
   const area = useRef<HTMLElement>(null);
   const [tray] = useTray();
   const [naming, setNaming] = useState(false);
   const selecting = useSelectingGroups(library.groups);
   const box = useGroupBox(area, selecting);
   // Lists have their filters on the right, where the other pages have an advertisement space.
-  const lists = current !== "budget" && current !== "savings";
+  const lists = !["alerts", "budget", "savings"].includes(current ?? "");
   return (
     <Area value={area}>
       <Groups value={selecting}>
