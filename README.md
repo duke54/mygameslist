@@ -119,7 +119,7 @@ Everything done with a folder includes the folders inside it: totals, alerts, sh
 
 Filters decide what a list contains, and sorting only the order in which it is read. Several tags, features, players or accessibility choices must all match. One match is enough among types, operating systems, languages and Deck results. This is how Steam's search combines them. The minus sign beside a tag leaves its games out. Steam does not tell other sites which items a person ignores, so that filter is missing. The names and numbers of Steam's features are in `src/client/lib/facets.ts`.
 
-The filters have two sections. "Added on this site" comes first and holds what the person has made here: own tags, intentions, folders, and recommendations of friends. "From Steam" holds everything that Steam knows about the games.
+The filters have two sections. "Your Filters" comes first and holds what the person has made here: own tags, intentions, folders, and recommendations of friends. "Game Filters" holds the facts about the games themselves.
 
 "Save filters as dynamic list" is at the top of the filters. "New dynamic list" in the left column opens a window with a name and every filter. The games of such a list join and leave by themselves and stay in the folders they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal folders only.
 
@@ -176,7 +176,7 @@ The Collection is for everyone who wants to follow a hunch first and organize la
 | Set alert, for each game | The intention "Wait for a lower price", with any lower price or the lowest recorded one |
 | Set alert, for all together | A new folder, such as "5 Watched for a Low Total", before the alert is saved |
 
-The exceptions stand last in the menu, after a line: "Open all store pages", "Tag", "… placed, show" and "Empty the Collection". An intention of that kind that was removed is made again. The suggested names can be changed (`src/client/components/SaveFolder.tsx`). An alert or a link that was set on the Collection itself before this rule can still be changed there.
+The exceptions stand last in the menu, after a line: "Open all store pages", "Tag", "… placed, show" and "Empty the Collection". An intention of that kind that was removed is made again. The suggested names can be changed (`src/client/components/SaveFolder.tsx`). "Move to folder" opens one window for both ways: a new folder, with a suggested name and its place, or an existing one from a drop-down (`src/client/components/MoveDialog.tsx`). "Move to" for selected games and "Save section as folder" use the same window. An alert or a link that was set on the Collection itself before this rule can still be changed there.
 
 It is stored as a row of its own kind in the table of the folders (`collection` in `migrations/0011_collection.sql`), so that alerts and shared links need no second way. `listGroups` in `src/worker/store.ts` leaves it out. Earlier versions kept it in the browser; such a Collection moves into the account at the next visit. The box is `src/client/components/CollectionBox.tsx`.
 

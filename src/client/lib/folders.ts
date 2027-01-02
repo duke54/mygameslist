@@ -75,6 +75,15 @@ export function moveGames(groups: Group[], appids: number[], to: FolderId): Grou
   });
 }
 
+/** More names than this are only counted. */
+const NAMED = 3;
+
+/** Names the folders that lose games in a move, such as: "Winter" (2) and "Role play" (1). Empty when none does. */
+export function leavingText(groups: Group[], appids: number[]): string {
+  const from = [...whereAre(groups, appids)].flatMap(([id, ids]) => (id === null ? [] : [`"${groups.find((g) => g.id === id)!.name}" (${ids.length})`]));
+  return from.length > NAMED ? `${from.length} other folders` : from.join(", ").replace(/, ([^,]*)$/, " and $1");
+}
+
 /** The name, with a number after it when a folder has it already. */
 export function freeName(groups: Group[], name: string): string {
   const taken = (wanted: string) => groups.some((g) => sameName(g.name, wanted));

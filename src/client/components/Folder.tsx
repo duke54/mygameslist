@@ -26,12 +26,13 @@ import { DynamicDialog } from "./DynamicDialog";
 import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
 import { GameList } from "./GameList";
 import { GatheredDialogs } from "./GatheredDialogs";
-import { DROP_WISHLIST, groupChoices } from "./GroupDialogs";
+import { DROP_WISHLIST } from "./GroupDialogs";
 import { GroupIcon } from "./GroupIcon";
 import { DROP_NEW } from "./GroupRail";
 import { InBottom, ListActions } from "./ListActions";
 import { AreaDialog, AreaIcon, PlanDialog } from "./Intentions";
 import { DROP_LIST } from "./IntentionTray";
+import { MoveDialog } from "./MoveDialog";
 import { PickDialog } from "./PickDialog";
 import { RecommendDialog } from "./RecommendDialog";
 import { SectionMenu } from "./SectionMenu";
@@ -516,29 +517,23 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
         />
       )}
       {(dialog?.kind === "move" || dialog?.kind === "create") && (
-        <PickDialog
-          title={dialog.kind === "move" ? `Move ${plural(dialog.appids.length, "game")}` : `Save ${plural(dialog.appids.length, "game")} as a folder`}
-          note={dialog.gathered && "A game is in one folder at a time. These games leave the Collection and their present folder."}
-          newLabel="New folder"
-          initialName={dialog.name}
-          maxLength={LIMITS.nameLength}
-          choices={groupChoices(library, {
-            wishlist: dialog.kind === "move" && dialog.appids.some((id) => folders.has(id)),
-            // A group that holds all of these games already is no choice.
-            except: groups.filter((g) => dialog.appids.every((id) => folders.get(id) === g.id)).map((g) => g.id),
-          })}
-          taken={groups.map((g) => g.name)}
-          onCreate={async (name) => {
+        <MoveDialog
+          library={library}
+          appids={dialog.appids}
+          suggestion={dialog.name ?? `${dialog.appids.length.toLocaleString("en")} ${dialog.gathered ? "Collected" : "Selected"} ${dialog.appids.length === 1 ? "Game" : "Games"}`}
+          gathered={dialog.gathered}
+          wishlist={dialog.appids.some((id) => folders.has(id))}
+          onCreate={async (name, parent) => {
             const before = whereAre(groups, dialog.appids);
             const collected = dialog.appids.filter((id) => held.has(id));
-            const made = await actions.createGroup(name, dialog.appids);
+            const made = await actions.createGroup(name, dialog.appids, parent);
             if (made) {
               finished();
-              report(`Folder "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before, collected);
+              report(`Folder "${made.name}" created with ${plural(dialog.appids.length, "game")}.`, before, collected, made.id);
             }
             return made;
           }}
-          onPick={async (key) => {
+          onMove={async (key) => {
             const to = key === DROP_WISHLIST ? null : key;
             return move(dialog.appids.filter((id) => held.has(id) || (folders.get(id) ?? null) !== to), to);
           }}

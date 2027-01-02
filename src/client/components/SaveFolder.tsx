@@ -2,12 +2,9 @@ import { useState } from "react";
 import { Check, FolderPlus } from "lucide-react";
 import { LIMITS, type Group } from "../../shared/types";
 import { sameName } from "../../shared/names";
-import { freeName, whereAre } from "../lib/folders";
+import { freeName, leavingText } from "../lib/folders";
 import type { Library } from "../lib/useLibrary";
 import { Link, plural } from "./ui";
-
-/** More names than this are only counted. */
-const NAMED = 3;
 
 /**
  * The step before an action of the Collection that needs a place for its games: a folder with a name that is suggested.
@@ -20,8 +17,7 @@ export function SaveFolder({ library, appids, suggestion, folder, before, onSave
   const [busy, setBusy] = useState(false);
   const name = typed ?? freeName(groups, `${appids.length} ${suggestion}`);
   const used = groups.some((g) => sameName(g.name, name));
-  const from = [...whereAre(groups, appids)].flatMap(([id, ids]) => (id === null ? [] : [{ name: groups.find((g) => g.id === id)!.name, count: ids.length }]));
-  const leaving = from.reduce((n, f) => n + f.count, 0);
+  const leaving = leavingText(groups, appids);
   const save = async () => {
     if (busy || used || !name.trim() || appids.length === 0) return;
     setBusy(true);
@@ -73,7 +69,7 @@ export function SaveFolder({ library, appids, suggestion, folder, before, onSave
         ) : (
           <>
             "{before}" becomes available once the folder is saved. The games then leave the Collection
-            {leaving > 0 && (from.length <= NAMED ? ` and ${from.map((f) => `"${f.name}" (${f.count})`).join(", ")}` : `, and ${leaving} of them leave ${from.length} other folders`)}.
+            {leaving && `, and ${leaving}`}.
           </>
         )}
       </p>

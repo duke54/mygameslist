@@ -115,7 +115,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
       </div>
 
       <div className={spread ? "gap-x-7 sm:columns-2 lg:columns-3 [&>*]:break-inside-avoid" : "grid grid-cols-[minmax(0,1fr)]"}>
-      <Part title="Added on this site" spread={spread} />
+      <Part title="Your Filters" spread={spread} />
       <Fold id="labels" title="Filter by my tags" used={f.labels.length + f.notLabels.length} open>
         {Object.keys(labels).length === 0 && <p className="py-1 text-sm text-soft">Tags of one's own appear here. Select games in the list, then choose "Tag".</p>}
         <Long items={Object.keys(labels).map((label) => ({ id: label, name: label }))} short={SHORT.labels} chosen={[...f.labels, ...f.notLabels]} find="search for more tags">
@@ -163,7 +163,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
         </Fold>
       )}
 
-      <Part title="From Steam" spread={spread} />
+      <Part title="Game Filters" spread={spread} />
       <Fold id="price" title="Filter by price" used={used(f.maxPrice !== null) + used(f.onSale) + used(f.hideFree) + used(f.minDiscount !== null) + used(f.atLow)} open>
         <PriceLimit highest={highest} value={f.maxPrice} money={library.money} onChange={(maxPrice) => filter({ maxPrice })} />
         <hr className="my-1.5 border-line" />
