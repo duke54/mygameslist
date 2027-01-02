@@ -71,6 +71,7 @@
 
 :root {
   color-scheme: light;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2323252a' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --weight-display: 700;
   --shade: rgb(20 22 30 / 0.45);
   /* The bar at the top of every page, and the buttons that phones have at the bottom. */
@@ -82,14 +83,14 @@
    * game shows through where a browser rounds to pixels.
    */
   --top-head: calc(var(--bar) + var(--h-tools, 0px));
-  --top-band: calc(var(--top-head) + var(--h-head, 0px));
-  --top-sort: calc(var(--top-band) + var(--h-band, 0px));
+  --top-sort: calc(var(--top-head) + var(--h-head, 0px));
   --top-select: calc(var(--top-sort) + var(--h-sort, 0px));
   --top-list: calc(var(--top-select) + var(--h-select, 0px));
 }
 
 [data-theme="dark"] {
   color-scheme: dark;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ededef' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --color-page: #18191c;
   --color-panel: #202226;
   --color-raised: #2a2c31;
@@ -130,6 +131,7 @@
 /* Like the bag of a fantasy game: gold on dark leather, square corners, and discounts as rarity. */
 [data-theme="inventory"] {
   color-scheme: dark;
+  --chevron: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ece3c9' stroke-width='2.5' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
   --color-page: #191d1a;
   --color-panel: #121512;
   --color-raised: #212621;
@@ -172,10 +174,18 @@
   --shade: rgb(0 0 0 / 0.7);
 }
 
-/* Small windows have no room for all of it. There the line with "Select all" and the column titles stay. */
-@media (width < 64rem) or (height < 36rem) {
+/*
+ * Small windows have no room for all of it. There the line with "Select all" and those below it stay. Large ones that
+ * are low have "Select all" in the line with the sorting.
+ */
+@media (width < 64rem) {
   :root {
     --top-select: calc(var(--top-head) - 1px);
+  }
+}
+@media (width >= 64rem) and (height < 36rem) {
+  :root {
+    --top-sort: calc(var(--top-head) - 1px);
   }
 }
 

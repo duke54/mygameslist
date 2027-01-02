@@ -3,7 +3,6 @@ import { FolderPlus, Heart, Inbox, Tag, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { inside, tree } from "../../shared/tree";
 import { useFilterColumn } from "../lib/columns";
-import { CLASSIC } from "../lib/design";
 import { describe } from "../lib/criteria";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
@@ -276,8 +275,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   hadChips.current ||= criteria.length > 0;
 
   const beside = wide && column;
-  /** The classic design has "Select all" and the totals in the line with the sorting, which leaves more room for the games. */
-  const oneLine = useLarge() && CLASSIC;
+  /** Large windows have "Select all" and the totals in the line with the sorting, which leaves more room for the games. */
+  const oneLine = useLarge();
   const selection = {
     areas: library.areas,
     chosen,
@@ -293,7 +292,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   } as const;
 
   const selectAll = (
-    <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm lg:min-h-10">
+    <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm lg:mr-2 lg:min-h-9">
       <input
         type="checkbox"
         className="size-5 accent-primary"

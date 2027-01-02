@@ -49,7 +49,7 @@ export interface DashboardProps {
   name: string;
   /** A word after the name. */
   note?: string;
-  /** What the list is for, in a few words after the name. Only the classic design has it here. */
+  /** What the list is for, in a few words beside the name. */
   about?: string;
   /** Stands before the name. */
   icon: ReactNode;
@@ -65,12 +65,18 @@ export interface DashboardProps {
   /** The games that can be carried out now, where that is not simply every one: the button then gets only these. */
   ready?: Entry[] | undefined;
   actions?: Action[];
-  /** A strip below the first line, such as the tools of an intention. */
-  band?: ReactNode;
   /** A few words about the list, on the first tab. */
   children?: ReactNode;
   say: Say;
 }
+
+/**
+ * The words about a list stand beside its name. Where the prices leave too little room for that, they stand below it,
+ * which takes no height either, because the prices are three lines high. The classic design has no prices here.
+ */
+const BESIDE = CLASSIC
+  ? { box: "lg:flex lg:flex-1 lg:items-center", dash: "max-lg:hidden", about: "lg:ml-2 lg:min-w-28 lg:flex-1", ask: "", askText: "lg:@max-[820px]:sr-only" }
+  : { box: "lg:@min-[1000px]:flex lg:@min-[1000px]:flex-1 lg:@min-[1000px]:items-center", dash: "hidden lg:@min-[1000px]:inline", about: "lg:@min-[1000px]:ml-2 lg:@min-[1000px]:min-w-28 lg:@min-[1000px]:flex-1", ask: "lg:@max-[820px]:hidden", askText: "@min-xl:@max-[1100px]:sr-only" };
 
 /** Where the browser keeps whether the header is open, and its tab. */
 const KEY = "header";
@@ -86,7 +92,7 @@ function readHeader(): { open: boolean; tab: TabKey } {
  * scrolls. The part with the tabs can be folded away, and all tabs have the same height, so that the list never jumps.
  */
 export function Dashboard(props: DashboardProps) {
-  const { library, name, note, about, icon, above = [], games, buy = false, actions = [], ready, band, say } = props;
+  const { library, name, note, about, icon, above = [], games, buy = false, actions = [], ready, say } = props;
   const { money } = library;
   const [{ open, tab: last }, setHeader] = useState(readHeader);
   const [tabs, setTabs] = useState(readTabs);
@@ -100,6 +106,7 @@ export function Dashboard(props: DashboardProps) {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
   };
+  const named = actions.filter((a) => a.named);
   const more: Action[] = [
     ...actions,
     ...(buy && buying.openAll ? [{ label: "Open all store pages", Icon: ExternalLink, run: buying.openAll }] : []),
@@ -112,7 +119,7 @@ export function Dashboard(props: DashboardProps) {
         <div data-blank data-address className="flex min-h-17 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1 lg:px-4">
           <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
             {icon}
-            <div className="min-w-0">
+            <div className={`min-w-0 ${about ? BESIDE.box : ""}`}>
               {above.length > 0 && (
                 <nav aria-label="Folders around this one" className="flex min-w-0 items-center text-sm text-soft">
                   {above.map((g) => (
@@ -128,32 +135,37 @@ export function Dashboard(props: DashboardProps) {
               <h1 className="truncate text-xl" title={name}>
                 {name}
                 {note && <span className="font-body text-base font-semibold text-soft"> {note}</span>}
+                {about && <span aria-hidden className={BESIDE.dash}> -</span>}
               </h1>
               {about && (
-                <p data-about title={about}>
+                <p title={about} className={`line-clamp-3 text-[13px]/4 text-soft lg:line-clamp-2 ${BESIDE.about}`}>
                   {about}
                 </p>
               )}
-              <p data-sum className="truncate text-sm text-soft">
+              <p data-sum className={`truncate text-sm text-soft ${about ? "lg:hidden" : ""}`}>
                 {plural(sum.games, "game")}
                 {sum.unpriced > 0 && `, ${sum.unpriced.toLocaleString("en")} without a price`}
               </p>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-5 @max-xl:order-1 @max-xl:w-full">
+          <div className="flex items-center justify-between gap-x-5 gap-y-2 @max-[820px]:gap-x-2.5 @max-xl:flex-wrap @max-xl:order-1 @max-xl:w-full">
             {/* The classic design has the prices in its status bar. */}
             {!CLASSIC && <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />}
-            {actions.filter((a) => a.named).map(({ label, Icon, run, disabled }) => (
-              <button key={label} className="btn" onClick={run} disabled={disabled} title={label}>
-                <Icon size={18} aria-hidden />
-                <span className="lg:@max-[820px]:sr-only">{label}</span>
-              </button>
-            ))}
-            {buy && (
-              <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
-                <Gamepad2 size={18} aria-hidden />
-                {ready ? `Get ${buying.count.toLocaleString("en")} ready` : "Get these games"}
-              </button>
+            {(buy || named.length > 0) && (
+              <div className={`flex items-center justify-between gap-5 ${named.length > 0 ? "@max-xl:grow" : ""}`}>
+                {named.map(({ label, Icon, run, disabled }) => (
+                  <button key={label} className={`btn ${BESIDE.ask}`} onClick={run} disabled={disabled} title={label}>
+                    <Icon size={18} aria-hidden />
+                    <span className={BESIDE.askText}>{label}</span>
+                  </button>
+                ))}
+                {buy && (
+                  <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
+                    <Gamepad2 size={18} aria-hidden />
+                    {ready ? `Get ${buying.count.toLocaleString("en")} ready` : "Get these games"}
+                  </button>
+                )}
+              </div>
             )}
           </div>
           <div className="flex shrink-0 gap-1.5">
@@ -180,7 +192,6 @@ export function Dashboard(props: DashboardProps) {
           </div>
         </div>
       </div>
-      {band}
       {/* The tabs scroll away under the line above, so that they do not take the room of the list. */}
       {open && (
         <div data-still data-blank className="@container border-b border-line">

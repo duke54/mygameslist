@@ -87,6 +87,21 @@
   .field {
     @apply min-h-11 w-full min-w-0 rounded-control border border-line bg-raised px-3 text-ink placeholder:text-soft;
   }
+  /* The button of a drop-down field lies beside the area with the text. */
+  [data-design="workspace"] select.field {
+    appearance: none;
+    padding-right: 36px !important;
+    background-image: var(--chevron), linear-gradient(90deg, var(--color-line) 1px, var(--color-head) 1px);
+    background-position: right 6px center, right;
+    background-size: 16px, 29px 100%;
+    background-repeat: no-repeat;
+    &:disabled {
+      opacity: 0.5;
+    }
+    @media (forced-colors: active) {
+      appearance: auto;
+    }
+  }
   .label {
     @apply mb-1 block text-sm text-soft;
   }

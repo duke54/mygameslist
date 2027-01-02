@@ -29,18 +29,19 @@ export function SortRow({ library, state, filters, onFilters, before, after }: P
   const row = usePinned("sort");
   const byLow = view.sort === "low" || view.sort === "aboveLow";
   return (
-    <div ref={row} data-top data-still role="group" aria-label="Sort" className="z-7 flex flex-wrap items-center gap-2 bg-page px-3 pt-2 pinned:sticky pinned:top-(--top-sort) lg:gap-1.5 lg:px-4 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
+    <div ref={row} data-top data-still role="group" aria-label="Sort" className="z-7 flex flex-wrap items-center gap-2 bg-page px-3 pt-2 lg:sticky lg:top-(--top-sort) lg:min-h-11 lg:gap-1.5 lg:px-4 lg:py-1 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
       <button className="btn btn-small px-3 lg:hidden" onClick={onFilters} aria-haspopup="dialog">
         <SlidersHorizontal size={18} aria-hidden />
         Filters{filters > 0 && ` (${filters})`}
       </button>
       {before}
+      {/* From here on, large windows have one line. Its fields give way first, and their names are only read aloud where it is short. */}
       {/* Small screens have two rows: the filters with the display, then everything about the order. */}
-      <div className="flex min-w-0 items-center gap-2 max-sm:order-1 max-sm:flex-1">
-        <label className="shrink-0 text-sm text-soft max-lg:sr-only" htmlFor="sort">
+      <div className="flex min-w-0 items-center gap-2 max-sm:order-1 max-sm:flex-1 lg:max-w-[220px] lg:flex-[1_1_150px] min-[100rem]:max-w-[290px]">
+        <label className="shrink-0 text-sm text-soft max-[100rem]:sr-only" htmlFor="sort">
           Sort by
         </label>
-        <select id="sort" className="field px-2 sm:w-[180px]" value={view.sort} onChange={(e) => change({ sort: e.target.value as SortKey, reversed: false })}>
+        <select id="sort" className="field px-2 sm:max-lg:w-[180px]" value={view.sort} onChange={(e) => change({ sort: e.target.value as SortKey, reversed: false })}>
           {Object.entries(SORTS)
             .filter(([key, option]) => social || key === view.sort || !("needsFriends" in option))
             .map(([key, { label }]) => (
@@ -54,7 +55,7 @@ export function SortRow({ library, state, filters, onFilters, before, after }: P
         </button>
       </div>
       {byLow && (
-        <select className="field w-auto px-2 max-sm:order-2 max-sm:w-full" aria-label="Lowest price in this time" value={view.period} onChange={(e) => change({ period: e.target.value as Period })}>
+        <select className="field w-auto px-2 lg:flex-[0_1_130px] max-sm:order-2 max-sm:w-full" aria-label="Lowest price in this time" value={view.period} onChange={(e) => change({ period: e.target.value as Period })}>
           {PERIODS.map((p) => (
             <option key={p} value={p}>
               {PERIOD_NAMES[p]}
@@ -62,11 +63,11 @@ export function SortRow({ library, state, filters, onFilters, before, after }: P
           ))}
         </select>
       )}
-      <div className="flex min-w-0 items-center gap-2 max-sm:order-1 max-sm:flex-1 lg:ml-2">
-        <label className="shrink-0 text-sm text-soft max-lg:sr-only" htmlFor="arrange">
+      <div className="flex min-w-0 items-center gap-2 max-sm:order-1 max-sm:flex-1 lg:ml-2 lg:max-w-[150px] lg:flex-[1_1_105px] min-[100rem]:max-w-[290px]">
+        <label className="shrink-0 text-sm text-soft max-[100rem]:sr-only" htmlFor="arrange">
           Split into sections
         </label>
-        <select id="arrange" className="field px-2 sm:w-[140px]" value={view.arrange} onChange={(e) => change({ arrange: e.target.value as Arrangement })}>
+        <select id="arrange" className="field px-2 sm:max-lg:w-[140px]" value={view.arrange} onChange={(e) => change({ arrange: e.target.value as Arrangement })}>
           {Object.entries(ARRANGEMENTS)
             .filter(([key]) => social || key === view.arrange || key !== "friend")
             .map(([key, label]) => (

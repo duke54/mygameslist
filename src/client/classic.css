@@ -511,80 +511,20 @@
           color: var(--color-ink);
         }
       }
-      h1:has(+ [data-about])::after {
-        content: " -";
-        margin-right: 8px;
-      }
-      /* Small enough for two lines beside the title. */
-      [data-about] {
-        -webkit-line-clamp: 2;
-        flex: 1 1 0;
-      }
     }
     [role="group"][aria-label="Sort"] {
       flex-wrap: wrap;
       min-height: 40px;
       padding: 2px 8px 2px 18px;
-      > label {
-        margin-right: 8px;
-      }
       .field,
       .btn {
         min-height: 30px;
       }
-      /* The fields give way first, so that everything stays on one line in most windows. */
-      .field {
-        width: 100%;
-      }
-      > :has(> #sort) {
-        flex: 1 1 150px;
-        max-width: 220px;
-      }
-      > :has(> #arrange) {
-        flex: 1 1 105px;
-        max-width: 150px;
-      }
-      > .field {
-        flex: 0 1 130px;
-      }
-      /* The names of the two fields are only read aloud where the line is short. */
-      @media (width < 100rem) {
-        [for="arrange"],
-        [for="sort"] {
-          position: absolute;
-          width: 1px;
-          overflow: hidden;
-          clip-path: inset(50%);
-        }
-      }
-      @media (width >= 100rem) {
-        > :has(> #sort) {
-          max-width: 290px;
-        }
-        > :has(> #arrange) {
-          max-width: 290px;
-        }
-      }
     }
   }
-  [role="group"].bg-chosen {
-    background: var(--color-panel);
-    border-bottom: 0;
-  }
-
   [data-address] h1 {
     font-size: 18px;
   }
-  [data-about] {
-    display: -webkit-box;
-    overflow: hidden;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 3;
-    font-size: 13px;
-    line-height: 16px;
-    color: var(--color-soft);
-  }
-
   /* The list: titles that are buttons, and plain lines on white. */
   .grid-head {
     color: var(--color-ink);
@@ -923,18 +863,6 @@
   :is([role="toolbar"], .tool) :is(.lucide-sliders-horizontal) {
     color: var(--color-link);
     stroke-width: 2.2;
-  }
-}
-
-/* Low windows keep the line with the sorting, which has "Select all" and the totals in this design. */
-@media (width >= 64rem) and (height < 36rem) {
-  [data-design="classic"] {
-    --top-sort: calc(var(--top-head) - 1px);
-    --top-select: calc(var(--top-sort) + var(--h-sort, 0px));
-    [role="group"][aria-label="Sort"] {
-      position: sticky;
-      top: var(--top-sort);
-    }
   }
 }
 
