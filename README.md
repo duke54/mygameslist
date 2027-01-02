@@ -101,15 +101,15 @@ This command shows a finished copy of the site. After changing the code, run it 
 
 | | What it is for | Games |
 | --- | --- | --- |
-| Folder | The place where a game is kept. Up to five levels of folders inside folders. | Each game is in one folder, or in none and then under "Wishlist (unsorted)" |
+| Folder | The place where a game is kept. Up to five levels of folders inside folders. | Each game is in one folder, or in none and then under "Unsorted games" |
 | Intention | What to do with a game. See the next section. | A game can have one, and keeps its folder and tags |
 | Tag | What a game is like. A new one can be made under "New tag, manage tags" or by dropping games on the header. Tags named "Mechanic: stealth" and "Mechanic: puzzle" are shown under the heading "Mechanic". | A game can have many |
 | Dynamic list | A saved search, defined by its filters only | Worked out whenever the page is open |
 
 All folders lie inside the wishlist, which has two fixed entries at the top of the left column. They cannot be moved, renamed or deleted:
 
-- "Wishlist (all)" (`/`) is the top of the tree. It lists every game of the Steam wishlist, in whatever folder it is.
-- "Wishlist (unsorted)" (`/unsorted`), the first entry inside it, lists only the games that are in no folder. Dropping a game there takes it out of its folder.
+- "Wishlist" (`/`) is the top of the tree. It lists every game of the Steam wishlist, in whatever folder it is.
+- "Unsorted games" (`/unsorted`), the first entry inside it, lists only the games that are in no folder. Dropping a game there takes it out of its folder.
 
 Every folder has a name of its own. A name that exists already, in whatever case, is refused, and the window for moving games offers the existing folder instead. A folder can carry one of more than 200 icons in nine colours, chosen in its menu. They are listed by section in `src/client/components/IconSet.tsx`, where more can be added.
 

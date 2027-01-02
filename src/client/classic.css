@@ -538,6 +538,7 @@
       }
       a {
         gap: 7px;
+        padding-right: 4px;
       }
     }
     .rail-part {

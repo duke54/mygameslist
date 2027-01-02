@@ -193,12 +193,12 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
         {/* The top of the tree. Everything below it is indented, and the strip of small screens shows the lines side by side. */}
         <Link to="/" {...page(current === "all")} title="Every game of the wishlist, in whatever folder">
           <WishlistIcon size={18} data-folder="wishlist" className="shrink-0 text-deal" aria-hidden />
-          <FixedName>{WISHLIST_ALL}</FixedName>
+          <span className="truncate font-semibold">{WISHLIST_ALL}</span>
           {wishes(library.wishlist.length)}
         </Link>
-        <Link to="/unsorted" {...page(current === null, "lg:pr-1.5 lg:pl-[26px]")} data-drop={DROP_WISHLIST} data-name={WISHLIST_UNSORTED} title="The games of the wishlist that are in no folder yet">
+        <Link to="/unsorted" {...page(current === null, "lg:pl-[26px]")} data-drop={DROP_WISHLIST} data-name={WISHLIST_UNSORTED} title="The games of the wishlist that are in no folder yet">
           <UnsortedIcon size={18} data-folder="wishlist" className="shrink-0 text-deal" aria-hidden />
-          <FixedName>{WISHLIST_UNSORTED}</FixedName>
+          <span className="truncate font-semibold">{WISHLIST_UNSORTED}</span>
           {wishes(library.onWishlist)}
         </Link>
         {shown.map(({ group: g, level }) => {
@@ -328,17 +328,6 @@ export function GroupRail({ library, current, hints }: { library: Library; /** A
 
 const NEW = "border-dashed! border-line! text-left text-soft hover:border-link! hover:text-ink lg:hover:bg-faint";
 const SIDE = "min-h-7 rounded-control px-1.5 text-sm font-semibold text-link hover:underline aria-pressed:bg-tint aria-pressed:text-on-tint";
-
-/** The name of a fixed entry. The part in brackets tells the two apart, so it is smaller, to fit beside a large number. */
-function FixedName({ children }: { children: string }) {
-  const at = children.indexOf("(");
-  return (
-    <span className="truncate font-semibold">
-      {children.slice(0, at)}
-      <span className="text-[13px] font-medium tracking-tight">{children.slice(at)}</span>
-    </span>
-  );
-}
 
 /** One part of the column, in a box with its title. On small screens only its lines are left, in the strip. */
 function Part({ name, side, order = "", children }: { name: string; side?: ReactNode; order?: string; children: ReactNode }) {

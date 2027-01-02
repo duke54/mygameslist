@@ -4,7 +4,7 @@ import { Dashboard } from "../components/Dashboard";
 import { Folder } from "../components/Folder";
 import type { Say } from "../components/ui";
 import { api } from "../lib/api";
-import { WISHLIST_UNSORTED } from "../lib/folders";
+import { WISHLIST_ALL, WISHLIST_UNSORTED } from "../lib/folders";
 import { navigate } from "../lib/router";
 import type { Library } from "../lib/useLibrary";
 
@@ -25,7 +25,7 @@ export function WishlistPage({ library, unsorted = false, say }: Props & { unsor
       current={unsorted ? null : "all"}
       listed={listed}
       say={say}
-      header={(_, state) => <Dashboard library={library} name="Wishlist" note={unsorted ? "(unsorted)" : "(all)"} icon={<Icon size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
+      header={(_, state) => <Dashboard library={library} name={unsorted ? WISHLIST_UNSORTED : WISHLIST_ALL} icon={<Icon size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
       empty={
         <>
           <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a folder" : "The Steam wishlist is empty or private"}</p>

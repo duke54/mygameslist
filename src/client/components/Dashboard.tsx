@@ -47,8 +47,6 @@ export interface Action {
 export interface DashboardProps {
   library: Library;
   name: string;
-  /** A word after the name. */
-  note?: string;
   /** What the list is for, in a few words beside the name. */
   about?: string;
   /** Stands before the name. */
@@ -92,7 +90,7 @@ function readHeader(): { open: boolean; tab: TabKey } {
  * scrolls. The part with the tabs can be folded away, and all tabs have the same height, so that the list never jumps.
  */
 export function Dashboard(props: DashboardProps) {
-  const { library, name, note, about, icon, above = [], games, buy = false, actions = [], ready, say } = props;
+  const { library, name, about, icon, above = [], games, buy = false, actions = [], ready, say } = props;
   const { money } = library;
   const [{ open, tab: last }, setHeader] = useState(readHeader);
   const [tabs, setTabs] = useState(readTabs);
@@ -101,7 +99,7 @@ export function Dashboard(props: DashboardProps) {
   const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
   const head = usePinned("head");
-  useStatus(note ? `${name} ${note}` : name);
+  useStatus(name);
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
     setHeader(next);
@@ -134,7 +132,6 @@ export function Dashboard(props: DashboardProps) {
               )}
               <h1 className="truncate text-xl" title={name}>
                 {name}
-                {note && <span className="font-body text-base font-semibold text-soft"> {note}</span>}
                 {about && <span aria-hidden className={BESIDE.dash}> -</span>}
               </h1>
               {about && (
