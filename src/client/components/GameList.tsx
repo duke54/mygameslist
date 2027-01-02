@@ -115,7 +115,7 @@ export function GameList({ sections, heading, pinned = false, plans, display, se
           ))}
           {/* Takes the rest of the height, so that the titles of a short list stay in place down to the end of the page. */}
           {pinned && (
-            <tbody aria-hidden data-blank className="hidden h-full pinned:table-row-group">
+            <tbody aria-hidden data-blank className="h-full">
               <tr className="h-full">
                 <td colSpan={COLUMNS} className="p-0" />
               </tr>
