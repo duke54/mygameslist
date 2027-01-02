@@ -1,14 +1,14 @@
 import { useCallback } from "react";
 
 /**
- * The parts above a list stay in place while it scrolls: the toolbar, the name with its prices, the Collection, the sorting, the line with
+ * The parts above a list stay in place while it scrolls: the name with its prices, the Collection, the sorting, the line with
  * the filters in use and the sections, and the column titles. Each of them starts where the one above ends, so each reports its height
  * to the style sheet, which adds them up (see theme.css).
  */
 const LAP = 2;
-export type Pinned = "tools" | "head" | "box" | "sort" | "select";
+export type Pinned = "head" | "box" | "sort" | "select" | "bottom";
 
-/** A ref for one of the parts. Its height is 0 while it is not on the page. */
+/** A ref for one of the parts, or for the bar that appears at the bottom while games or folders are selected. Its height is 0 while it is not on the page. */
 export function usePinned(part: Pinned) {
   return useCallback((el: HTMLElement | null) => {
     if (!el) return;

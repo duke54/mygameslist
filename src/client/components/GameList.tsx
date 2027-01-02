@@ -170,14 +170,14 @@ function GridHead({ select, own, low, sorting, pinned }: { pinned: boolean; sele
           </th>
         )}
         {column("name", "Name", "text-left")}
-        {own && plain("Intention", "@max-lg:hidden")}
-        {own && plain("My tags", "@max-[1180px]:hidden")}
-        {column("reviews", "Reviews", "text-right @max-xl:hidden")}
-        {column("released", "Released", "text-right @max-[1300px]:hidden")}
         {column("discount", "Sale", "text-right @max-lg:hidden")}
-        {plain("Standard", "text-right! @max-[840px]:hidden")}
         {column("price", "Now", "text-right")}
-        {low && column("low", "Lowest", "text-right @max-[1240px]:hidden")}
+        {low && column("low", "Lowest", "text-right @max-[800px]:hidden")}
+        {plain("Standard", "text-right! @max-[800px]:hidden")}
+        {column("reviews", "Reviews", "text-right @max-xl:hidden")}
+        {own && plain("My tags", "@max-[1180px]:hidden")}
+        {column("released", "Released", "text-right @max-[1300px]:hidden")}
+        {own && plain("Intention", "@max-lg:hidden")}
         <th scope="col" className="@max-[1040px]:hidden">
           <span className="sr-only">Actions</span>
         </th>

@@ -6,6 +6,7 @@ import { ARRANGEMENTS, SORTS, type Arrangement, type SortKey } from "../lib/game
 import { usePinned } from "../lib/stack";
 import type { Library } from "../lib/useLibrary";
 import type { ViewState } from "../lib/view";
+import { FiltersButton } from "./FilterColumn";
 import { DisplayMenu } from "./ViewMenu";
 
 interface Props {
@@ -14,6 +15,8 @@ interface Props {
   /** How many filters are in use, for the button that small screens have in place of the filter column. */
   filters: number;
   onFilters: () => void;
+  /** The filter column is on the page, and has the button itself. */
+  filtering: boolean;
   /** Stands before the sorting, such as "Select all". */
   before?: ReactNode;
   /** Stands before the choice of the display, such as the totals. */
@@ -21,7 +24,7 @@ interface Props {
 }
 
 /** The order of the list and its look. What the list contains is decided in the filter column. */
-export function SortRow({ library, state, filters, onFilters, before, after }: Props) {
+export function SortRow({ library, state, filters, filtering, onFilters, before, after }: Props) {
   const { view, change } = state;
   const social = library.received.length > 0;
   const option = SORTS[view.sort];
@@ -82,6 +85,7 @@ export function SortRow({ library, state, filters, onFilters, before, after }: P
         {/* Ends the first row on phones. */}
         <span className="grow sm:hidden" />
         <DisplayMenu />
+        {!filtering && <FiltersButton count={filters} className="max-lg:hidden" onClick={onFilters} />}
         <span className="basis-full sm:hidden" />
       </div>
     </div>

@@ -18,17 +18,20 @@ import { Art, plural, type Say } from "./ui";
 export const DROP_COLLECTION = "collection";
 
 /** What is done with every game of the Collection in a window of its own, which the page opens. */
-export type GatheredAction = "move" | "recommend" | "ask" | "intend" | "tag";
+export type GatheredAction = "move" | "recommend" | "ask" | "intend" | "tag" | "share" | "alert";
 
 /** Phones begin with the thin line, which leaves the room to the list. */
 const unfolded = stored("collection-open", (saved) => (saved === null ? matchMedia("(width >= 64rem)").matches : saved === "1"), (open) => (open ? "1" : "0"));
 
 /**
  * The Collection: a place to gather games on impulse, before anything is decided about them. It is neither a folder nor an
- * intention, and asks for no knowledge of either. The same box stands below the title of every list. Folded, it is one
+ * intention, and asks for no knowledge of either. The same box stands directly above the games of every list, below the
+ * line with the sorting on phones.
+ * Every action of its menu ends the gathering: it puts the games in a folder or gives them an intention. Those after the
+ * line in the menu are the exceptions. Folded, it is one
  * line, which takes games in as well.
  */
-export function CollectionBox({ library, hidden, onShow, onAction, onTakeOut, say }: { library: Library; /** How many games of the list on the page are out of sight because they are in the Collection, 0 while they are shown, or null without any. */ hidden: number | null; onShow: () => void; onAction: (action: GatheredAction) => void; onTakeOut: (appids: number[]) => void; say: Say }) {
+export function CollectionBox({ library, hidden, onShow, onAction, onGet, onTakeOut, say }: { library: Library; /** How many games of the list on the page are out of sight because they are in the Collection, 0 while they are shown, or null without any. */ hidden: number | null; onShow: () => void; onAction: (action: GatheredAction) => void; /** Hears which games the guide has opened. */ onGet: (appids: number[]) => void; onTakeOut: (appids: number[]) => void; say: Say }) {
   const { collection, entries, money } = library;
   const open = unfolded.use();
   const roomy = useRoomy();
@@ -36,6 +39,15 @@ export function CollectionBox({ library, hidden, onShow, onAction, onTakeOut, sa
   const [dialog, setDialog] = useState<"alert" | "share" | null>(null);
   const games = collection.appids.flatMap((id) => entries.get(id) ?? []);
   const buying = useBuying("Collection", games, say);
+  const get = () => {
+    const { appids } = buying;
+    buying.start();
+    onGet(appids);
+  };
+  const getWithExtension = async () => {
+    const { appids } = buying;
+    if (await buying.withExtension!()) onGet(appids);
+  };
   const sum = total(games);
   const empty = games.length === 0;
   const row = open && !empty;
@@ -82,7 +94,7 @@ export function CollectionBox({ library, hidden, onShow, onAction, onTakeOut, sa
             {/* An alert or a link of an empty Collection can still be turned off. */}
             {(!empty || collection.alert || collection.shareSlug) && (
               <div className="flex shrink-0 items-center gap-1.5">
-                <button className="btn btn-small border-link px-2.5 text-sm text-link lg:min-h-8" disabled={buying.count === 0} onClick={buying.start} aria-label="Get games" title="Open the games of the Collection on Steam one after the other">
+                <button className="btn btn-small border-link px-2.5 text-sm text-link lg:min-h-8" disabled={buying.count === 0} onClick={get} aria-label="Get games" title="Open the games of the Collection on Steam one after the other. They move to the intention for that.">
                   <Gamepad2 size={16} aria-hidden />
                   <span className="@max-[540px]:hidden">Get games</span>
                 </button>
@@ -93,16 +105,19 @@ export function CollectionBox({ library, hidden, onShow, onAction, onTakeOut, sa
                   </button>
                   <Menu name="More for the Collection" className="btn btn-icon btn-small -ml-px rounded-l-none lg:min-h-8" label={roomy ? <ChevronDown size={16} aria-hidden /> : <Ellipsis size={16} aria-hidden />} closes>
                     <div className="grid min-w-56">
-                      {item(collection.alert ? "Change alert" : "Set alert", Bell, () => setDialog("alert"), empty && !collection.alert)}
-                      {item(collection.shareSlug ? "Shared link" : "Share", Link2, () => setDialog("share"), empty && !collection.shareSlug)}
+                      {item("Share", Link2, () => onAction("share"))}
+                      {item("Set alert", Bell, () => onAction("alert"))}
                       {item("Recommend", Send, () => onAction("recommend"))}
                       {item("Ask friends", Users, () => onAction("ask"))}
-                      {buying.openAll && item("Open all store pages", ExternalLink, buying.openAll)}
-                      {buying.withExtension && item("Get games with the extension", PanelRight, () => void buying.withExtension!(), buying.count === 0)}
-                      {placed && item(placed, hidden ? Eye : EyeOff, onShow)}
-                      <hr className="my-1 border-line" />
                       {item("Give an intention", Target, () => onAction("intend"))}
+                      {buying.withExtension && item("Get games with the extension", PanelRight, () => void getWithExtension(), buying.count === 0)}
+                      <hr className="my-1 border-line" />
+                      {buying.openAll && item("Open all store pages", ExternalLink, buying.openAll)}
                       {item("Tag", Tag, () => onAction("tag"))}
+                      {placed && item(placed, hidden ? Eye : EyeOff, onShow)}
+                      {/* Until January 2027 an alert and a link could belong to the Collection itself. */}
+                      {collection.alert && item("Alert on the Collection", Bell, () => setDialog("alert"), false)}
+                      {collection.shareSlug && item("Link to the Collection", Link2, () => setDialog("share"), false)}
                       {item("Empty the Collection", Eraser, () => onTakeOut(collection.appids))}
                     </div>
                   </Menu>

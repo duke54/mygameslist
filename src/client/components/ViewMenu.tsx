@@ -1,13 +1,15 @@
 import type { ReactNode } from "react";
-import { ChevronDown, GalleryHorizontal, LayoutGrid, Maximize2, SunMoon, Moon, PanelBottom, PanelLeft, Rows3, Shrink, Sun, Swords, Table2, Tags } from "lucide-react";
+import { ChevronDown, GalleryHorizontal, LayoutGrid, Maximize2, SunMoon, Moon, PanelBottom, PanelLeft, PanelTop, Rows3, Shrink, Sun, Swords, Table2, Tags } from "lucide-react";
 import { LAYOUTS, useDisplay, type Layout } from "../lib/display";
 import { changeTheme, CHOICES, THEMES, useTheme, type Theme } from "../lib/theme";
+import { ACTION_PLACES, useActionsPlace, type ActionsPlace } from "../lib/actionsPlace";
 import { PLACES, useTray, type TrayPlace } from "../lib/tray";
 import { Menu, MENU_ITEM } from "./Menu";
 
 const LAYOUT_ICONS = { rows: Rows3, cards: LayoutGrid, tiles: GalleryHorizontal, grid: Table2, chips: Tags } satisfies Record<Layout, unknown>;
 const THEME_ICONS = { system: SunMoon, light: Sun, dark: Moon, inventory: Swords } satisfies Record<Theme, unknown>;
 const PLACE_ICONS = { bottom: PanelBottom, left: PanelLeft } satisfies Record<TrayPlace, unknown>;
+const ACTION_ICONS = { bottom: PanelBottom, top: PanelTop } satisfies Record<ActionsPlace, unknown>;
 
 /** A line of a menu that chooses one of several things. */
 function Choice({ on, icon, name, onPick }: { on: boolean; icon: ReactNode; name: string; onPick: () => void }) {
@@ -69,6 +71,7 @@ export function DisplayMenu() {
 export function ViewMenu({ lists, className, ...rest }: { lists: boolean; className: string; label?: ReactNode; align?: "left" | "right"; accessKey?: string }) {
   const theme = useTheme();
   const [tray, changeTray] = useTray();
+  const [actions, placeActions] = useActionsPlace();
   return (
     <Menu name="View" className={className} label="View" align="right" {...rest}>
       <div role="menu" className="max-h-[calc(100dvh-80px)] w-60 overflow-y-auto pb-1">
@@ -81,6 +84,14 @@ export function ViewMenu({ lists, className, ...rest }: { lists: boolean; classN
         {lists && (
           <Part title="Lists">
             <LayoutChoices />
+          </Part>
+        )}
+        {lists && (
+          <Part title="Actions for selected games" className="max-lg:hidden">
+            {(Object.keys(ACTION_PLACES) as ActionsPlace[]).map((place) => {
+              const Icon = ACTION_ICONS[place];
+              return <Choice key={place} on={actions === place} icon={<Icon size={18} aria-hidden />} name={ACTION_PLACES[place]} onPick={() => placeActions(place)} />;
+            })}
           </Part>
         )}
         {lists && (

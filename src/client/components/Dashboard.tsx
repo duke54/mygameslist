@@ -1,4 +1,4 @@
-import { createContext, useContext, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { BellRing, ChevronDown, ChevronRight, ChevronUp, Ellipsis, ExternalLink, FolderPlus, PanelRight, PiggyBank, Settings2, Gamepad2, Square, SquareCheckBig, Tag, type LucideIcon } from "lucide-react";
 import type { Group } from "../../shared/types";
 import { percentOff } from "../../shared/money";
@@ -26,7 +26,7 @@ import { PriceSum } from "./PriceSum";
 import { Discount, PriceTag } from "./PriceTag";
 import { TABS, TabBar } from "./TabBar";
 import { TagDialog } from "./TagDialog";
-import { Art, Link, plural, TILE, type Say } from "./ui";
+import { Art, getText, Link, plural, TILE, type Say } from "./ui";
 
 /** Begins the names of drop places that tag the games, and of those that make a group inside another. */
 export const DROP_TAG = "tag:";
@@ -75,8 +75,8 @@ export interface DashboardProps {
  * which takes no height either, because the prices are three lines high. The letters of the classic design are narrower.
  */
 const BESIDE = CLASSIC
-  ? { box: "lg:@min-[820px]:flex lg:@min-[820px]:flex-1 lg:@min-[820px]:items-center", dash: "hidden lg:@min-[820px]:inline", about: "lg:@min-[820px]:ml-2 lg:@min-[820px]:min-w-28 lg:@min-[820px]:flex-1" }
-  : { box: "lg:@min-[1000px]:flex lg:@min-[1000px]:flex-1 lg:@min-[1000px]:items-center", dash: "hidden lg:@min-[1000px]:inline", about: "lg:@min-[1000px]:ml-2 lg:@min-[1000px]:min-w-28 lg:@min-[1000px]:flex-1" };
+  ? { box: "lg:@min-[960px]:flex lg:@min-[960px]:flex-1 lg:@min-[960px]:items-center", dash: "hidden lg:@min-[960px]:inline", about: "lg:@min-[960px]:ml-2 lg:@min-[960px]:min-w-28 lg:@min-[960px]:flex-1" }
+  : { box: "lg:@min-[1040px]:flex lg:@min-[1040px]:flex-1 lg:@min-[1040px]:items-center", dash: "hidden lg:@min-[1040px]:inline", about: "lg:@min-[1040px]:ml-2 lg:@min-[1040px]:min-w-28 lg:@min-[1040px]:flex-1" };
 
 /** Where the browser keeps whether the header is open, and its tab. */
 const KEY = "header";
@@ -86,9 +86,6 @@ function readHeader(): { open: boolean; tab: TabKey } {
   // The list matters most, so the header starts folded.
   return { open: state === "open", tab: Object.hasOwn(TABS, tab) ? (tab as TabKey) : "overview" };
 }
-
-/** Stands directly below the line with the name, such as the Collection. */
-export const BelowTitle = createContext<ReactNode>(null);
 
 /**
  * The top of every list. One line with the name, the prices and the actions is always there, also while the list
@@ -104,7 +101,6 @@ export function Dashboard(props: DashboardProps) {
   const buying = useBuying(name, ready ?? games, say);
   const sum = total(games);
   const head = usePinned("head");
-  const below = useContext(BelowTitle);
   useStatus(name);
   const turn = (next: { open: boolean; tab: TabKey }) => {
     localStorage.setItem(KEY, `${next.open ? "open" : "folded"} ${next.tab}`);
@@ -120,8 +116,9 @@ export function Dashboard(props: DashboardProps) {
   return (
     <>
       <div ref={head} data-top data-still data-blank role="region" aria-label={name} className="@container z-9 border-b border-line bg-page pinned:sticky pinned:top-(--top-head)">
-        <div data-blank data-address className="flex min-h-17 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1 lg:px-4">
-          <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5">
+        <div data-blank data-address className="flex min-h-17 flex-wrap items-center gap-x-4 gap-y-2 px-3 py-1 @min-xl:flex-nowrap lg:px-4">
+          {/* The prices follow the name directly, and the buttons stand at the far end. */}
+          <div className="flex min-w-0 flex-1 basis-40 items-center gap-2.5 @min-xl:flex-initial @min-xl:basis-auto">
             {icon}
             <div className={`min-w-0 ${about ? BESIDE.box : ""}`}>
               {above.length > 0 && (
@@ -152,7 +149,8 @@ export function Dashboard(props: DashboardProps) {
               </p>
             </div>
           </div>
-          <div className="flex items-center justify-between gap-x-5 gap-y-2 @max-[820px]:gap-x-2.5 @max-xl:flex-wrap @max-xl:order-1 @max-xl:w-full">
+          <span aria-hidden className="notch my-2 self-stretch @max-xl:hidden" />
+          <div className="flex items-center justify-between gap-x-5 gap-y-2 @max-[820px]:gap-x-2.5 @max-xl:order-1 @max-xl:w-full @max-xl:flex-wrap @min-xl:flex-1">
             <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />
             {(buy || named.length > 0) && (
               <div className={`flex items-center justify-between gap-5 ${named.length > 0 ? "@max-xl:grow" : ""}`}>
@@ -165,7 +163,7 @@ export function Dashboard(props: DashboardProps) {
                 {buy && (
                   <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
                     <Gamepad2 size={18} aria-hidden />
-                    {ready ? `Get ${buying.count.toLocaleString("en")} ready` : "Get these games"}
+                    {ready ? `Get ${buying.count.toLocaleString("en")} ready` : getText(buying.count)}
                   </button>
                 )}
               </div>
@@ -195,7 +193,6 @@ export function Dashboard(props: DashboardProps) {
           </div>
         </div>
       </div>
-      {below}
       {/* The tabs scroll away under the line above, so that they do not take the room of the list. */}
       {open && (
         <div data-still data-blank className="@container border-b border-line">

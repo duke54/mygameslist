@@ -228,29 +228,7 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
           {compact && <RecommendedMark entry={entry} />}
         </div>
       </td>
-      {onIntend && (
-        <td className={`${cell} max-w-[190px] min-w-[132px] @max-lg:hidden`}>
-          <Intention {...props} />
-        </td>
-      )}
-      {onIntend && (
-        <td className={`${cell} max-w-[180px] @max-[1180px]:hidden`}>
-          <span className="flex gap-1 overflow-hidden">
-            {entry.labels.slice(0, 2).map((label) => (
-              <span key={label} className="truncate rounded-control border border-line px-1.5 py-0.5 text-soft" title={label}>
-                {label}
-              </span>
-            ))}
-            {entry.labels.length > 2 && <span className="py-0.5 text-soft">+{entry.labels.length - 2}</span>}
-          </span>
-        </td>
-      )}
-      <td className={`${cell} text-right whitespace-nowrap @max-xl:hidden`} title={entry.reviews ? `${entry.reviews.label}, ${plural(entry.reviews.count, "review")}` : undefined}>
-        {compact ? entry.reviews && `${entry.reviews.percent}%` : <Score entry={entry} />}
-      </td>
-      <td className={`${cell} text-right whitespace-nowrap text-soft @max-[1300px]:hidden`}>{releaseText(entry)}</td>
       <td className={`${cell} text-right @max-lg:hidden`}>{price && price.discount > 0 && <Discount percent={price.discount} />}</td>
-      <td className={`${cell} text-right whitespace-nowrap text-soft @max-[840px]:hidden`}>{price && price.discount > 0 && <s>{price.regularText}</s>}</td>
       <td className={`${cell} text-right leading-tight whitespace-nowrap max-lg:pr-3`}>
         {/* Phones have no discount column, so the full size shows the discount here. */}
         {!compact && (
@@ -263,7 +241,29 @@ export const GridItem = memo(function GridItem(props: ItemProps) {
         </span>
         {price && low && price.final <= low.low && <span className="block text-xs font-semibold text-good">lowest</span>}
       </td>
-      {period !== null && <td className={`${cell} text-right whitespace-nowrap text-soft @max-[1240px]:hidden`}>{low && props.money(low.low)}</td>}
+      {period !== null && <td className={`${cell} text-right whitespace-nowrap text-soft @max-[800px]:hidden`}>{low && props.money(low.low)}</td>}
+      <td className={`${cell} text-right whitespace-nowrap text-soft @max-[800px]:hidden`}>{price && price.discount > 0 && <s>{price.regularText}</s>}</td>
+      <td className={`${cell} text-right whitespace-nowrap @max-xl:hidden`} title={entry.reviews ? `${entry.reviews.label}, ${plural(entry.reviews.count, "review")}` : undefined}>
+        {compact ? entry.reviews && `${entry.reviews.percent}%` : <Score entry={entry} />}
+      </td>
+      {onIntend && (
+        <td className={`${cell} max-w-[180px] @max-[1180px]:hidden`}>
+          <span className="flex gap-1 overflow-hidden">
+            {entry.labels.slice(0, 2).map((label) => (
+              <span key={label} className="truncate rounded-control border border-line px-1.5 py-0.5 text-soft" title={label}>
+                {label}
+              </span>
+            ))}
+            {entry.labels.length > 2 && <span className="py-0.5 text-soft">+{entry.labels.length - 2}</span>}
+          </span>
+        </td>
+      )}
+      <td className={`${cell} text-right whitespace-nowrap text-soft @max-[1300px]:hidden`}>{releaseText(entry)}</td>
+      {onIntend && (
+        <td className={`${cell} max-w-[190px] min-w-[132px] @max-lg:hidden`}>
+          <Intention {...props} />
+        </td>
+      )}
       <td className={`${cell} lg:pr-4 @max-[1040px]:hidden`}>
         <Actions {...props} small={compact} />
       </td>

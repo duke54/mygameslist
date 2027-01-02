@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from "react";
+import { useState, type FormEvent, type ReactNode } from "react";
 import { Send, X } from "lucide-react";
 import { LIMITS } from "../../shared/types";
 import type { Library } from "../lib/useLibrary";
@@ -16,6 +16,8 @@ interface Props {
   asking?: boolean;
   /** Profile IDs of friends who are ticked at the start. */
   to?: string[];
+  /** Draws a part that puts the games in a folder, which has to happen before they are sent. */
+  step?: { done: boolean; draw: (appids: number[]) => ReactNode };
   say: (message: string) => void;
   /** Hears which games were sent. */
   onDone?: (appids: number[]) => void;
@@ -29,7 +31,7 @@ const WORDS = {
 };
 
 /** Recommends one or more games to one or more friends, or asks them to get the games together. */
-export function RecommendDialog({ library, appids = [], names = {}, asking = false, to = [], say, onDone, onClose }: Props) {
+export function RecommendDialog({ library, appids = [], names = {}, asking = false, to = [], step, say, onDone, onClose }: Props) {
   const { friends, entries, actions } = library;
   const sent: { appid: number; to: string }[] = asking ? library.asks.sent.map((s) => ({ appid: s.appid, to: s.friend })) : library.sent;
   const words = WORDS[asking ? "ask" : "recommend"];
@@ -99,7 +101,7 @@ export function RecommendDialog({ library, appids = [], names = {}, asking = fal
             {games.map((g) => (
               <li key={g.appid} className="chip max-w-full pr-0 text-ink">
                 <span className="truncate">{g.name}</span>
-                <button type="button" className="shrink-0 rounded-full p-2 hover:text-link touch:p-3" aria-label={`Leave out ${g.name}`} onClick={() => setGames((list) => list.filter((x) => x.appid !== g.appid))}>
+                <button type="button" disabled={step?.done} className="shrink-0 rounded-full p-2 disabled:invisible hover:text-link touch:p-3" aria-label={`Leave out ${g.name}`} onClick={() => setGames((list) => list.filter((x) => x.appid !== g.appid))}>
                   <X size={14} aria-hidden />
                 </button>
               </li>
@@ -145,7 +147,8 @@ export function RecommendDialog({ library, appids = [], names = {}, asking = fal
           </label>
           <textarea id="recommend-note" className="field min-h-20 py-2" maxLength={LIMITS.noteLength} value={note} onChange={(e) => setNote(e.target.value)} placeholder={words.note} />
         </div>
-        <button className="btn btn-primary w-full" disabled={busy || chosen.size === 0 || games.length === 0 || tooMany}>
+        {!tooMany && step?.draw(games.map((g) => g.appid))}
+        <button className="btn btn-primary w-full" disabled={busy || step?.done === false || chosen.size === 0 || games.length === 0 || tooMany}>
           <Send size={18} aria-hidden />
           {chosen.size ? `${asking ? "Ask" : "Send to"} ${plural(chosen.size, "friend")}` : "Choose at least one friend"}
         </button>

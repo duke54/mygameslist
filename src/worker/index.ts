@@ -498,6 +498,16 @@ app.put("/api/areas/target", async (c) => {
   return done ? c.body(null, 204) : c.json({ error: "not_found" }, 404);
 });
 
+/** Sets the prices that several games wait for at once. */
+app.put("/api/areas/targets", async (c) => {
+  const { targets } = await readJson(c);
+  const pairs = Array.isArray(targets) && targets.length <= LIMITS.areaGames ? (targets as unknown[]) : [];
+  const ids = parseIds(pairs.map((pair) => (Array.isArray(pair) ? pair[0] : null)), LIMITS.areaGames);
+  if (!ids || pairs.length === 0 || !pairs.every((pair) => isWhole((pair as unknown[])[1], 0, LIMITS.alertTotal))) return c.json({ error: "bad_request" }, 400);
+  await intentions.setTargets(c.env.DB, c.var.steamId, pairs as [number, number][]);
+  return c.body(null, 204);
+});
+
 app.patch("/api/areas/:id", async (c) => {
   const area = await intentions.getArea(c.env.DB, c.var.steamId, c.req.param("id"));
   if (!area) return c.json({ error: "not_found" }, 404);

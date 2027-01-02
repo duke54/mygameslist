@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { Group } from "../../src/shared/types";
-import { besides, dropGroup, groupOfGames, moveGames, newGroupName, pathName, placeGroup, placesOf, whereAre } from "../../src/client/lib/folders";
+import { besides, dropGroup, freeName, groupOfGames, moveGames, newGroupName, pathName, placeGroup, placesOf, whereAre } from "../../src/client/lib/folders";
 import { branch, canLieIn, hasRoom, tree } from "../../src/shared/tree";
 
 const group = (id: string, appids: number[], parent: string | null = null): Group => ({ id, name: id, parent, appids, shareSlug: null, alert: null, icon: null });
@@ -27,6 +27,12 @@ describe("folders", () => {
     expect(named()).toBe("New folder 1");
     expect(named("Weekend", "New folder", "New folders 7")).toBe("New folder 1");
     expect(named("New folder 1", "new folder 3")).toBe("New folder 4");
+  });
+
+  it("adds a number to a name that is in use", () => {
+    const named = (wanted: string, ...names: string[]) => freeName(names.map((name) => ({ ...group(name, []), name })), wanted);
+    expect(named("5 Shared with Friends", "Weekend")).toBe("5 Shared with Friends");
+    expect(named("5 Shared with Friends", "5 shared with friends", "5 Shared with Friends 2")).toBe("5 Shared with Friends 3");
   });
 
   it("remembers every place, so that a move can be undone", () => {

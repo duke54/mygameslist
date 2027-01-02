@@ -164,7 +164,7 @@ export function SavingsPage({ library, say }: { library: Library; say: Say }) {
         <div className="panel mt-4 p-8 text-center">
           <PiggyBank size={40} className="mx-auto text-good" aria-hidden />
           <p className="mt-3 text-lg font-semibold">No games acquired yet</p>
-          <p className="mx-auto mt-2 max-w-[55ch] text-soft">Open a folder and choose "Get these games". The prices of that day are kept, and the savings appear once Steam shows that the games were acquired.</p>
+          <p className="mx-auto mt-2 max-w-[55ch] text-soft">Open a folder and choose the button with the number of its games, such as "Get 12 games". The prices of that day are kept, and the savings appear once Steam shows that the games were acquired.</p>
           <Link to="/" className="btn btn-primary mt-5">
             Go to the wishlist
           </Link>

@@ -73,7 +73,7 @@
   .btn-small {
     @apply min-h-9 min-w-9 touch:min-h-11 touch:min-w-11;
   }
-  /* A button with its name below the icon, as in the toolbar of a desktop program. */
+  /* A button with its name below the icon, for the actions on phones. */
   .tool {
     @apply inline-flex h-13 min-w-16 shrink-0 max-lg:min-w-0 max-lg:px-0 flex-col items-center justify-center gap-1 rounded-control px-1.5 text-xs font-semibold whitespace-nowrap transition-colors duration-150 disabled:cursor-default disabled:opacity-45 aria-pressed:bg-tint aria-pressed:text-on-tint;
   }
@@ -142,11 +142,22 @@
    * pixels. They do so before the list scrolls as well, so that nothing moves when it begins to.
    */
   @media (width >= 64rem) and (height >= 36rem) {
-    [data-top]:not(thead, [role="toolbar"]) {
+    [data-top]:not(thead) {
       margin-top: -2px;
     }
     [data-top]:has(+ [data-drop="list"]) {
       margin-bottom: -2px;
+    }
+  }
+  /* A line between two parts of the same row, pressed into the surface. */
+  .notch {
+    @apply w-px shrink-0;
+    background: var(--color-line);
+    box-shadow: 1px 0 color-mix(in srgb, white 45%, var(--color-page));
+    [data-theme="dark"] &,
+    [data-theme="inventory"] & {
+      background: color-mix(in srgb, black 45%, var(--color-page));
+      box-shadow: 1px 0 var(--color-line);
     }
   }
   /* Borders of a table do not move with titles that stay in place, so a shadow draws the line. */

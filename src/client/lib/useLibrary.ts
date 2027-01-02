@@ -442,6 +442,13 @@ export function useLibrary(me: Me, say: Say) {
         if (done) setAreas((list) => list.map((a) => (a.games.some((g) => g.appid === appid) ? { ...a, games: a.games.map((g) => (g.appid === appid ? { ...g, target } : g)) } : a)));
         return done;
       },
+      /** The prices that several games wait for. */
+      async setTargets(targets: [appid: number, target: number][]) {
+        const wanted = new Map(targets);
+        const done = await attemptChange(api.setTargets(targets).then(() => true));
+        if (done) setAreas((list) => list.map((a) => ({ ...a, games: a.games.map((g) => ({ ...g, target: wanted.get(g.appid) ?? g.target })) })));
+        return done;
+      },
       async ask(appids: number[], to: string[], note: string) {
         const list = await attemptChange(api.ask(appids, to, note));
         if (list) setAsks(list);

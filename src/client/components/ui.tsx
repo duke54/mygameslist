@@ -144,6 +144,9 @@ export function plural(count: number, one: string, many = `${one}s`) {
   return `${count.toLocaleString("en")} ${count === 1 ? one : many}`;
 }
 
+/** The button that opens a list of games on Steam names how many of them Steam offers at the moment. */
+export const getText = (count: number) => (count ? `Get ${plural(count, "game")}` : "Get games");
+
 /** A small box that can be pressed, such as a group in the header. */
 export const TILE = "flex min-h-14 min-w-0 items-center gap-2.5 rounded-control border border-line bg-raised/50 px-3 py-1.5 text-left hover:border-link";
 

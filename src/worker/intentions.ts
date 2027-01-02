@@ -102,6 +102,18 @@ export async function setTarget(db: D1Database, steamId: string, appid: number, 
   return row !== null;
 }
 
+/** Sets the prices that several games wait for, as pairs of a game and its price. Games without an intention are left alone. */
+export async function setTargets(db: D1Database, steamId: string, targets: [appid: number, target: number][]) {
+  const { results } = await db
+    .prepare(
+      `UPDATE area_games SET target = (SELECT value ->> 1 FROM json_each(?2) WHERE value ->> 0 = area_games.appid)
+       WHERE steam_id = ?1 AND appid IN (SELECT value ->> 0 FROM json_each(?2)) RETURNING area_id`,
+    )
+    .bind(steamId, JSON.stringify(targets))
+    .all<{ area_id: string }>();
+  for (const area of new Set(results.map((r) => r.area_id))) await startFresh(db, area);
+}
+
 /**
  * Treats prices that are low enough right now as known. Called after a change by the person, who is looking
  * at the prices at that moment and needs no message about them.

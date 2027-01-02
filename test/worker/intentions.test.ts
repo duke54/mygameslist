@@ -167,6 +167,14 @@ describe("intentions", () => {
     expect((await send("PUT", "/api/areas/target", { appid: 2, target: -1 })).status).toBe(400);
   });
 
+  it("waits for the prices of several games that are set at once", async () => {
+    await place("price", [1, 2, 3]);
+    expect((await send("PUT", "/api/areas/targets", { targets: [[1, 500], [2, 700], [9, 100]] })).status).toBe(204);
+    const { games } = await area("price");
+    expect(games.map((g) => [g.appid, g.target])).toEqual([[1, 500], [2, 700], [3, null]]);
+    for (const targets of [null, [[1, -1]], [["1", 5]], [1], []]) expect((await send("PUT", "/api/areas/targets", { targets })).status).toBe(400);
+  });
+
   it("does not report what was already true when the game was placed, and stays silent in quiet hours", async () => {
     await send("PATCH", `/api/areas/${(await area("price")).id}`, { percent: 50 });
     await place("price", [3]);

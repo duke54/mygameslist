@@ -1,4 +1,5 @@
 import type { Group } from "../../shared/types";
+import { sameName } from "../../shared/names";
 import { inside, pathTo } from "../../shared/tree";
 
 /** The top of the tree, which lists every game of the Steam wishlist. All groups lie below it. */
@@ -72,6 +73,15 @@ export function moveGames(groups: Group[], appids: number[], to: FolderId): Grou
     }
     return g.appids.some((id) => moving.has(id)) ? { ...g, appids: g.appids.filter((id) => !moving.has(id)) } : g;
   });
+}
+
+/** The name, with a number after it when a folder has it already. */
+export function freeName(groups: Group[], name: string): string {
+  const taken = (wanted: string) => groups.some((g) => sameName(g.name, wanted));
+  if (!taken(name)) return name;
+  let n = 2;
+  while (taken(`${name} ${n}`)) n += 1;
+  return `${name} ${n}`;
 }
 
 /** The name of a group made by dropping games: "New folder 1", then one more than the highest number in use. */

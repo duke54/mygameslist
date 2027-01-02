@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { ChevronDown, ListFilter, Minus, Save, Search, Undo2, X } from "lucide-react";
+import { ChevronDown, ListFilter, Minus, Save, Search, SlidersHorizontal, Undo2, X } from "lucide-react";
 import { GAME_KINDS, PERIODS, SYSTEMS, type DynamicGroup, type Period } from "../../shared/types";
 import { LANGUAGE_NAMES } from "../../shared/languages";
 import { PERIOD_NAMES, REPLY_TEXT, type Criterion } from "../lib/criteria";
@@ -16,8 +16,8 @@ export interface FilterProps {
   library: Library;
   /** The games that the filters apply to. */
   entries: Entry[];
-  /** "recommended" has its own choice of friends. "dynamic" and "intention" draw from every folder. */
-  kind: "folder" | "recommended" | "dynamic" | "intention";
+  /** "recommended" has its own choice of friends. Only "folder" does not draw from every folder. */
+  kind: "folder" | "wishlist" | "recommended" | "dynamic" | "intention";
   state: ViewState;
   criteria: Criterion[];
   /** Set for the page of a dynamic list. */
@@ -39,7 +39,10 @@ const REVIEWS = [70, 80, 90, 95];
 
 const toggled = <T,>(list: readonly T[], value: T) => (list.includes(value) ? list.filter((x) => x !== value) : [...list, value]);
 
-/** Everything that decides which games the list contains, in the order and with the names of Steam's search. Sorting has its own row. */
+/**
+ * Everything that decides which games the list contains. What the person has added comes first, then Steam's own facts, in the
+ * order and with the names of Steam's search. Sorting has its own row.
+ */
 export function FilterColumn({ library, entries, kind, state, criteria, dynamic, hasInner, onSave, onSaveAs, spread = false }: FilterProps) {
   const { filter, clear, change, reset, edited } = state;
   const { filters: f, period } = state.view;
@@ -112,33 +115,7 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
       </div>
 
       <div className={spread ? "gap-x-7 sm:columns-2 lg:columns-3 [&>*]:break-inside-avoid" : "grid grid-cols-[minmax(0,1fr)]"}>
-      <Fold id="price" title="Filter by price" used={used(f.maxPrice !== null) + used(f.onSale) + used(f.hideFree) + used(f.minDiscount !== null) + used(f.atLow)} open>
-        <PriceLimit highest={highest} value={f.maxPrice} money={library.money} onChange={(maxPrice) => filter({ maxPrice })} />
-        <hr className="my-1.5 border-line" />
-        <Check label="On sale" checked={f.onSale} onChange={(onSale) => filter({ onSale })} />
-        <Check label="Hide free to play items" checked={f.hideFree} onChange={(hideFree) => filter({ hideFree })} />
-        <DiscountSteps value={f.minDiscount} onChange={(minDiscount) => filter({ minDiscount })} />
-        <Check label="At its lowest price" checked={f.atLow} onChange={(atLow) => filter({ atLow })} />
-        <Pick label="Lowest price" hidden value={period} options={PERIODS.map((p) => [p, PERIOD_NAMES[p]])} onChange={(v) => change({ period: v as Period })} />
-        {!library.loading && known < priced.length && (
-          <p className="mt-1.5 text-xs text-soft">
-            {library.importing ? "Importing past prices…" : `${known === 0 ? "No game has" : `${plural(known, "game")} of ${priced.length.toLocaleString("en")} ${known === 1 ? "has" : "have"}`} ${period === "sale" ? "an earlier sale" : "an earlier price"} on record.`}
-          </p>
-        )}
-      </Fold>
-
-      <Fold id="reviews" title="Filter by user reviews" used={used(f.minReviews !== null)}>
-        {REVIEWS.map((n) => (
-          <Check key={n} label={`${n}% positive or more`} checked={f.minReviews === n} onChange={(on) => filter({ minReviews: on ? n : null })} />
-        ))}
-      </Fold>
-
-      <Fold id="tags" title="Filter by tag" used={f.tags.length + f.notTags.length} open>
-        <Long items={common.tags} short={SHORT.tags} chosen={[...f.tags, ...f.notTags]} find="search for more tags">
-          {({ id, name }) => <Check key={id} label={name} count={counts.tags.get(id) ?? 0} checked={f.tags.includes(id)} onChange={() => tagFlip.want(id)} refused={f.notTags.includes(id)} onRefuse={() => tagFlip.refuse(id)} />}
-        </Long>
-      </Fold>
-
+      <Part title="Added on this site" spread={spread} />
       <Fold id="labels" title="Filter by my tags" used={f.labels.length + f.notLabels.length} open>
         {Object.keys(labels).length === 0 && <p className="py-1 text-sm text-soft">Tags of one's own appear here. Select games in the list, then choose "Tag".</p>}
         <Long items={Object.keys(labels).map((label) => ({ id: label, name: label }))} short={SHORT.labels} chosen={[...f.labels, ...f.notLabels]} find="search for more tags">
@@ -185,6 +162,34 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
           )}
         </Fold>
       )}
+
+      <Part title="From Steam" spread={spread} />
+      <Fold id="price" title="Filter by price" used={used(f.maxPrice !== null) + used(f.onSale) + used(f.hideFree) + used(f.minDiscount !== null) + used(f.atLow)} open>
+        <PriceLimit highest={highest} value={f.maxPrice} money={library.money} onChange={(maxPrice) => filter({ maxPrice })} />
+        <hr className="my-1.5 border-line" />
+        <Check label="On sale" checked={f.onSale} onChange={(onSale) => filter({ onSale })} />
+        <Check label="Hide free to play items" checked={f.hideFree} onChange={(hideFree) => filter({ hideFree })} />
+        <DiscountSteps value={f.minDiscount} onChange={(minDiscount) => filter({ minDiscount })} />
+        <Check label="At its lowest price" checked={f.atLow} onChange={(atLow) => filter({ atLow })} />
+        <Pick label="Lowest price" hidden value={period} options={PERIODS.map((p) => [p, PERIOD_NAMES[p]])} onChange={(v) => change({ period: v as Period })} />
+        {!library.loading && known < priced.length && (
+          <p className="mt-1.5 text-xs text-soft">
+            {library.importing ? "Importing past prices…" : `${known === 0 ? "No game has" : `${plural(known, "game")} of ${priced.length.toLocaleString("en")} ${known === 1 ? "has" : "have"}`} ${period === "sale" ? "an earlier sale" : "an earlier price"} on record.`}
+          </p>
+        )}
+      </Fold>
+
+      <Fold id="reviews" title="Filter by user reviews" used={used(f.minReviews !== null)}>
+        {REVIEWS.map((n) => (
+          <Check key={n} label={`${n}% positive or more`} checked={f.minReviews === n} onChange={(on) => filter({ minReviews: on ? n : null })} />
+        ))}
+      </Fold>
+
+      <Fold id="tags" title="Filter by tag" used={f.tags.length + f.notTags.length} open>
+        <Long items={common.tags} short={SHORT.tags} chosen={[...f.tags, ...f.notTags]} find="search for more tags">
+          {({ id, name }) => <Check key={id} label={name} count={counts.tags.get(id) ?? 0} checked={f.tags.includes(id)} onChange={() => tagFlip.want(id)} refused={f.notTags.includes(id)} onRefuse={() => tagFlip.refuse(id)} />}
+        </Long>
+      </Fold>
 
       <Fold id="kinds" title="Show selected types" used={f.kinds.length}>
         {GAME_KINDS.map((k) => (
@@ -245,6 +250,11 @@ export function FilterColumn({ library, entries, kind, state, criteria, dynamic,
   );
 }
 
+/** Sets what the person has added apart from what Steam knows about the games. */
+function Part({ title, spread }: { title: string; spread: boolean }) {
+  return <h3 className={`filter-part border-t border-line bg-head py-1.5 font-body text-sm font-bold break-after-avoid ${spread ? "px-2" : "-mx-3 px-3.5"}`}>{title}</h3>;
+}
+
 const OPEN = "filters-open";
 const readOpen = (): Record<string, boolean> => {
   try {
@@ -263,7 +273,7 @@ function Fold({ id, title, used, open: first = false, children }: { id: string; 
   };
   return (
     <section className="min-w-0 border-t border-line">
-      <h3 className="font-body text-sm font-semibold">
+      <h4 className="font-body text-sm font-semibold">
         <button className="flex min-h-9 w-full items-center gap-2 px-0.5 text-left hover:text-link touch:min-h-11" aria-expanded={open} onClick={turn}>
           <span className="min-w-0 flex-1">{title}</span>
           {used > 0 && (
@@ -274,7 +284,7 @@ function Fold({ id, title, used, open: first = false, children }: { id: string; 
           )}
           <ChevronDown size={16} className={`shrink-0 text-soft ${open ? "rotate-180" : ""}`} aria-hidden />
         </button>
-      </h3>
+      </h4>
       {open && <div className="px-1.5 pb-2.5">{children}</div>}
     </section>
   );
@@ -405,15 +415,30 @@ function PriceLimit({ highest, value, money, onChange }: { highest: number; valu
   );
 }
 
-/** The column beside the list. It stays in view and scrolls on its own. */
-export function FilterAside(props: FilterProps) {
+/** The column beside the list. It stays in view and scrolls on its own, below the button that hides it. */
+export function FilterAside({ onHide, ...props }: FilterProps & { onHide: () => void }) {
   return (
     <aside data-still aria-label="Filters" className="self-stretch border-l border-line bg-panel">
-      <div className="sticky top-(--top-head) max-h-[calc(100dvh-var(--top-head)-var(--tray)-var(--nav))] overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
-        <FilterColumn {...props} />
-        <AdSpace place="filters" />
+      <div className="sticky top-(--bar) flex max-h-[calc(100dvh-var(--bar)-max(var(--tray),0px)-max(var(--h-bottom,0px),0px)-var(--nav))] flex-col">
+        <div className="filter-head flex min-h-10 shrink-0 items-center border-b border-line px-3">
+          <FiltersButton count={props.criteria.length} on onClick={onHide} />
+        </div>
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-3 [scrollbar-width:thin]">
+          <FilterColumn {...props} />
+          <AdSpace place="filters" />
+        </div>
       </div>
     </aside>
+  );
+}
+
+/** Shows or hides the column. It stands above the column, and at the end of the line with the sorting while that is hidden. */
+export function FiltersButton({ count, on = false, className = "", onClick }: { count: number; on?: boolean; className?: string; onClick: () => void }) {
+  return (
+    <button className={`btn btn-small gap-1.5 px-2.5 text-sm aria-pressed:bg-tint aria-pressed:text-on-tint ${className}`} aria-pressed={on} title={on ? "Hide the filters" : "Show the filters"} onClick={onClick}>
+      <SlidersHorizontal size={16} aria-hidden />
+      Filters{count > 0 && ` (${count.toLocaleString("en")})`}
+    </button>
   );
 }
 

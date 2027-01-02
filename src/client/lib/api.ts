@@ -149,6 +149,7 @@ export const api = {
   placeInArea: (id: string, appids: number[]) => send<Area>("POST", `/api/areas/${id}/games`, { appids }),
   removeFromAreas: (appids: number[]) => send<void>("DELETE", "/api/areas/games", { appids }),
   /** In the smallest currency unit. Null returns to the rule of the area. */
+  setTargets: (targets: [appid: number, target: number][]) => send<void>("PUT", "/api/areas/targets", { targets }),
   setTarget: (appid: number, target: number | null) => send<void>("PUT", "/api/areas/target", { appid, target }),
   asks: () => send<Asks>("GET", "/api/asks"),
   ask: (appids: number[], friends: string[], note: string) => send<Asks>("POST", "/api/asks", { appids, friends, note }),

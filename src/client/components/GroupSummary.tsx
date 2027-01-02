@@ -5,7 +5,7 @@ import { formatDate } from "../lib/dates";
 import { total } from "../lib/games";
 import { useBuying } from "../lib/useBuying";
 import { OpenPages } from "./OpenPages";
-import { plural, type Say } from "./ui";
+import { getText, plural, type Say } from "./ui";
 import { Discount } from "./PriceTag";
 
 interface Props {
@@ -44,7 +44,7 @@ export function GroupSummary({ name, games, money, say }: Props) {
       <div className="mt-6 flex w-full flex-wrap gap-2.5 max-sm:[&>*]:w-full">
         <button className="btn btn-primary min-h-12 px-6 text-lg" disabled={buying.count === 0} onClick={buying.start}>
           <Gamepad2 size={20} aria-hidden />
-          Get these games
+          {getText(buying.count)}
         </button>
         {buying.withExtension && (
           <button className="btn min-h-12 px-5" disabled={buying.count === 0} onClick={buying.withExtension}>

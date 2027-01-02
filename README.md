@@ -20,7 +20,7 @@ A website that turns a Steam wishlist into a plan, in three steps:
 - Has a light and a dark look, and an "Inventory" look in the style of a role-playing game.
 - Splits the list into sections, such as price ranges or Steam tags. A menu of the section titles leads to each of them, and any section can be saved as a folder.
 - Works like a desktop program. Each game is on the wishlist or in one folder at a time, and folders can lie inside folders. Games are dragged from folder to folder, several at once after drawing a box around them.
-- Gathers games in a "Collection", a dotted box below the title of every list, before anything is decided about them. Everything that can be done with a folder can be done with these games at once.
+- Gathers games in a "Collection", a dotted box directly above the games of every list, before anything is decided about them. Everything that can be done with a folder can be done with these games at once.
 - Gives each person a profile with a picture, colour, short text and favourite games.
 - Connects friends through an invitation link. Games can be recommended to several friends at once, with a note.
 - Sorts, filters and splits recommended games by the friend who recommended them.
@@ -119,6 +119,8 @@ Everything done with a folder includes the folders inside it: totals, alerts, sh
 
 Filters decide what a list contains, and sorting only the order in which it is read. Several tags, features, players or accessibility choices must all match. One match is enough among types, operating systems, languages and Deck results. This is how Steam's search combines them. The minus sign beside a tag leaves its games out. Steam does not tell other sites which items a person ignores, so that filter is missing. The names and numbers of Steam's features are in `src/client/lib/facets.ts`.
 
+The filters have two sections. "Added on this site" comes first and holds what the person has made here: own tags, intentions, folders, and recommendations of friends. "From Steam" holds everything that Steam knows about the games.
+
 "Save filters as dynamic list" is at the top of the filters. "New dynamic list" in the left column opens a window with a name and every filter. The games of such a list join and leave by themselves and stay in the folders they are in. Games cannot be dropped on a dynamic list, but can be dragged from it to a folder. Alerts and shared links are for normal folders only.
 
 "Lowest price" sets what a price is compared with:
@@ -129,7 +131,7 @@ Filters decide what a list contains, and sorting only the order in which it is r
 
 A game takes part once more than one price is on record for it. Without imported prices, that is after its price has changed for the first time.
 
-The top of a list stays in place while the list scrolls below it: the toolbar, the name with its prices, the Collection, the sorting, the line with "Select all", the section titles and the column titles. Each part reports its height (`src/client/lib/stack.ts`), and `theme.css` adds them up. On phones and in low windows only the line with "Select all", the section titles and the column titles stay.
+The top of a list stays in place while the list scrolls below it: the name with its prices, the Collection, the sorting, the line with "Select all", the section titles and the column titles. Each part reports its height (`src/client/lib/stack.ts`), and `theme.css` adds them up. On phones and in low windows only the line with "Select all", the section titles and the column titles stay.
 
 ## Intentions
 
@@ -144,7 +146,7 @@ Everyone starts with four areas. Their titles, order and number can be changed, 
 | Wait for a lower price | Wait for a lower price | Prices are checked every hour. A message follows once the price is below that of the day of placing, at a chosen discount, or at an amount set for that game. An even lower price is reported again |
 | Decide later | Not sure yet | Nothing. The games only stay together |
 
-A game is given an intention by dragging it onto the bar, with "Decide…" in its row, with "Intention" in the toolbar for several games, or in the game's window. Games that were acquired leave their intention. Lists can be filtered and split by intention.
+A game is given an intention by dragging it onto the bar, with "Decide…" in its row, with "Intention" for several selected games, or in the game's window. Games that were acquired leave their intention. Lists can be filtered and split by intention.
 
 The folders and the intentions are two structures of the same kind, side by side. Every game is somewhere in both: in a folder or on the wishlist, and in an intention or in none. Games without an intention have no list of their own there, because the lists of the first structure show them. The intention belongs to the folder, not to the game: choosing one for a game in the column "Intention" puts the game into that folder.
 
@@ -158,13 +160,23 @@ The rules are in `src/shared/intentions.ts` and `src/worker/intentions.ts`.
 
 ## The Collection
 
-The Collection is for everyone who wants to follow a hunch first and organize later, or never. Games are dragged into a dotted box that stands directly below the title of every list of games, without a folder or an intention to choose. It is neither of these two, so it is not listed among them. There is one Collection, the same on every list and on every device of the person.
+The Collection is for everyone who wants to follow a hunch first and organize later, or never. Games are dragged into a dotted box that stands directly above the line with "Select all" of every list of games, without a folder or an intention to choose. It is neither of these two, so it is not listed among them. There is one Collection, the same on every list and on every device of the person.
 
 - The box shows a picture of each game, and the number and the total price of all. Folded, it is one line, which takes games in as well. It stays in view while the list scrolls. In small windows only the folded line does.
-- "Get games" opens them on Steam one after the other. "Move to folder" puts them in a folder, and its menu holds "Set alert", "Share", "Recommend", "Ask friends", "Open all store pages", "Give an intention", "Tag" and "Empty the Collection".
 - Gathering decides nothing: a game keeps its folder, its tags and its intention. Like games with an intention it is not shown in lists, and "… placed, show" in the box shows those that belong to the list on the page.
-- A decision ends it: a game that is moved to a folder or is given an intention leaves the Collection. Once friends were asked, the games wait in the intention "Get with friends". "Undo" puts them back.
-- An alert and a shared link follow the Collection as it is at the moment.
+- A decision ends it: a game that is moved to a folder or is given an intention leaves the Collection. "Undo" puts it back. Every action leads to one of the two, so that gathered games end up in the structure without any knowledge of it:
+
+| Action | Where the games go |
+| --- | --- |
+| Get games | The intention "Get first". Games that Steam does not offer yet stay |
+| Move to folder, Give an intention | The chosen one |
+| Share | A new folder, such as "5 Shared with Friends". "Create a link" is off until the folder is saved |
+| Recommend | A new folder, such as "5 Recommended to Friends", before it is sent |
+| Ask friends | The intention "Get with friends" |
+| Set alert, for each game | The intention "Wait for a lower price", with any lower price or the lowest recorded one |
+| Set alert, for all together | A new folder, such as "5 Watched for a Low Total", before the alert is saved |
+
+The exceptions stand last in the menu, after a line: "Open all store pages", "Tag", "… placed, show" and "Empty the Collection". An intention of that kind that was removed is made again. The suggested names can be changed (`src/client/components/SaveFolder.tsx`). An alert or a link that was set on the Collection itself before this rule can still be changed there.
 
 It is stored as a row of its own kind in the table of the folders (`collection` in `migrations/0011_collection.sql`), so that alerts and shared links need no second way. `listGroups` in `src/worker/store.ts` leaves it out. Earlier versions kept it in the browser; such a Collection moves into the account at the next visit. The box is `src/client/components/CollectionBox.tsx`.
 
@@ -187,6 +199,8 @@ It is stored as a row of its own kind in the table of the folders (`collection` 
 A box starts on empty parts of the page and on the background of a game. Dragging from a game's image or title moves the game instead. With Shift or Ctrl held down, a box can start anywhere.
 
 In the column of folders, a box starts beside the text of a folder or on the empty page around the column. Dragging the icon or the text moves the folder, together with the other selected ones. After "Select", a box starts on every folder that is not selected. A box also selects the folders in the header and in the list. One that touches both games and folders selects the games.
+
+The actions for selected games appear only while games are selected, in a bar at the bottom like the one for selected folders. "View" can put them in a line above the column names instead. Phones always have the bar.
 
 The games of selected folders can be opened on Steam in one go. The folders can also be moved into another folder, merged, given an icon, recommended or deleted together. A tag that is dropped on a selected game goes to every selected one.
 
@@ -234,7 +248,7 @@ A click on a game's title opens its page above the list. The list keeps its plac
 
 ## Getting the games of a folder
 
-"Get these games" on a folder page opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The person presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
+"Get 12 games" on a folder page, with the number of games that Steam offers at the moment, opens a small panel that stays above other windows. Its first button opens the first game on Steam. The panel shows the current game, its standard and expected price, the savings, the running total and the games still to come. The person presses Steam's own Add to Cart button, then "Added, continue" in the panel, and the same Steam tab moves to the next game. The last step opens the Steam cart.
 
 "Return to site" closes the panel and shows the site, where "Continue getting games" goes on. The X of the floating window does the same. Browsers do not let a site come to the front after that X, unless a button in the panel was pressed just before. In that case the site closes its Steam tab, which has the same effect. Steam keeps its cart, and going on opens the tab again. After the last game the Steam tab stays open, because the last step may be under way there.
 
@@ -299,7 +313,7 @@ The same code holds two designs. Each published site has one of them, which is s
 | Workspace: menu bar, columns, panels | `exploration1` | `npm run phone` |
 | Classic: a desktop program of the nineties | `exploration2` | `npm run phone:exploration2` |
 
-The classic design has a window with a title bar and a menu bar on a teal desktop, a toolbar with large pictures, and a frame around each part of the left column. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and F in Chrome on Windows. Phones show the title bar, and four large keys at the bottom. It has a light and a dark look, and no "Inventory".
+The classic design has a window with a title bar and a menu bar on a teal desktop, and a frame around each part of the left column. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and F in Chrome on Windows. Phones show the title bar, and four large keys at the bottom. It has a light and a dark look, and no "Inventory".
 
 The header of a list is short in both: the description of an intention stands beside its title, or below it where the prices leave too little room, and on large windows one line holds "Select all", the sorting, the totals and the list style.
 
