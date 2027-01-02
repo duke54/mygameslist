@@ -10,6 +10,7 @@ import { SaveCollection } from "../components/SaveCollection";
 import { Link, plural, type Say } from "../components/ui";
 import { isAvailable } from "../lib/games";
 import { AREA_KIND_TEXT, COLLECTION_ID, type Placed } from "../lib/intentions";
+import { usePinned } from "../lib/stack";
 import { usePlacing } from "../lib/useIntend";
 import type { Library } from "../lib/useLibrary";
 
@@ -91,8 +92,9 @@ interface ToolsProps {
 /** What the site can do for this intention, and how far it has come. Later tools for an intention belong here. */
 function Tools({ area, placed, unasked, count, onEdit, onAsk, onSave }: ToolsProps) {
   const ready = placed.filter((p) => p.ready).length;
+  const band = usePinned("band");
   const strip = (Icon: ReactNode, text: string, buttons: ReactNode) => (
-    <div data-still role="group" aria-label="Tools of the intention" className="flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-chosen px-3 py-1.5 text-sm lg:px-4">
+    <div ref={band} data-top data-still role="group" aria-label="Tools of the intention" className="z-8 pinned:sticky pinned:top-(--top-band) flex flex-wrap items-center gap-x-3 gap-y-1.5 border-b border-line bg-chosen px-3 py-1.5 text-sm lg:px-4">
       {Icon}
       <p className="min-w-0 flex-1 basis-56">{text}</p>
       {buttons}

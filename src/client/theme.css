@@ -76,9 +76,14 @@
   /* The bar at the top of every page, and the buttons that phones have at the bottom. */
   --bar: 48px;
   --nav: 0px;
-  /* Where the parts that stay above a list begin, from top to bottom. lib/stack.ts measures their heights. */
+  /*
+   * Where the parts that stay above a list begin, from top to bottom. lib/stack.ts measures their heights.
+   * Each of them but the toolbar reaches two pixels below the one above it (see [data-top] in styles.css), so that no
+   * game shows through where a browser rounds to pixels.
+   */
   --top-head: calc(var(--bar) + var(--h-tools, 0px));
-  --top-sort: calc(var(--top-head) + var(--h-head, 0px));
+  --top-band: calc(var(--top-head) + var(--h-head, 0px));
+  --top-sort: calc(var(--top-band) + var(--h-band, 0px));
   --top-select: calc(var(--top-sort) + var(--h-sort, 0px));
   --top-list: calc(var(--top-select) + var(--h-select, 0px));
 }
@@ -170,7 +175,7 @@
 /* Small windows have no room for all of it. There the line with "Select all" and the column titles stay. */
 @media (width < 64rem) or (height < 36rem) {
   :root {
-    --top-select: var(--top-head);
+    --top-select: calc(var(--top-head) - 1px);
   }
 }
 

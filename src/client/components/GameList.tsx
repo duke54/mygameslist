@@ -99,7 +99,7 @@ export function GameList({ sections, heading, pinned = false, plans, display, se
     <div className="@container">
       {layout === "grid" ? (
         // One table for all sections, so that its columns line up and its titles stay above every one of them.
-        <table className="w-full border-collapse text-sm">
+        <table className={`w-full border-collapse text-sm ${pinned ? "pinned:h-[50dvh]" : ""}`}>
           <GridHead select={shared.onSelect !== undefined} own={shared.onIntend !== undefined} low={shared.period !== null} sorting={sorting} pinned={pinned} />
           {sections.map((section, s) => (
             <tbody key={section.key}>
@@ -113,6 +113,14 @@ export function GameList({ sections, heading, pinned = false, plans, display, se
               {itemsOf(section.entries, s === 0)}
             </tbody>
           ))}
+          {/* Takes the rest of the height, so that the titles of a short list stay in place down to the end of the page. */}
+          {pinned && (
+            <tbody aria-hidden data-blank className="hidden h-full pinned:table-row-group">
+              <tr className="h-full">
+                <td colSpan={COLUMNS} className="p-0" />
+              </tr>
+            </tbody>
+          )}
         </table>
       ) : (
         sections.map((section, s) => (
@@ -154,7 +162,7 @@ function GridHead({ select, own, low, sorting, pinned }: { pinned: boolean; sele
     </th>
   );
   return (
-    <thead {...(pinned && { "data-top": "" })} className={`grid-head text-soft ${pinned ? "sticky top-(--top-list) z-6" : ""}`}>
+    <thead {...(pinned && { "data-top": "" })} className={`grid-head text-soft ${pinned ? "sticky top-(--top-list) z-5" : ""}`}>
       <tr>
         {select && (
           <th scope="col">

@@ -24,7 +24,7 @@ export function SortRow({ library, state, filters, onFilters }: Props) {
   const row = usePinned("sort");
   const byLow = view.sort === "low" || view.sort === "aboveLow";
   return (
-    <div ref={row} data-top data-still role="group" aria-label="Sort" className="z-8 flex flex-wrap items-center gap-2 bg-page px-3 pt-2 pinned:sticky pinned:top-(--top-sort) lg:gap-1.5 lg:px-4 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
+    <div ref={row} data-top data-still role="group" aria-label="Sort" className="z-7 flex flex-wrap items-center gap-2 bg-page px-3 pt-2 pinned:sticky pinned:top-(--top-sort) lg:gap-1.5 lg:px-4 lg:[&_.field]:min-h-9 lg:[&_.field]:text-sm">
       <button className="btn btn-small px-3 lg:hidden" onClick={onFilters} aria-haspopup="dialog">
         <SlidersHorizontal size={18} aria-hidden />
         Filters{filters > 0 && ` (${filters})`}

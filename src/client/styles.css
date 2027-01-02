@@ -122,6 +122,18 @@
       box-shadow: inset 0 1px rgb(255 240 200 / 0.14);
     }
   }
+  /*
+   * The parts above a list lie two pixels over each other, so that no game shows through where a browser rounds to
+   * pixels. They do so before the list scrolls as well, so that nothing moves when it begins to.
+   */
+  @media (width >= 64rem) and (height >= 36rem) {
+    [data-top]:not(thead, [role="toolbar"]) {
+      margin-top: -2px;
+    }
+    [data-top]:has(+ [data-drop="list"]) {
+      margin-bottom: -2px;
+    }
+  }
   /* Borders of a table do not move with titles that stay in place, so a shadow draws the line. */
   .grid-head {
     background: var(--color-page);

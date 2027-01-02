@@ -295,7 +295,7 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
       <div className="min-w-0 pb-6">
         {header(matching, state)}
         <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} />
-        <div ref={selectLine} data-top data-still className="sticky top-(--top-select) z-7 bg-page">
+        <div ref={selectLine} data-top data-still className="sticky top-(--top-select) z-6 bg-page">
           <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:min-h-10 lg:px-4">
             <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm lg:min-h-10">
               <input
