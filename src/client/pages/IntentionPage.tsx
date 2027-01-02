@@ -8,8 +8,10 @@ import { COLLECTION_TEXT, EMPTY_TEXT } from "../components/IntentionTray";
 import { RecommendDialog } from "../components/RecommendDialog";
 import { SaveCollection } from "../components/SaveCollection";
 import { Link, plural, type Say } from "../components/ui";
+import { CLASSIC } from "../lib/design";
 import { isAvailable } from "../lib/games";
 import { AREA_KIND_TEXT, COLLECTION_ID, type Placed } from "../lib/intentions";
+import { navigate } from "../lib/router";
 import { usePinned } from "../lib/stack";
 import { usePlacing } from "../lib/useIntend";
 import type { Library } from "../lib/useLibrary";
@@ -31,8 +33,9 @@ export function IntentionPage({ library, area, say }: { library: Library; area: 
   const empty = listed.length === 0;
 
   const actions: Action[] = [
-    ...(area?.kind === "friends" ? [{ label: "Ask friends", Icon: Users, run: () => setDialog("ask"), disabled: unasked.length === 0 }] : []),
+    ...(area?.kind === "friends" ? [{ label: CLASSIC && unasked.length ? `Ask about ${plural(unasked.length, "game")}` : "Ask friends", Icon: Users, run: () => setDialog("ask"), disabled: unasked.length === 0, named: CLASSIC }] : []),
     ...(area ? [{ label: "Change the intention", Icon: Settings2, run: () => setDialog("edit"), direct: true }] : [{ label: "Save as a folder", Icon: FolderPlus, run: () => setDialog("save"), disabled: empty, direct: true }]),
+    ...(CLASSIC && area?.kind === "friends" ? [{ label: "Answers of friends", Icon: ArrowRight, run: () => navigate("/friends") }] : []),
     { label: "Take every game out", Icon: Eraser, run: () => (area ? void intend(ids, null) : takeOut(ids)), disabled: empty },
   ];
   return (
@@ -48,7 +51,8 @@ export function IntentionPage({ library, area, say }: { library: Library; area: 
           <Dashboard
             library={library}
             name={title}
-            note={area ? "(intention)" : undefined}
+            note={area && !CLASSIC ? "(intention)" : undefined}
+            about={CLASSIC ? shortAbout(area, placed, unasked.length) : undefined}
             icon={area ? <AreaIcon kind={area.kind} size={24} className="text-link" /> : <Inbox size={24} className="shrink-0 text-soft" aria-hidden />}
             games={listed}
             ready={area && area.kind !== "now" && area.kind !== "open" ? placed.filter((p) => p.ready).map((p) => p.entry) : undefined}
@@ -56,7 +60,7 @@ export function IntentionPage({ library, area, say }: { library: Library; area: 
             buy={area?.kind !== "open"}
             actions={actions}
             say={say}
-            band={<Tools area={area} placed={placed} unasked={unasked.length} count={listed.length} onEdit={() => setDialog("edit")} onAsk={() => setDialog("ask")} onSave={() => setDialog("save")} />}
+            band={!CLASSIC && <Tools area={area} placed={placed} unasked={unasked.length} count={listed.length} onEdit={() => setDialog("edit")} onAsk={() => setDialog("ask")} onSave={() => setDialog("save")} />}
           />
         )}
         empty={
@@ -87,6 +91,18 @@ interface ToolsProps {
   onEdit: () => void;
   onAsk: () => void;
   onSave: () => void;
+}
+
+/** One short sentence about the intention, which stands beside its title in the classic design. */
+function shortAbout(area: Area | null, placed: Placed[], unasked: number): string {
+  if (!area) return "For games that belong together without an intention.";
+  if (area.kind === "price") return `Sends a message once ${area.percent !== null ? `a game is ${area.percent}% off or more` : "a price is lower than when the game was added"}.`;
+  if (area.kind === "friends") {
+    const ready = placed.filter((p) => p.ready).length;
+    const parts = [...some(ready, "confirmed"), ...some(unasked, "not asked about yet")];
+    return `A game is ready once a friend confirms.${parts.length ? ` Now: ${parts.join(", ")}.` : ""}`;
+  }
+  return area.kind === "now" ? AREA_KIND_TEXT.now.about : "Keeps games together until a decision is made.";
 }
 
 /** What the site can do for this intention, and how far it has come. Later tools for an intention belong here. */

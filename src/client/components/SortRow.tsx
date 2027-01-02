@@ -1,4 +1,5 @@
 import { ArrowDownWideNarrow, ArrowUpNarrowWide, SlidersHorizontal } from "lucide-react";
+import type { ReactNode } from "react";
 import { PERIODS, type Period } from "../../shared/types";
 import { PERIOD_NAMES } from "../lib/criteria";
 import { ARRANGEMENTS, SORTS, type Arrangement, type SortKey } from "../lib/games";
@@ -13,10 +14,14 @@ interface Props {
   /** How many filters are in use, for the button that small screens have in place of the filter column. */
   filters: number;
   onFilters: () => void;
+  /** Stands before the sorting, such as "Select all". */
+  before?: ReactNode;
+  /** Stands before the choice of the display, such as the totals. */
+  after?: ReactNode;
 }
 
 /** The order of the list and its look. What the list contains is decided in the filter column. */
-export function SortRow({ library, state, filters, onFilters }: Props) {
+export function SortRow({ library, state, filters, onFilters, before, after }: Props) {
   const { view, change } = state;
   const social = library.received.length > 0;
   const option = SORTS[view.sort];
@@ -29,6 +34,7 @@ export function SortRow({ library, state, filters, onFilters }: Props) {
         <SlidersHorizontal size={18} aria-hidden />
         Filters{filters > 0 && ` (${filters})`}
       </button>
+      {before}
       {/* Small screens have two rows: the filters with the display, then everything about the order. */}
       <div className="flex min-w-0 items-center gap-2 max-sm:order-1 max-sm:flex-1">
         <label className="shrink-0 text-sm text-soft max-lg:sr-only" htmlFor="sort">
@@ -70,7 +76,8 @@ export function SortRow({ library, state, filters, onFilters }: Props) {
             ))}
         </select>
       </div>
-      <div className="ml-auto max-sm:contents">
+      <div className="ml-auto flex items-center gap-3 max-sm:contents">
+        {after}
         {/* Ends the first row on phones. */}
         <span className="grow sm:hidden" />
         <DisplayMenu />

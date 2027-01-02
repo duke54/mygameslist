@@ -40,6 +40,8 @@ export interface Action {
   disabled?: boolean;
   /** Also has a button of its own where the header is wide enough. */
   direct?: boolean;
+  /** Has a button with its name in the first line, for the main tool of an intention. */
+  named?: boolean;
 }
 
 export interface DashboardProps {
@@ -47,6 +49,8 @@ export interface DashboardProps {
   name: string;
   /** A word after the name. */
   note?: string;
+  /** What the list is for, in a few words after the name. Only the classic design has it here. */
+  about?: string;
   /** Stands before the name. */
   icon: ReactNode;
   /** The groups around this one, from the top level. */
@@ -82,7 +86,7 @@ function readHeader(): { open: boolean; tab: TabKey } {
  * scrolls. The part with the tabs can be folded away, and all tabs have the same height, so that the list never jumps.
  */
 export function Dashboard(props: DashboardProps) {
-  const { library, name, note, icon, above = [], games, buy = false, actions = [], ready, band, say } = props;
+  const { library, name, note, about, icon, above = [], games, buy = false, actions = [], ready, band, say } = props;
   const { money } = library;
   const [{ open, tab: last }, setHeader] = useState(readHeader);
   const [tabs, setTabs] = useState(readTabs);
@@ -125,7 +129,12 @@ export function Dashboard(props: DashboardProps) {
                 {name}
                 {note && <span className="font-body text-base font-semibold text-soft"> {note}</span>}
               </h1>
-              <p className="truncate text-sm text-soft">
+              {about && (
+                <p data-about title={about}>
+                  {about}
+                </p>
+              )}
+              <p data-sum className="truncate text-sm text-soft">
                 {plural(sum.games, "game")}
                 {sum.unpriced > 0 && `, ${sum.unpriced.toLocaleString("en")} without a price`}
               </p>
@@ -134,6 +143,12 @@ export function Dashboard(props: DashboardProps) {
           <div className="flex items-center justify-between gap-5 @max-xl:order-1 @max-xl:w-full">
             {/* The classic design has the prices in its status bar. */}
             {!CLASSIC && <PriceSum small label={["Standard price", "Price now", "Save"]} regular={sum.regular} price={sum.final} money={money} />}
+            {actions.filter((a) => a.named).map(({ label, Icon, run, disabled }) => (
+              <button key={label} className="btn" onClick={run} disabled={disabled} title={label}>
+                <Icon size={18} aria-hidden />
+                <span className="lg:@max-[820px]:sr-only">{label}</span>
+              </button>
+            ))}
             {buy && (
               <button className="btn btn-primary" disabled={buying.count === 0} onClick={buying.start}>
                 <Gamepad2 size={18} aria-hidden />

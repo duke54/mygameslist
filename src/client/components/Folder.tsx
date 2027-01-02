@@ -3,6 +3,7 @@ import { FolderPlus, Heart, Inbox, Tag, X } from "lucide-react";
 import { LIMITS, type DynamicGroup, type Reply } from "../../shared/types";
 import { inside, tree } from "../../shared/tree";
 import { useFilterColumn } from "../lib/columns";
+import { CLASSIC } from "../lib/design";
 import { describe } from "../lib/criteria";
 import { useDisplay } from "../lib/display";
 import { useDrag, type Drag } from "../lib/drag";
@@ -16,7 +17,7 @@ import { startGuide } from "../lib/guideWindows";
 import { usePlacing } from "../lib/useIntend";
 import { usePinned } from "../lib/stack";
 import { useView, type ViewState } from "../lib/view";
-import { useWide } from "../lib/wide";
+import { useLarge, useWide } from "../lib/wide";
 import { DROP_NEW_IN, DROP_NEW_TAG, DROP_TAG, GroupTile } from "./Dashboard";
 import { DynamicDialog } from "./DynamicDialog";
 import { FilterAside, FilterDrawer, type FilterProps } from "./FilterColumn";
@@ -275,6 +276,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   hadChips.current ||= criteria.length > 0;
 
   const beside = wide && column;
+  /** The classic design has "Select all" and the totals in the line with the sorting, which leaves more room for the games. */
+  const oneLine = useLarge() && CLASSIC;
   const selection = {
     areas: library.areas,
     chosen,
@@ -289,50 +292,63 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     onClear: clear,
   } as const;
 
+  const selectAll = (
+    <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm lg:min-h-10">
+      <input
+        type="checkbox"
+        className="size-5 accent-primary"
+        checked={allShown}
+        disabled={shown.length === 0}
+        onChange={(e) => setMarked(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())}
+      />
+      Select all
+    </label>
+  );
+  const totals = (
+    <>
+      <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
+        {library.loading
+          ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
+          : `${plural(shown.length, "game")}, ${money(total(shown).final)}`}
+      </p>
+      {(away > 0 || filters.area === ALL_AREAS) && !library.loading && (
+        <button className="min-h-8 shrink-0 text-sm font-semibold text-link underline touch:min-h-11" title="Games in an intention or in the Collection. They still belong to this list." onClick={() => state.filter({ area: away > 0 ? ALL_AREAS : null })}>
+          {away > 0 ? `${away.toLocaleString("en")} placed, show` : "Hide placed games"}
+        </button>
+      )}
+    </>
+  );
+
   return (
     <div className={`grid min-h-full grid-cols-[minmax(0,1fr)] items-start ${beside ? "xl:grid-cols-[minmax(0,1fr)_300px]" : ""}`}>
       <Toolbar {...selection} filters={criteria.length} filtering={wide ? column : drawer} onFilters={() => (wide ? showColumn(!column) : setDrawer(true))} onNewGroup={() => setDialog({ kind: "group", appids: [] })} />
       <div className="min-w-0 pb-6">
         {header(matching, state)}
-        <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} />
-        <div ref={selectLine} data-top data-still className="sticky top-(--top-select) z-6 bg-page">
-          <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:min-h-10 lg:px-4">
-            <label className="flex min-h-11 shrink-0 cursor-pointer items-center gap-3 text-sm lg:min-h-10">
-              <input
-                type="checkbox"
-                className="size-5 accent-primary"
-                checked={allShown}
-                disabled={shown.length === 0}
-                onChange={(e) => setMarked(e.target.checked ? new Set([...selected, ...shownIds]) : new Set())}
-              />
-              Select all
-            </label>
-            <div className={`flex h-11 lg:h-10 min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:order-1 max-md:basis-full [scrollbar-width:none] ${hadChips.current ? "" : "max-md:hidden"}`}>
-              {criteria.map((c) => (
-                <button key={c.key} className="flex min-h-8 max-w-[260px] shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-tint pr-2 pl-3 text-sm font-semibold text-on-tint hover:border-link touch:min-h-10" title="Remove this filter" onClick={() => state.filter(c.off)}>
-                  <span className="truncate">{c.text}</span>
-                  <X size={14} className="shrink-0" aria-hidden />
-                </button>
-              ))}
-              {criteria.length > 1 && (
-                <button className="min-h-8 shrink-0 px-2 text-sm font-semibold text-link underline touch:min-h-10" onClick={state.clear}>
-                  Clear all
-                </button>
-              )}
-            </div>
-            <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
-              {library.loading
-                ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
-                : `${plural(shown.length, "game")}, ${money(total(shown).final)}`}
-            </p>
-            {(away > 0 || filters.area === ALL_AREAS) && !library.loading && (
-              <button className="min-h-8 shrink-0 text-sm font-semibold text-link underline touch:min-h-11" title="Games in an intention or in the Collection. They still belong to this list." onClick={() => state.filter({ area: away > 0 ? ALL_AREAS : null })}>
-                {away > 0 ? `${away.toLocaleString("en")} placed, show` : "Hide placed games"}
-              </button>
+        <SortRow library={library} state={state} filters={criteria.length} onFilters={() => setDrawer(true)} {...(oneLine && { before: selectAll, after: totals })} />
+        {(!oneLine || split || criteria.length > 0) && (
+          <div ref={selectLine} data-top data-still className="sticky top-(--top-select) z-6 bg-page">
+            {(!oneLine || criteria.length > 0) && (
+              <div className="flex min-h-11 flex-wrap items-center gap-x-4 px-3 lg:min-h-10 lg:px-4">
+                {!oneLine && selectAll}
+                <div className={`flex h-11 lg:h-10 min-w-0 flex-1 items-center gap-1.5 overflow-x-auto max-md:order-1 max-md:basis-full [scrollbar-width:none] ${hadChips.current ? "" : "max-md:hidden"}`}>
+                  {criteria.map((c) => (
+                    <button key={c.key} className="flex min-h-8 max-w-[260px] shrink-0 items-center gap-1.5 rounded-full border border-transparent bg-tint pr-2 pl-3 text-sm font-semibold text-on-tint hover:border-link touch:min-h-10" title="Remove this filter" onClick={() => state.filter(c.off)}>
+                      <span className="truncate">{c.text}</span>
+                      <X size={14} className="shrink-0" aria-hidden />
+                    </button>
+                  ))}
+                  {criteria.length > 1 && (
+                    <button className="min-h-8 shrink-0 px-2 text-sm font-semibold text-link underline touch:min-h-10" onClick={state.clear}>
+                      Clear all
+                    </button>
+                  )}
+                </div>
+                {!oneLine && totals}
+              </div>
             )}
+            {split && <SectionMenu sections={sections} />}
           </div>
-          {split && <SectionMenu sections={sections} />}
-        </div>
+        )}
         <div data-drop={DROP_LIST} data-says={intention ? intention.title : "Back to its list"} className="min-h-[50dvh]">
           {dynamic && saved.edited && !wide && (
             <div data-still className="mx-3 flex flex-wrap items-center gap-2 rounded-control border border-dynamic/60 bg-dynamic/10 px-3 py-1.5 lg:mx-4">

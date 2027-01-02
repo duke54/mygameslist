@@ -282,7 +282,7 @@ The same code holds two designs. Each published site has one of them, which is s
 | Workspace: menu bar, columns, panels | `exploration1` | `npm run phone` |
 | Classic: a desktop program of the nineties | `exploration2` | `npm run phone:exploration2` |
 
-The classic design has a window with a title bar and a menu bar on a teal desktop, a toolbar with large pictures, one tree for folders, dynamic lists and intentions, the totals of a list in a status bar, and a taskbar with a Start menu. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and F in Chrome on Windows. Phones show the title bar, the status bar and a taskbar with four buttons. It has a light and a dark look, and no "Inventory".
+The classic design has a window with a title bar and a menu bar on a teal desktop, a toolbar with large pictures, one tree for folders, dynamic lists and intentions, the totals of a list in a status bar, and a taskbar with a Start menu. Its header of a list is short: a description of an intention stands beside the title, and one line holds "Select all", the sorting, the totals and the list style. The button in the title bar lets the window fill the screen. The underlined letters of the menu bar work as the browser's access keys, such as Alt and F in Chrome on Windows. Phones show the title bar, the status bar and a taskbar with four buttons. It has a light and a dark look, and no "Inventory".
 
 Features, data and wording are the same in both, and both use the same database on a computer. `designOf` in `src/client/site.ts` decides which site has which design. The classic one is in `src/client/classic.css` and `src/client/components/classic`.
 
