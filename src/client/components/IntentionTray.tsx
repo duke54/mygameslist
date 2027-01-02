@@ -6,6 +6,7 @@ import { isAvailable, total, type Entry } from "../lib/games";
 import { startGuide } from "../lib/guideWindows";
 import { openGame } from "../lib/gameWindow";
 import { areaSum, COLLECTION_ID, DROP_AREA, DROP_NEW_AREA, type Placed } from "../lib/intentions";
+import { usePlacedLink } from "../lib/placedLink";
 import { changeTray, useTray } from "../lib/tray";
 import { usePlacing } from "../lib/useIntend";
 import type { Library } from "../lib/useLibrary";
@@ -43,7 +44,8 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
         <section aria-label="Intentions" className="flex min-h-0 flex-1 flex-col border-t border-line bg-panel lg:shadow-[0_-12px_32px_rgb(0_0_0/0.12)]">
           <header data-title className="flex items-center gap-2 py-1 pr-1.5 pl-3 lg:pl-4">
             <h2 className="text-base">Intentions</h2>
-            <p className="min-w-0 flex-1 truncate text-sm text-soft max-sm:sr-only">A second set of folders, for what to do with each game. Drag games here, and open one with its title.</p>
+            <p className="min-w-0 truncate text-sm text-soft max-sm:sr-only">A second set of folders, for what to do with each game. Drag games here, and open one with its title.</p>
+            <PlacedLink />
             <button className="btn btn-quiet btn-small ml-auto px-3" onClick={() => setDialog({ kind: "area", area: null })} disabled={areas.length >= LIMITS.areas}>
               <Plus size={18} aria-hidden />
               Add
@@ -84,6 +86,7 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
               <ChevronUp size={18} aria-hidden />
               Intentions
             </button>
+            <PlacedLink />
             <div data-scroll className="flex min-w-0 flex-1 items-center gap-1.5 overflow-x-auto py-1.5 [scrollbar-width:none]">
               {areas.map((area) => {
                 const { games, ready } = areaSum(placed.get(area.id) ?? []);
@@ -105,10 +108,29 @@ export function IntentionTray({ library, current, say }: { library: Library; /**
   );
 }
 
+/** Shows or hides the games of the list on the page that have been placed. */
+function PlacedLink() {
+  const link = usePlacedLink();
+  if (!link) return null;
+  return (
+    <button
+      className="min-h-8 shrink-0 text-sm font-semibold text-link underline touch:min-h-11"
+      title="Games of the list above that are in an intention or in the Collection. They still belong to that list."
+      onClick={() => {
+        link.turn();
+        // On phones the panel covers the list, so it makes way.
+        if (!matchMedia("(width >= 64rem)").matches) changeTray({ open: false });
+      }}
+    >
+      {link.hidden > 0 ? `${link.hidden.toLocaleString("en")} placed, show` : "Hide placed games"}
+    </button>
+  );
+}
+
 /** One intention in the bar. It takes games in, and opens like a folder. */
 function Pill({ drop, says, name, icon, count, ready, to, on, dashed = false }: { drop: string; says: string; name: string; icon: ReactNode; count: number; ready: number; to: string; /** True while its games are on the page. */ on: boolean; dashed?: boolean }) {
   return (
-    <Link to={to} aria-current={on ? "page" : undefined} data-drop={drop} data-says={says} title={`Open "${name}"`} className={`flex h-9 min-w-24 max-w-64 flex-auto items-center gap-2 rounded-control border px-3 text-left text-sm font-semibold ${on ? "border-link bg-tint text-on-tint" : `hover:border-link ${dashed ? "border-dashed border-line text-soft" : "border-line bg-raised"}`}`}>
+    <Link to={to} aria-current={on ? "page" : undefined} data-drop={drop} data-says={says} title={`Open "${name}"`} className={`flex h-9 ${ready > 0 ? "min-w-40" : "min-w-24"} max-w-64 flex-auto items-center gap-2 rounded-control border px-3 text-left text-sm font-semibold ${on ? "border-link bg-tint text-on-tint" : `hover:border-link ${dashed ? "border-dashed border-line text-soft" : "border-line bg-raised"}`}`}>
       {icon}
       <span className="min-w-0 flex-1 truncate">{name}</span>
       {ready > 0 && <span className="shrink-0 rounded-full bg-(--color-step-1) px-2 text-on-step-1">{ready} ready</span>}

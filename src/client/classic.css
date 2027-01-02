@@ -595,7 +595,7 @@
     background: var(--title);
     color: #ffffff;
     border: 0;
-    .text-soft {
+    :is(.text-soft, .text-link) {
       color: #ffffff;
     }
     :is(h2, p) {

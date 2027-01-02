@@ -14,6 +14,7 @@ import type { Library } from "../lib/useLibrary";
 import { COLLECTION_ID, DROP_AREA, DROP_NEW_AREA } from "../lib/intentions";
 import { startGuide } from "../lib/guideWindows";
 import { usePlacing } from "../lib/useIntend";
+import { useReportPlaced } from "../lib/placedLink";
 import { usePinned } from "../lib/stack";
 import { useView, type ViewState } from "../lib/view";
 import { useLarge, useWide } from "../lib/wide";
@@ -96,6 +97,8 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
   const isIntention = intention !== undefined;
   const shown = useMemo(() => sortEntries(isIntention ? matching : onScreen(matching, view), sort, reversed, period), [matching, view, sort, reversed, period, isIntention]);
   const away = matching.length - shown.length;
+  // The link to them stands in the header of the intentions panel.
+  useReportPlaced(!library.loading && (away > 0 || filters.area === ALL_AREAS) ? away : null, () => state.filter({ area: away > 0 ? ALL_AREAS : null }));
   const criteria = describe(filters, period, library);
   const { from } = view.filters;
   const sections = useMemo(() => arrange(shown, view.arrange, tagNames, money, from), [shown, view.arrange, tagNames, money, from]);
@@ -304,18 +307,11 @@ export function Folder({ library, path, current, listed: own, sortFirst = "disco
     </label>
   );
   const totals = (
-    <>
-      <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
-        {library.loading
-          ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
-          : `${plural(shown.length, "game")}, ${money(total(shown).final)}`}
-      </p>
-      {(away > 0 || filters.area === ALL_AREAS) && !library.loading && (
-        <button className="min-h-8 shrink-0 text-sm font-semibold text-link underline touch:min-h-11" title="Games in an intention or in the Collection. They still belong to this list." onClick={() => state.filter({ area: away > 0 ? ALL_AREAS : null })}>
-          {away > 0 ? `${away.toLocaleString("en")} placed, show` : "Hide placed games"}
-        </button>
-      )}
-    </>
+    <p role="status" className="shrink-0 text-sm text-soft max-md:ml-auto">
+      {library.loading
+        ? `Loading ${entries.size.toLocaleString("en")} of ${plural(library.expected, "game")}…`
+        : `${plural(shown.length, "game")}, ${money(total(shown).final)}`}
+    </p>
   );
 
   return (

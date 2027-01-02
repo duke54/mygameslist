@@ -25,7 +25,7 @@ export function WishlistPage({ library, unsorted = false, say }: Props & { unsor
       current={unsorted ? null : "all"}
       listed={listed}
       say={say}
-      header={(_, state) => <Dashboard library={library} name={unsorted ? WISHLIST_UNSORTED : WISHLIST_ALL} icon={<Icon size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
+      header={(_, state) => <Dashboard library={library} name={unsorted ? WISHLIST_UNSORTED : WISHLIST_ALL} note={unsorted ? undefined : "(all games)"} icon={<Icon size={24} className="shrink-0 text-deal" aria-hidden />} games={listed} state={state} say={say} />}
       empty={
         <>
           <p className="text-lg font-semibold">{library.wishlist.length ? "Every wishlist game is in a folder" : "The Steam wishlist is empty or private"}</p>
